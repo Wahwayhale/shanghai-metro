@@ -1482,7 +1482,7 @@ function buildStation(route, line, st, idx, theme) {
     }
   }
   const binBodyPs = [], binHoodPs = [], binBluePs = [], binGreenPs = [];
-  for (const [i, z] of [-33, 11, 33, -55].entries()) {
+  for (const [i, z] of [-31.5, 11, 31.5, -55].entries()) {
     const x = outerPlat ? (i % 2 ? 9.32 : -9.32) : (i % 2 ? 1.45 : -1.45);
     binBodyPs.push({ x, y: pt + 0.41, z });
     binHoodPs.push({ x, y: pt + 0.88, z });
@@ -1537,7 +1537,7 @@ function buildStation(route, line, st, idx, theme) {
   }
 
   /* ---------------- 换乘通道 / 出入口 / PIS ---------------- */
-  const trPass = buildTransferPassage(g, st, line, underground, pt, H, ph);
+  const trPass = buildTransferPassage(g, st, line, underground, pt, H, ph, { outerPlat, platHalfW, outerCx });
   const pavilion = underground
     ? buildUndergroundExit(g, st, line, pt, H)
     : buildEntrancePavilion(g, st, line, pt);
@@ -1595,7 +1595,71 @@ function buildStation(route, line, st, idx, theme) {
   /* 候车乘客 + 地标车站特征构件 + Blender 站场族实例化 */
   addLandmarkStationFeature(g, lmTheme, pt, H, pLen, SIDE, underground, outerPlat, themeAccentMat);
   addStationKitFacilities(g, pt, H, underground, { outerPlat, platHalf: ph, platHalfW, sidePsdX, templateId: tpl.id, thirdRail: !!(spec && spec.thirdRail), maglev: !!(spec && spec.maglev), apm: !!(spec && spec.apm) });
-  const crowd = new StationCrowd(g, st, underground, pt, doors, { topology: topo, platHalf: ph, trainLen: spec.len });
+
+  // 汇总站台实体障碍物表（电梯/楼扶梯/立柱/长椅/垃圾桶/紧急柱/换乘立柱与分流栏），供乘客避障与步行防穿模共用
+  const obstacles = [];
+  if (!outerPlat) {
+    obstacles.push({ kind: 'circle', cx: 0, cz: 0, r: 1.48, tag: 'lift' });
+  }
+  if (underground && !outerPlat) {
+    for (const dir of [-1, 1]) {
+      const z0 = dir * 47;
+      obstacles.push({ kind: 'box', x0: -1.60, x1: 1.60, z0: z0 - 6.2, z1: z0 + 6.2, tag: 'escalator' });
+    }
+  } else {
+    for (const sx of stairsXs) {
+      const hw = outerPlat ? 1.18 : 1.44;
+      for (const dir of [-1, 1]) {
+        const z0 = dir * 47;
+        obstacles.push({ kind: 'box', x0: sx - hw, x1: sx + hw, z0: z0 - 4.1, z1: z0 + 4.1, tag: 'stairs' });
+      }
+    }
+  }
+  const obsColZs = ph > 75 ? [-86, -74, -64, -56, -34, -22, -10, 10, 22, 34, 56, 64, 74, 86] : [-64, -56, -34, -22, -10, 10, 22, 34, 56, 64];
+  const obsIsVault = underground && tpl.id === 'underground_vault';
+  for (const cz of obsColZs) {
+    if (outerPlat) {
+      for (const cx of [-9.32, 9.32]) obstacles.push({ kind: 'circle', cx, cz, r: 0.48, tag: 'column' });
+    } else if (obsIsVault) {
+      for (const cx of [-3.32, 3.32]) obstacles.push({ kind: 'circle', cx, cz, r: 0.48, tag: 'column' });
+    } else {
+      const cx = (underground && Math.abs(cz) === 10) ? Math.sign(cz) * 1.45 : 0;
+      obstacles.push({ kind: 'circle', cx, cz, r: 0.56, tag: 'column' });
+    }
+  }
+  for (const bz of [-28, 16, 28, 38, 60]) {
+    const bXs = outerPlat ? [-9.32, 9.32] : [-1.95, 1.95];
+    for (const bx of bXs) obstacles.push({ kind: 'box', x0: bx - 0.44, x1: bx + 0.44, z0: bz - 1.48, z1: bz + 1.48, tag: 'bench' });
+  }
+  if (!outerPlat) {
+    for (const bz of [-28, 28]) {
+      for (const side of [-1, 1]) obstacles.push({ kind: 'box', x0: side * 1.30 - 0.44, x1: side * 1.30 + 0.44, z0: bz - 1.38, z1: bz + 1.38, tag: 'bench' });
+    }
+  }
+  for (const [bi, bz] of [-31.5, 11, 31.5, -55].entries()) {
+    const bx = outerPlat ? (bi % 2 ? 9.32 : -9.32) : (bi % 2 ? 1.45 : -1.45);
+    obstacles.push({ kind: 'box', x0: bx - 0.40, x1: bx + 0.40, z0: bz - 0.62, z1: bz + 0.62, tag: 'bin' });
+  }
+  if (!underground && !(spec && (spec.thirdRail || spec.maglev || spec.apm)) && tpl.id !== 'maglev_capsule') {
+    const mx = outerPlat ? 10.75 : 3.95;
+    for (let gz = -(ph - 10); gz <= ph - 10; gz += 24) {
+      obstacles.push({ kind: 'circle', cx: -mx, cz: gz, r: 0.42, tag: 'gantry' });
+      obstacles.push({ kind: 'circle', cx: mx, cz: gz, r: 0.42, tag: 'gantry' });
+    }
+  }
+  const emObsX = Math.min(2.75, platHalfW - 1.15);
+  for (const ep of (outerPlat ? [{ x: -outerCx, z: -20 }, { x: outerCx, z: 20 }] : [{ x: emObsX, z: -20 }, { x: -emObsX, z: 20 }])) {
+    obstacles.push({ kind: 'box', x0: ep.x - 0.38, x1: ep.x + 0.38, z0: ep.z - 0.52, z1: ep.z + 0.52, tag: 'pillar' });
+  }
+  if (st.tr && st.tr.length && trPass && !trPass.outerPlat) {
+    const zM = trPass.zM || (ph + 21);
+    obstacles.push({ kind: 'box', x0: -0.18, x1: 0.18, z0: ph + 2.2, z1: ph + 18.8, tag: 'tr_divider' });
+    obstacles.push({ kind: 'box', x0: -0.68, x1: 0.68, z0: zM + 4.9, z1: zM + 6.3, tag: 'tr_totem' });
+  }
+
+  const crowd = new StationCrowd(g, st, underground, pt, doors, {
+    topology: topo, platHalf: ph, platHalfW, sidePsdX, outerCx, trainLen: spec.len, trPass, obstacles
+  });
   mergeStationBoxes(g, !underground);
   return {
     group: g,
@@ -1611,6 +1675,10 @@ function buildStation(route, line, st, idx, theme) {
     psdFor: lat => (isDoubleIsland && Math.abs(lat) > 9 ? (lat > 0 ? psdROuter : psdLOuter) : (lat > 0 ? psdR : psdL)),
     stopZ: ph,
     platHalf: ph,
+    platHalfW,
+    sidePsdX,
+    outerCx,
+    obstacles,
     crowd,
     s: st.stopS != null ? st.stopS : (st.s || 0),
     pis,

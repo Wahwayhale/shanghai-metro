@@ -228,3 +228,20 @@
   4. **单测汇总、文档与仓库检查点（`scripts/run-unit-tests.js`、`package.json`、`tests/unit/*.test.js`、`docs/MAINTENANCE.md`、`README.md`）**：
      - 新增 `scripts/run-unit-tests.js` 顺序执行 17 组单测并输出单行汇总表（失败时打印完整详情）；补充 `dynamics.test.js` 与 `session.test.js` 专项断言；校正 `docs/MAINTENANCE.md` 中 `MAINT-20261120-13/-14` 顺序，更新 `README.md` 构建大小与 CBTC ATP 说明，并在全量验证通过后建立本地 Git 检查点提交。
 - 回归与验收条件：9 场景无遮挡视觉截图经子代理全审 9/9 PASS；执行 `check:docs`、`check:assets`、`typecheck`、`test:unit`、普通版与可读版双构建、全量 `npm test` 及受影响专项回归（`test:p4`、`regress_rain`、`test:day`、`test:ride`、`test:passenger`、`regress_psd`）全部通过，回填真实结果至 `docs/MAINTENANCE.md` 并复核 `docs:record` 与 `check:docs`。
+
+## L020 根治站台乘客穿模、换乘走廊侵占轨行区及乘客/步行上轨问题
+
+- 状态：已解决
+- 更新：2026-11-25
+- 涉及：`shanghai-metro/parts/42_stations.js`、`43_stationx.js`、`44_crowd.js`、`70_core.js`、`73_flow.js`、`shanghai-metro/tests/unit/crowd.test.js`、`shanghai-metro/scripts/run-unit-tests.js`。
+- 实施：
+  1. **换乘通道建筑退离双正线限界（`43_stationx.js`、`42_stations.js`）**：
+     - 新增 `buildOuterTransferPassage` 专供侧式/双岛换乘站沿 `-outerCx`（`-9.32 m`）站台端头外侧延伸，彻底清空双正线区间（`x∈[-7.4,+7.4]`）内的一切换乘建筑。
+     - 岛式站换乘长廊收敛至 `W<=6.4 m`、大厅收敛至 `W2<=7.4 m`（严格小于 `±4.22 m` 列车包络），侧向 `E`/`W` 换乘门改为 `0.32 m` 浅进深内嵌门龛不再横穿钢轨，大厅中央导向立柱改按 `pz = zM + 5.6` 动态定位适配 4/6/8 节编组。
+  2. **统一站台障碍物清单与垃圾桶防夹缝微调（`42_stations.js`）**：
+     - 将垃圾桶由 `z=±33` 移至 `z=±31.5` 避开 `z=±34` 立柱底座 20 cm 夹缝；汇总圆形电梯、扶梯/楼梯井、立柱、排椅、垃圾桶、紧急柱、`gantry_arm` 立柱及换乘分流护栏/中柱生成 `obstacles` 共享给 `StationCrowd` 与 `clampWalk`。
+  3. **拓扑感知防上轨客流与四轮侧向避障（`44_crowd.js`、`70_core.js`）**：
+     - 导出 `StationCrowd` 及纯函数 `crowdWalkableXBounds` / `crowdPointHitsObstacle` / `crowdResolvePoint`（4 轮侧向优先推离 + 每帧可行走区硬约束 + 宽体站台适配）；侧式站换乘/离站客流严格锁定在 `-X` 站台与外侧换乘廊并沿中线两侧净空步行道（`±0.86 m`）行进；`70_core.js` 传入真实开门侧 `activeSide`，上下客仅在开门同侧进行，`gone` 结束立即 `zeroInstance` 清零矩阵。
+  4. **步行防瞬移落轨与单测固化（`73_flow.js`、`tests/unit/crowd.test.js`、`scripts/run-unit-tests.js`）**：
+     - `enterWalk` 与 `clampWalk` 共享车站 `platHalfW`/`sidePsdX`/`outerCx`/`trPass`/`obstacles`，侧式站仅允许从 `-X` 站台步入 `-X` 外侧换乘廊并防穿电梯/立柱/座椅；新增 `tests/unit/crowd.test.js` 15 项边界与避障单测接入 18 套件汇总运行器。
+- 回归与验收条件：42 站 1,374 名活跃乘客动态乘降/换乘全量坐标审计 `onTrack: 0`、`hitObs: 0`；5 场景无遮挡视觉截图经子代理全审 5/5 PASS；执行 `typecheck`、18 组单元测试、普通版与可读版双构建、全量 `npm test` 及 `regress_transfer`/`regress_walk`/`regress_ride`/`regress_passenger`/`regress_psd` 全部通过并回填 `docs/MAINTENANCE.md` 后完成 `docs:record` 与 `check:docs`。

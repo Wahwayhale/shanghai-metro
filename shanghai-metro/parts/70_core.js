@@ -765,15 +765,22 @@ function updateGame(dt) {
     const tgtIdx = ride ? (ride.aiRef ? ride.aiRef.idx : G.targetIdx) : null;
     const tgtSt = tgtIdx != null ? path.stations[tgtIdx] : null;
     if (tgtSt && tgtSt.synthetic) best = stationObjFor(tgtIdx) || best;
+    const openSideOf = soObj => {
+      const lOpen = (soObj?.psdL?.t || 0) > 0.15 || (soObj?.psdLOuter?.t || 0) > 0.15;
+      const rOpen = (soObj?.psdR?.t || 0) > 0.15 || (soObj?.psdROuter?.t || 0) > 0.15;
+      if (lOpen && !rOpen) return -1;
+      if (rOpen && !lOpen) return 1;
+      return ride && ride.trainRef ? (Math.sign(ride.trainRef.lateral) || -1) : -1;
+    };
     const crowdDoorT = ride
       ? (ride.aiRef ? ride.aiRef.doorT : G.doorT)
       : Math.max(best?.psdL?.t || 0, best?.psdR?.t || 0);
-    if (best && best.crowd) best.crowd.update(h, crowdDoorT);
+    if (best && best.crowd) best.crowd.update(h, crowdDoorT, false, openSideOf(best));
     if (G.walk && G.walk.active && G.walk.station != null) {
       const wso = stationObjFor(G.walk.station);
       if (wso && wso !== best && wso.crowd) {
         const wDoorT = Math.max(wso.psdL?.t || 0, wso.psdR?.t || 0);
-        wso.crowd.update(h, wDoorT);
+        wso.crowd.update(h, wDoorT, false, openSideOf(wso));
       }
     }
   }

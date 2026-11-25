@@ -25,6 +25,7 @@ const SUITES = [
   'tests/unit/schedule.test.js',
   'tests/unit/session.test.js',
   'tests/unit/routes.test.js',
+  'tests/unit/crowd.test.js',
   'tests/unit/dynamics.test.js',
   'tests/unit/ai.test.js',
   'tests/unit/ats.test.js',

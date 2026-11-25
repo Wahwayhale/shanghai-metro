@@ -113,8 +113,11 @@ function enterWalk(idx, zLand) {
     $('onboard') && $('onboard').classList.add('hidden');
   }
   const st = path.stations[idx], f = st.frame, dir = playerDirection();
+  const so = stationObjFor(idx);
   const outer = st && (st.topology === 'side' || st.topology === 'double_island');
-  const walkX = outer ? -9.1 * dir : -3 * dir;
+  const outerX = (so && so.outerCx) || 9.32;
+  const islandX = Math.min(3.0, ((so && so.platHalfW) || PLAT_HALF) - 0.75);
+  const walkX = outer ? -outerX * dir : -islandX * dir;
   G.walk = {
     active: true, station: idx, direction: dir,
     pos: f.pos.clone().addScaledVector(f.right, walkX).addScaledVector(f.up, 2.76)
@@ -655,18 +658,32 @@ function clampWalk() {
     }
   }
 
+  const sideMinX = ((so && so.sidePsdX) || 7.38) + 0.34;
+  const sideMaxX = ((so && so.outerCx) || 9.32) + 1.50;
+  const islandMaxX = ((so && so.platHalfW) || PLAT_HALF) - 0.28;
+  const platSide = local.x < 0 ? -1 : 1;
   if (outerPlat) {
-    if (local.x < 0) local.x = clamp(local.x, -10.85, -7.70);
-    else local.x = clamp(local.x, 7.70, 10.85);
+    if (local.x < 0) local.x = clamp(local.x, -sideMaxX, -sideMinX);
+    else local.x = clamp(local.x, sideMinX, sideMaxX);
   } else {
-    local.x = clamp(local.x, -3.75, 3.75);
+    local.x = clamp(local.x, -islandMaxX, islandMaxX);
   }
   local.z = Math.max(local.z, -(ph - 1));
-  const hasTr = st.tr && st.tr.length;
-  if (hasTr) {
+  const hasTr = !!(st.tr && st.tr.length);
+  const canEnterTr = hasTr && (outerPlat ? (trPass && trPass.outerPlat && platSide < 0) : (!trPass || !trPass.outerPlat));
+  if (canEnterTr) {
     if (local.z > ph - 1) {
-      const maxX = local.z > ph + 21 ? 5.1 : 3.0;
-      local.x = clamp(local.x, -maxX, maxX);
+      if (outerPlat) {
+        const cx = trPass.xOff != null ? trPass.xOff : -((so && so.outerCx) || 9.32);
+        const hw = Math.max(0.85, (trPass.corrHalfW || 1.78) - 0.34);
+        local.x = clamp(local.x, cx - hw, cx + hw);
+      } else {
+        const zM = (trPass && trPass.zM) || (ph + 21);
+        const maxX = local.z > zM
+          ? Math.max(1.4, ((trPass && trPass.hallHalfW) || 3.6) - 0.36)
+          : Math.max(1.2, ((trPass && trPass.corrHalfW) || 3.2) - 0.30);
+        local.x = clamp(local.x, -maxX, maxX);
+      }
       local.z = Math.min(local.z, trPass && trPass.zB ? trPass.zB - 1.0 : ph + 31);
       if (!w.tip) {
         w.tip = true;
@@ -683,6 +700,22 @@ function clampWalk() {
     }
   } else {
     local.z = Math.min(local.z, ph - 1);
+  }
+  // 站台步行防穿实体构件（电梯/立柱/长椅/扶梯墙），保留电梯门前与扶梯口交互区
+  if (so && so.obstacles && typeof crowdResolvePoint === 'function') {
+    const walkCfg = {
+      topology: (st && st.topology) || 'island',
+      zPlat: ph,
+      zMid: (trPass && trPass.zM) || (ph + 21),
+      zEnd: (trPass && trPass.zB) || (ph + 33),
+      platHalfW: (so && so.platHalfW) || PLAT_HALF,
+      sidePsdX: (so && so.sidePsdX) || 7.38,
+      outerCx: (so && so.outerCx) || 9.32,
+      hasTransfer: canEnterTr,
+      trPass,
+      obstacles: so.obstacles
+    };
+    crowdResolvePoint(local, walkCfg, platSide, canEnterTr, false, 0.24);
   }
   local.y = (nav && nav.platformY != null ? nav.platformY : 1.06) + 1.7;
 

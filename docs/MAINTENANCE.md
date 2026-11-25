@@ -380,3 +380,17 @@
   - 全量 `npm test`（退出码 0）：17 组单元测试全绿（`maintenance` 14/14 + `scripts/run-unit-tests.js --no-maintenance` 16/16 套件 479 项断言 0 失败，耗时 `1838 ms`，其中 `dynamics` 82/82、`session` 50/50）+ 11 项默认 SwiftShader 浏览器回归全绿（`smoke`、`regress_modules`、`regress_crossover`、`regress_bodies`、`regress_pa`、`regress_repairs`、`regress_operations`、`regress_passenger_pis`、`regress_passenger_dispatch`、`regress_quality`、`golden.js` 三线 `full1` `maxErr=0.0433`、`full4` `maxErr=0.0646`、`full16` `maxErr=0.0436` 均 `diffs: []`、`errors: []`）。
   - 6 项受影响专项浏览器回归全绿：`regress_p4.js`（`passed: true, errors: []`）、`regress_rain.js`（`visible: true, opacity: 0.62, errors: []`，注：该旧脚本未跳过首次 `#onboard` 故 `painted: 0`，实际非暂停雨景已由 `04b_rain_cab_open.png` 视觉确认）、`regress_session.js`（`passed: true, score: 72/C, 扣分 -8（累计 -15）, errors: []`）、`regress_ride.js`（`fail: [], errors: []`）、`regress_passenger.js`（`fail: [], errors: []`）、`regress_psd.js`（`ok: true, doorT: 1, psdT: 1, crossedCount: 0, errors: []`）。
 - 未执行/保留项：未重复运行硬件 WebGL2 Soak（`GPU_HW=1 node tests/perf_gpu_soak.js`，已于 `MAINT-20261124-08` 实测 15 线切换零泄漏通过，本次未改动渲染管线与资源释放逻辑）、独立一次性截图脚本及发布打包命令 `package:deploy`/`package:upma`；本机无 `tsc` 而使用 `scripts/typecheck.js` 静态契约校验。
+
+## MAINT-20261125-03 根治站台乘客穿模、换乘走廊侵占轨道与乘客/步行上轨缺陷
+
+- 日期：2026-11-25。
+- 范围：对应 `L020`，修改 `shanghai-metro/parts/42_stations.js`、`43_stationx.js`、`44_crowd.js`、`70_core.js`、`73_flow.js`、`scripts/run-unit-tests.js`，新增 `tests/unit/crowd.test.js`。
+- 关联教训：L020。
+- 实施：为侧式/双岛换乘站新增沿 `-outerCx` 站台外侧延伸的 `buildOuterTransferPassage`（彻底清空轨行区侵占建筑），收敛岛式换乘走廊/大厅宽度至 `W<=6.4 / W2<=7.4` 并将侧向门改为浅进深内嵌门龛；统一生成车站实体障碍物清单 `obstacles` 并移开 `z=±33` 垃圾桶与 `z=±34` 立柱夹缝至 `z=±31.5`；在 `44_crowd.js` 实现拓扑感知步行边界与 4 轮侧向优先避障推离、按真实开门侧分流上下客、侧式换乘/离站走中线两侧净空步行道（`±0.86 m`）；在 `73_flow.js` `clampWalk`/`enterWalk` 同步接入实际站台边界、外侧换乘廊与障碍物防穿模；新增 `tests/unit/crowd.test.js`（15 项断言）接入精简单测汇总器。
+- 验证结果（终版代码锁定后全量实测通过）：
+  - 全线三维动态坐标审计（`full1` 28 站 903 人 + `l3n` 12 站 389 人 + `fullCF` 2 站 82 人，合计 42 站 1,374 名活跃乘客，含 10 s 开门乘降与换乘运动）：`onTrack: 0`、`hitObs: 0`、`violations: []`、`errors: []`。
+  - 视觉子代理终审（5/5 PASS，0 缺陷）：涵盖 1 号线莘庄司机室前视轨行区、莘庄雨棚下双轨与 `-X` 外侧换乘廊、莘庄 `-X` 侧式站台立柱/座椅/垃圾桶/楼梯井特写、人民广场地下岛式站台圆形电梯与设施特写、3 号线高架侧式换乘站雨棚下双轨与外侧换乘廊。
+  - 基线、静态检查与双版本构建：`npm run docs:record -- --entry MAINT-20261125-03`、`npm run check:docs`（`166` 个源码/配置文件，`8` 份活跃文档）、`scripts/typecheck.js`（`119` 文件 / `222` Store 字段，`errors: []`）、`npm run build`（普通版）与 `npm run build:readable`（可读版）全部通过。
+  - 全量 `npm test`（退出码 0）：18 组单元测试全绿（`maintenance` 14/14 + `scripts/run-unit-tests.js --no-maintenance` 17/17 套件 494 项断言 0 失败，耗时 `1807 ms`，含新增 `crowd.test.js` 15/15）+ 11 项默认 SwiftShader 浏览器回归全绿（含 `golden.js` 三线 `full1`/`full4`/`full16` 全部 `diffs: []`、`errors: []`）。
+  - 5 项受影响专项浏览器回归全绿：`regress_transfer.js`（`transferred: true`，2 号线南京东路换乘 10 号线，`errors: []`）、`regress_walk.js`（`entered/walked/exited` 正常，`errors: []`）、`regress_ride.js`（`fail: [], errors: []`）、`regress_passenger.js`（`fail: [], errors: []`）、`regress_psd.js`（`ok: true, crossedCount: 0, errors: []`）。
+- 未执行/保留项：未重复运行与本次站台客流/换乘廊改动无关的 `regress_rain`/`regress_p4`/`regress_session`（均已于 `MAINT-20261125-02` 通过）及硬件 WebGL2 Soak 与发布打包命令；本机无 `tsc` 而使用 `scripts/typecheck.js`。
