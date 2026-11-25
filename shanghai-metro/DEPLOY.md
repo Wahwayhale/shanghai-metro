@@ -1,73 +1,52 @@
-# 部署说明（P4-4）
+# 部署与完整离线包
 
-产物是**单文件、零外部请求**的离线页面。部署优先使用「可读版」：
-未压缩的 three 源码 + 正常格式的游戏代码，避免部分静态平台把单行
-压缩脚本误判为混淆代码。
+更新：2026-11-20。以下命令均从 `shanghai-metro/` 执行，输出目录位于它的上一级，即项目根目录。
 
-## 一条命令打包
+## 交付边界
+
+- 单个 HTML 包含游戏代码、Three.js、程序化材质与内联模型，可离线运行基础模拟。
+- 原声报站通过相对路径读取 `pa_audio/`，完整体验必须交付该目录；没有 CDN 不等于没有本地音频请求。
+- 截至本次核对，音频清单含 1117 段、约 353.65 MiB。HTML 体积随构建变化，不把历史大小作为校验标准。
+- 部署优先使用可读版，避免部分托管平台对单行压缩代码的误判。
+
+## 生成发布目录
+
+先按 [持续维护流程](../docs/MAINTENANCE.md) 更新文档和记录，再执行：
 
 ```bash
-cd shanghai-metro
+npm run check:docs
 npm run package:deploy
 ```
 
-输出：
-
-| 路径 | 用途 |
+| 输出路径 | 用途 |
 |---|---|
-| `../上海地铁模拟驾驶-可读版.html` | 可直接双击打开的离线产物 |
-| `deploy-readable/index.html` | 上传/拖拽用的目录（含 `.nojekyll`、`_headers`） |
+| `../上海地铁模拟驾驶-可读版.html` | 可读版直接游玩入口 |
+| `../deploy-readable/index.html` | 上传目录首页 |
+| `../deploy-readable/_headers` | 兼容支持该配置的平台 |
+| `../deploy-readable/.nojekyll` | GitHub Pages 静态目录标记 |
+| `../deploy-readable/pa_audio/` | 发布音频；本机可能是 junction，并非独立副本 |
 
-脚本会检查产物体积与外部 `http(s)` 引用，任何一项不满足都会直接失败。
+脚本检查HTML体积和部分外部引用，并逐一验证1117段清单音频非空且与源文件SHA-256一致；既有实体目录会更新，错误junction或缺资源直接失败。这仍不证明运行时零请求，最终托管路径与缓存需继续按发布核对检查。
 
-## 部署方式
+## 生成实体资源 ZIP
 
-### Cloudflare Pages
-
-```bash
-cd shanghai-metro
-npx wrangler pages deploy deploy-readable --project-name shanghai-metro
-```
-
-首次会要求登录 Cloudflare；之后同一条命令即可发布。`_headers` 已写入
-基础缓存与 `nosniff` 头。
-
-### GitHub Pages
-
-`deploy-readable/` 在 `.gitignore` 里，不能直接 `git subtree`。用独立
-worktree 推 `gh-pages`：
+需要 Python、Node.js、已安装的 npm 依赖及完整根 `pa_audio/`：
 
 ```bash
-cd ..
-git worktree add -B gh-pages ../sm-gh-pages
-cp -r shanghai-metro/deploy-readable/. ../sm-gh-pages/
-cd ../sm-gh-pages
-git add -A
-git commit -m "deploy: readable build"
-git push origin gh-pages
+npm run package:upma
 ```
 
-仓库 Settings → Pages → Branch 选 `gh-pages` / root。`.nojekyll` 已随产物
-复制，避免下划线文件被 Jekyll 过滤。
+输出为项目根目录 `上海地铁模拟驾驶-上码发布包.zip`，根层是 `index.html`、配置和 `pa_audio/`，没有冗余外层目录。脚本检查清单文件、ZIP 条目和 CRC。
 
-> 也可以在网页端把 `deploy-readable/index.html` 直接上传到 Pages 的
-> 上传入口（单文件即可运行）。
+完整 ZIP 可用于接收该结构的静态托管平台或离线分发；不要把只有本地 junction 的目录误认为已经包含实体资源。发布完成后把 ZIP 移到项目之外的交付位置，或按文件生命周期规则清理，不长期堆在源码根目录。
 
-### 上码 upma.cn
+## 发布前核对
 
-把 `deploy-readable` 文件夹整个拖进上传区，得到 `https://xxx.upma.site`
-链接。
+1. 文档检查与相关单元、集成测试已运行；任何已知失败必须披露，不能宣称稳定版全量通过。
+2. 菜单交路、开始驾驶、停站、开关门和对应交路原声可用，控制台无新增错误。
+3. 离线分发实际测试 HTML 与音频同目录结构；网页部署确认音频请求命中本次资源，没有 404 或意外外链。
+4. 查看全部清单音频校验结果。既有实体目录已接入覆盖同步和内容哈希检查；若托管平台不展开junction，使用实体ZIP上传，不直接上传本机链接。
+5. 从最终 ZIP 或实际上传目录检查，而不是只在本机资源根目录检查。
+6. 将命令、结果、资产数和遗留问题写入维护记录。
 
-## 发布前检查
-
-1. 本地双击 `deploy-readable/index.html`，菜单 39 张线路卡完整。
-2. 进入一条线路并开始值乘，控制台无报错。
-3. DevTools → Network：除文档本身外应为 0 个请求（无 CDN、无字体外链）。
-4. 手机横屏打开：底部触屏手柄出现，能完成一次停站与开门。
-5. 首次进入会出现 3 步新手引导；暂停菜单可重看。
-
-## 注意
-
-- 可读版约 1.8 MB（压缩版约 1.3 MB）；传输时建议开启 brotli/gzip。
-- 页面首次进入线路仍需 6–10 s 构建线路与城市，这是当前架构的已知开销。
-- 本作品为模拟器，不用于运营或培训。
+复制同步修复与验收见 [L007 解决方法](../docs/SOLUTIONS.md#l007-对齐完整离线包与资源同步)。本作品不用于运营或培训。

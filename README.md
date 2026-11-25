@@ -1,6 +1,6 @@
 # 上海地铁模拟驾驶 · Shanghai Metro Driver Simulator
 
-基于 Three.js 的**单文件离线**上海地铁模拟驾驶。整个游戏打包成一个 HTML 文件，双击即玩，不需要服务器、不联网。
+基于 Three.js 的离线上海地铁模拟驾驶。游戏代码、Three.js 与内联模型打包为一个 HTML 文件，双击即可运行基础模拟，不需要服务器或 CDN。**完整原声报站需要同目录的 `pa_audio/` 音频资源，不能只发送 HTML 就声称包含全部体验。**
 
 - 39 条交路：1–18 号线全线、浦江线、市域机场线、磁浮线，以及若干特色交路（浦东段、环线、共线段、大站车等）
 - 全手动操作：牵引/制动手柄、屏蔽门、ATP、信号、停站对标
@@ -9,9 +9,20 @@
 
 ## 直接玩
 
-打开根目录的 **`上海地铁模拟驾驶.html`**（约 1.8 MB）即可。浏览器需要支持 WebGL2，建议桌面 Chrome / Edge。
+打开根目录的 **`上海地铁模拟驾驶.html`** 即可。浏览器需要支持 WebGL2，建议桌面 Chrome / Edge。2026-11-25 的普通版约 2.38 MiB，可读版约 2.95 MiB；实际大小随构建变化。
 
-如果所在平台会拦截「单行压缩脚本」，改用 **`上海地铁模拟驾驶-可读版.html`**（未压缩的 three.js，约 2.5 MB）。
+如果所在平台会拦截「单行压缩脚本」，改用 **`上海地铁模拟驾驶-可读版.html`**（未压缩的 Three.js）。完整原声音频共 1117 段，约 353.65 MiB；保留 `pa_audio/` 的相对路径与中文文件名。
+
+## 工程文档
+
+- [工程规范](docs/ENGINEERING.md)：编码、模块边界、测试、资产、发布与完成标准。
+- [目录与文件生命周期](docs/FILE_LAYOUT.md)：什么必须保留、什么可以清理、如何再生成。
+- [教训记录](docs/LESSONS.md)：问题证据、根因、状态与防复发规则。
+- [解决方法](docs/SOLUTIONS.md)：逐项修复步骤与验收条件；未修复项不会标记为完成。
+- [持续维护记录](docs/MAINTENANCE.md)：每次变更的范围、验证结果及维护基线。
+- [部署说明](shanghai-metro/DEPLOY.md) / [测试索引](shanghai-metro/tests/README.md)。
+
+历史计划统一保存在 `docs/history/`，仅供追溯，不代表当前实现或测试结果。自动化助手同时遵守根目录 `AGENTS.md`。
 
 ## 操作
 
@@ -30,18 +41,21 @@
 | `F4` | 逐项关效果做性能诊断 |
 | `Esc` | 暂停 |
 
-设置里可切换**时段**（白天/黄昏/夜间）、**天气**（晴/雨/雾）、**难度**、**画质**、**自动限速**。
+设置里可切换**时段**（白天/黄昏/夜间）、**天气**（晴/雨/雾）、**难度**与**画质**。正线默认启用 CBTC 连续速度监督（超速触发 ATP 常用/紧急制动干预），也可在司机室切换后备固定闭塞或 NRM 非限制人工模式。
 
 ## 从源码构建
 
 ```bash
 cd shanghai-metro
-npm install          # 依赖 three@0.160.1 与 puppeteer-core（回归测试用）
+npm ci               # 按 package-lock.json 安装；首次使用需有 Node.js/npm
+npm run check:docs   # 验证源码与维护文档没有失同步
 npm run build        # → ../上海地铁模拟驾驶.html
 npm run build:readable   # → ../上海地铁模拟驾驶-可读版.html
 ```
 
 `build2.js` 是一个不依赖 esbuild 的纯 JS 打包器：它把 `parts/*.js` 按文件名顺序拼接，并把 `three.module.min.js` 与用到的 jsm 模块提升到同一个 IIFE 里，最终产出单文件 HTML。
+
+旧的 `build.js` 已移除；`build2.js` 是唯一构建入口，不再额外生成无人消费的 `entry.js`。新增功能或修复后必须先更新教训、解决方法及维护记录，再执行 `npm run docs:record -- --entry <维护记录ID>`。
 
 ## 目录结构
 
@@ -77,9 +91,10 @@ shanghai-metro/
 
 ```bash
 cd shanghai-metro
-npm test              # 全量：单元 + 冒烟 + 模块 + 交路 + 车体 + 金标准
+npm test              # 全量：类型检查 + 17 组单元 + 冒烟 + 模块 + 交路 + 车体 + 金标准
+npm run test:unit     # 精简汇总运行全套 17 组单元测试
 npm run test:ride     # 车厢自由进出 / 就座 / AI 接管
-npm run test:passenger # 乘客流程 + 自动限速开关
+npm run test:passenger # 乘客流程 + 换乘与接管回归
 npm run smoke         # 只跑冒烟
 ```
 
