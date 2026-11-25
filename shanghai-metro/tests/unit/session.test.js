@@ -118,7 +118,8 @@ const base = { seed: 424242, diff: 'normal', legSeconds: 900, reverseAllowed: tr
   const session = {
     routeId: 'full4', routeIdx: 3, seed: base.seed, diff: 'normal',
     legIndex: 1, legCount: plan.legCount, pendingStart: 33000,
-    log: [{ punc: 90 }], plan, snap: { s: 123, clock: 33010 }
+    variantId: 'short_gl', initialDirection: -1, stopPlan: null,
+    log: [{ punc: 90 }], plan, snap: { s: 123, clock: 33010, targetIdx: 0, energyTraction: 120, energyRegen: 20 }
   };
   const save = S.sessionToSave(session);
   ok('存档带 schema 版本', save.v === S.SESSION_SCHEMA, save.v);
@@ -127,9 +128,78 @@ const base = { seed: 424242, diff: 'normal', legSeconds: 900, reverseAllowed: tr
   ok('存档段号保留', back.ok && back.data.legIndex === 1);
   ok('存档计划完整', back.ok && back.data.plan.events.length === plan.events.length);
 
+  const selectedService = {
+    no: '0209', dir: -1, startSec: 130, endSec: 330,
+    stops: [
+      { idx: 2, s: 3000, arr: 100, dep: 130, dwell: 30, run: 0 },
+      { idx: 1, s: 2000, arr: 200, dep: 230, dwell: 30, run: 70 },
+      { idx: 0, s: 1000, arr: 300, dep: 330, dwell: 30, run: 70 }
+    ],
+    served: [2, 1, 0]
+  };
+  const withStock = Object.assign({}, save, { snap: Object.assign({}, save.snap, {
+    stopState: 'dwell', stock: {
+      carNo: '0209', dir: -1, lateral: 5.72, serviceKind: '小交路',
+      destZh: '终点站', berthOffset: 0.28, service: selectedService
+    }
+  }) });
+  const stockBack = S.sessionFromSave(JSON.stringify(withStock));
+  ok('反向接管车辆与运行图可保存恢复', stockBack.ok
+    && stockBack.data.snap.stock.carNo === '0209'
+    && stockBack.data.snap.stock.dir === -1
+    && stockBack.data.snap.stock.lateral === 5.72
+    && stockBack.data.snap.stock.service.stops[1].arr === 200);
+  const invalidStocks = [
+    Object.assign({}, withStock.snap.stock, { dir: 1 }),
+    Object.assign({}, withStock.snap.stock, { lateral: -5.72 }),
+    Object.assign({}, withStock.snap.stock, { berthOffset: 9 }),
+    Object.assign({}, withStock.snap.stock, { service: Object.assign({}, selectedService, { stops: selectedService.stops.slice(1) }) })
+  ];
+  ok('拒绝方向、股道、站位与运行图损坏的车辆载荷', invalidStocks.every(stock =>
+    S.sessionFromSave(Object.assign({}, withStock, { snap: Object.assign({}, withStock.snap, { stock }) })).ok === false));
+  const legacySnap = Object.assign({}, save);
+  delete legacySnap.snap.stock;
+  ok('旧版无接管身份载荷仍可恢复', S.sessionFromSave(JSON.stringify(legacySnap)).ok);
+  ok('schema 1 旧载荷迁移不要求接管身份', S.sessionFromSave(JSON.stringify(Object.assign({}, legacySnap, { v: 1 }))).ok);
+
   ok('拒绝旧版本', S.sessionFromSave(JSON.stringify(Object.assign({}, save, { v: 0 }))).ok === false);
   ok('拒绝坏 JSON', S.sessionFromSave('{oops').ok === false);
   ok('拒绝缺计划', S.sessionFromSave(JSON.stringify(Object.assign({}, save, { plan: null }))).ok === false);
+}
+
+/* ========== 7. 扣分与 ATO 封顶口径统一 ========== */
+{
+  const withPenalty = S.scoreSession([
+    { punc: 100, stopErr: 0, energy: 7.5 * 10, distanceKm: 10, faults: 0, faultsFixed: 0, crowds: 1, crowdsServed: 1, penalties: 15 },
+    { punc: 100, stopErr: 0, energy: 7.5 * 10, distanceKm: 10, faults: 0, faultsFixed: 0, crowds: 1, crowdsServed: 1, penalties: 5 }
+  ]);
+  ok('运营日总分实际计入单段扣分', withPenalty.score === 90 && withPenalty.totals.penalties === 20 && withPenalty.totals.penaltyDeduction === 10, withPenalty);
+
+  const withAto = S.scoreSession([
+    { punc: 100, stopErr: 0, energy: 7.5 * 10, distanceKm: 10, faults: 0, faultsFixed: 0, crowds: 1, crowdsServed: 1, atoRatio: 1 },
+    { punc: 100, stopErr: 0, energy: 7.5 * 10, distanceKm: 10, faults: 0, faultsFixed: 0, crowds: 1, crowdsServed: 1, atoRatio: 1 }
+  ]);
+  ok('运营日全程 ATO 同样封顶 78 分 (B)', withAto.score === 78 && withAto.grade === 'B' && withAto.totals.atoCapped, withAto);
+
+  const sixLegs = Array.from({ length: 6 }, (_, idx) => ({
+    punc: 100, stopErr: 0, energy: 7.5 * 10, distanceKm: 10, faults: 0, faultsFixed: 0, crowds: 1, crowdsServed: 1,
+    penalties: idx === 0 ? 20 : 0
+  }));
+  const antiDilute = S.scoreSession(sixLegs);
+  ok('长运营日 6 段扣分不随趟数过度稀释（至少按 50% 计入）',
+    antiDilute.totals.penaltyDeduction === 10 && antiDilute.score === 90, antiDilute);
+
+  const missed = S.scoreSession([
+    { punc: 100, stopErr: 12, missedStops: 1, energy: 7.5 * 10, distanceKm: 10, faults: 0, faultsFixed: 0, crowds: 1, crowdsServed: 1 }
+  ]);
+  ok('漏站/越站显著拉低满意度并记入 totals.missedStops',
+    missed.totals.missedStops === 1 && missed.parts.satisfaction <= 82 && missed.score < 85, missed);
+
+  const maglev = S.scoreSession([
+    { punc: 100, stopErr: 0, energy: 15.0 * 30, distanceKm: 30, faults: 0, faultsFixed: 0, crowds: 1, crowdsServed: 1 }
+  ], { vmax: 430 });
+  ok('430 km/h 磁浮使用分段高速能耗基准 (15.3 kWh/km)',
+    near(maglev.totals.refKwhPerKm, 15.3, 0.05) && maglev.parts.energy === 100, maglev);
 }
 
 const out = { passed: fail === 0, pass, fail, failed };

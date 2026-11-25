@@ -12,7 +12,7 @@
       每个分项都能追溯到逐段记录，便于对账。
    ===================================================================== */
 
-const SESSION_SCHEMA = 1;
+const SESSION_SCHEMA = 2;
 const SESSION_TARGET_SEC = 2 * 3600;   // 目标运营时段长度
 
 /* 三档难度：事件数量、段间余量、段数修正 */
@@ -98,7 +98,7 @@ function buildSessionPlan(o) {
   const events = [];
   let cursor = 0;
   for (let i = 0; i < legCount; i++) {
-    const dir = (!reverseAllowed || i % 2 === 0) ? 1 : -1;
+    const dir = (opt.initialDirection === -1 ? -1 : 1) * ((!reverseAllowed || i % 2 === 0) ? 1 : -1);
     legs.push({
       i, dir,
       startSec: cursor,
@@ -185,22 +185,42 @@ function scoreSession(legs, extra) {
   const regen = sum('regen');
   const distanceKm = sum('distanceKm');
   const kwhPerKm = energy / Math.max(0.5, distanceKm);
-  /* 能耗基准随线路最高速度走（120 km/h 的磁浮/16 号线每公里电耗更高），
-     高于基准每 1 kWh/km 扣 8 分；只用于同一线路内的驾驶习惯比较。 */
+  /* 能耗基准按制式分段标定：80–120 km/h 地铁（含 16 号线）按 5.5 + 0.03*vmax（7.9–9.1 kWh/km）；
+     >120 km/h 市域动车(160 km/h)与 3 节常导磁浮(430 km/h)按 9.1 + 0.02*(vmax-120)（9.9–15.3 kWh/km）；
+     高于基准每 1 kWh/km 扣 8 分，用于同线驾驶习惯对比。 */
   const vmax = (extra && extra.vmax) || 80;
-  const refKwhPerKm = 5.5 + 0.03 * vmax;
+  const refKwhPerKm = vmax <= 120 ? (5.5 + 0.03 * vmax) : (9.1 + 0.02 * (vmax - 120));
   const energyScore = sessClamp(100 - (kwhPerKm - refKwhPerKm) * 8, 0, 100);
   const faults = sum('faults');
   const faultsFixed = sum('faultsFixed');
   const faultScore = faults > 0 ? sessClamp(100 * faultsFixed / faults, 0, 100) : 100;
   const crowds = sum('crowds');
   const crowdsServed = sum('crowdsServed');
-  const satisfaction = sessClamp(100 - (crowds - crowdsServed) * 12 - (faults - faultsFixed) * 18, 0, 100);
+  const missedStops = sum('missedStops');
+  const satisfaction = sessClamp(100 - (crowds - crowdsServed) * 12 - (faults - faultsFixed) * 18 - missedStops * 18, 0, 100);
+  const penalties = Math.max(0, sum('penalties'));
+  /* 防止长运营日（4–6 段）过度稀释严重违规：不低于总扣分的 50%，上限 45 分 */
+  const penaltyDeduction = Math.min(45, Math.max(penalties / n, penalties * 0.5));
+  const atoLegs = list.filter(r => r && Number.isFinite(Number(r.atoRatio)));
+  const avgAtoRatio = atoLegs.length
+    ? atoLegs.reduce((a, r) => a + sessClamp(Number(r.atoRatio) || 0, 0, 1), 0) / atoLegs.length
+    : 0;
 
-  const score = Math.round(
-    0.40 * punc + 0.22 * stop + 0.13 * energyScore + 0.15 * faultScore + 0.10 * satisfaction
+  const rawScore = Math.round(
+    0.40 * punc + 0.22 * stop + 0.13 * energyScore + 0.15 * faultScore + 0.10 * satisfaction - penaltyDeduction
   );
-  const grade = score >= 93 ? 'S' : score >= 84 ? 'A' : score >= 72 ? 'B' : score >= 58 ? 'C' : 'D';
+  const base = sessClamp(rawScore, 0, 100);
+  const track = (extra && extra.dutyTrack) || '';
+  const allowAtoS = track === 'standard_duty';
+  const maxCap = track === 'manual_master'
+    ? (avgAtoRatio > 0.05 ? 70 : 100)
+    : ((!allowAtoS && avgAtoRatio > 0.25)
+      ? Math.round(100 - ((sessClamp(avgAtoRatio, 0.25, 1) - 0.25) / 0.75) * 22)
+      : 100);
+  const score = Math.min(base, maxCap);
+  const atoCapped = base > maxCap;
+  /* 与 58_dynamics.js 保持同一套全游戏评级标准：S>=94 / A>=85 / B>=74 / C>=60 */
+  const grade = score >= 94 ? 'S' : score >= 85 ? 'A' : score >= 74 ? 'B' : score >= 60 ? 'C' : 'D';
 
   return {
     score: sessClamp(score, 0, 100),
@@ -218,9 +238,15 @@ function scoreSession(legs, extra) {
       energyTraction: Math.round(energyTraction * 10) / 10,
       regen: Math.round(regen * 10) / 10,
       distanceKm: Math.round(distanceKm * 10) / 10,
-      faults, faultsFixed, crowds, crowdsServed,
+      faults, faultsFixed, crowds, crowdsServed, missedStops,
+      penalties: Math.round(penalties),
+      penaltyDeduction: Math.round(penaltyDeduction),
+      avgAtoRatio: Math.round(avgAtoRatio * 100) / 100,
+      maxCap,
+      atoCapped,
       avgStopErr: Math.round(stopErr * 100) / 100,
-      kwhPerKm: Math.round(kwhPerKm * 100) / 100
+      kwhPerKm: Math.round(kwhPerKm * 100) / 100,
+      refKwhPerKm: Math.round(refKwhPerKm * 100) / 100
     },
     legs: list.map((r, i) => ({
       i: i + 1,
@@ -231,7 +257,9 @@ function scoreSession(legs, extra) {
       faults: Number(r.faults) || 0,
       faultsFixed: Number(r.faultsFixed) || 0,
       crowds: Number(r.crowds) || 0,
-      crowdsServed: Number(r.crowdsServed) || 0
+      crowdsServed: Number(r.crowdsServed) || 0,
+      penalties: Number(r.penalties) || 0,
+      atoRatio: Number.isFinite(Number(r.atoRatio)) ? Math.round(sessClamp(Number(r.atoRatio), 0, 1) * 100) / 100 : 0
     }))
   };
 }
@@ -244,6 +272,9 @@ function sessionToSave(session) {
   return {
     v: SESSION_SCHEMA,
     routeId: session.routeId,
+    variantId: session.variantId || 'std',
+    initialDirection: session.initialDirection === -1 ? -1 : 1,
+    stopPlan: session.stopPlan || null,
     routeIdx: session.routeIdx,
     seed: session.seed,
     diff: session.diff,
@@ -260,14 +291,70 @@ function sessionToSave(session) {
   };
 }
 
+/* 接管后，实际运行图不一定能由恢复时钟或默认班次推导。 */
+function sessionStockValid(stock, stopState) {
+  const label = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max
+    && !/[<>\x00-\x1f]/.test(v);
+  if (!stock || !label(stock.carNo, 16) || !/^[0-9A-Za-z/]+$/.test(stock.carNo)
+    || ![1, -1].includes(stock.dir) || !Number.isFinite(stock.lateral) || stock.lateral * stock.dir >= 0
+    || !label(stock.serviceKind, 32) || !label(stock.destZh, 64)
+    || (stock.berthOffset !== undefined && (!['stop', 'dwell'].includes(stopState)
+      || !Number.isFinite(stock.berthOffset) || Math.abs(stock.berthOffset) > 8))) return false;
+
+  const svc = stock.service;
+  if (!svc || svc.dir !== stock.dir || typeof svc.no !== 'string' || svc.no.length > 16
+    || !Array.isArray(svc.stops) || !Array.isArray(svc.served) || !svc.stops.length
+    || svc.stops.length > 128 || svc.stops.length !== svc.served.length) return false;
+  let prev = null;
+  for (let i = 0; i < svc.stops.length; i++) {
+    const stop = svc.stops[i];
+    if (!stop || !Number.isSafeInteger(stop.idx) || stop.idx < 0 || stop.idx !== svc.served[i]
+      || ![stop.s, stop.arr, stop.dep, stop.run, stop.dwell].every(Number.isFinite)
+      || stop.dep < stop.arr || stop.run < 0 || stop.dwell < 0
+      || (stop.official !== undefined && typeof stop.official !== 'boolean')
+      || (prev && ((stop.idx - prev.idx) * stock.dir <= 0 || stop.arr < prev.dep))) return false;
+    prev = stop;
+  }
+  return svc.startSec === svc.stops[0].dep && svc.endSec === prev.dep;
+}
+
 function sessionFromSave(text) {
   let d;
   try { d = typeof text === 'string' ? JSON.parse(text) : text; } catch (e) { return { ok: false, reason: '不是合法的 JSON' }; }
   if (!d || typeof d !== 'object') return { ok: false, reason: '内容为空' };
+  if (d.v === 1) {
+    d = Object.assign({}, d, { v: SESSION_SCHEMA, variantId: 'std', initialDirection: 1, stopPlan: null, migratedFrom: 1 });
+    if (d.snap) d.snap = Object.assign({}, d.snap, {
+      energyTraction: Math.max(0, d.snap.energy || 0), energyRegen: 0
+    });
+  }
   if (d.v !== SESSION_SCHEMA) return { ok: false, reason: `不支持的运营日存档版本：${d.v}` };
   if (!d.plan || !Array.isArray(d.plan.legs) || !Array.isArray(d.plan.events)) return { ok: false, reason: '缺少时段编排' };
   const plan = d.plan;
   if (!SESSION_DIFF[plan.diff] || typeof d.legIndex !== 'number') return { ok: false, reason: '运营日数据不完整' };
+  if (typeof d.routeId !== 'string' || typeof d.variantId !== 'string'
+    || ![1, -1].includes(d.initialDirection)
+    || (d.stopPlan !== null && (!Array.isArray(d.stopPlan) || !d.stopPlan.every(index => Number.isInteger(index) && index >= 0)))
+    || !Number.isInteger(d.legIndex) || d.legIndex < 0 || d.legIndex >= plan.legs.length
+    || plan.legCount !== plan.legs.length || plan.legs.length < 2 || plan.legs.length > 6
+    || !plan.legs.every(leg => leg && [1, -1].includes(leg.dir) && Number.isFinite(leg.startSec) && Number.isFinite(leg.endSec))
+    || !plan.events.every(event => event && Number.isInteger(event.legIndex) && event.legIndex >= 0
+      && event.legIndex < plan.legCount && Number.isFinite(event.atSec) && event.atSec >= 0
+      && ['fault', 'crowd', 'slowzone', 'dispatch'].includes(event.kind))
+    || !Array.isArray(d.log) || !Array.isArray(d.dispatch) || !SESSION_DIFF[d.diff]
+    || !['driving', 'intermission', 'done'].includes(d.phase)
+    || !Number.isFinite(d.pendingStart) || (d.snap && (!Number.isFinite(d.snap.s) || !Number.isFinite(d.snap.clock)
+      || !Number.isInteger(d.snap.targetIdx) || d.snap.targetIdx < 0
+      || (d.snap.results != null && !Array.isArray(d.snap.results))
+      || (d.snap.stopState != null && !['run', 'stop', 'dwell'].includes(d.snap.stopState))
+      || (d.snap.speedLog != null && !Array.isArray(d.snap.speedLog))
+      || !Number.isFinite(d.snap.energyTraction) || d.snap.energyTraction < 0
+      || !Number.isFinite(d.snap.energyRegen) || d.snap.energyRegen < 0))) {
+    return { ok: false, reason: '运营日身份或快照无效' };
+  }
+  if (d.snap?.stock !== undefined && !sessionStockValid(d.snap.stock, d.snap.stopState)) {
+    return { ok: false, reason: '接管列车身份或运行图无效' };
+  }
   return { ok: true, data: d };
 }
 

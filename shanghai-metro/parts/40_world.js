@@ -21,8 +21,8 @@ function initMaterials(renderer, theme) {
   const setAniso = t => { t.anisotropy = aniso; return t; };
 
   MAT.tunnel = new THREE.MeshStandardMaterial({
-    map: setAniso(texConcrete('#5d6265', 0.1, 256)), roughness: 0.94, metalness: 0.02,
-    color: 0xffffff, side: THREE.DoubleSide, emissive: new THREE.Color('#2b2b29'), emissiveIntensity: 0.6
+    map: setAniso(texTunnelLining()), roughness: 0.92, metalness: 0.03,
+    color: 0xffffff, side: THREE.DoubleSide, emissive: new THREE.Color('#222628'), emissiveIntensity: 0.28
   });
   MAT.tunnel.map.repeat.set(1, 1);
   /* 隧道壁法线：低频起伏（衬砌不平整）+ 横向拼缝（管片接缝） */
@@ -41,10 +41,17 @@ function initMaterials(renderer, theme) {
     return base - (streak > 0.75 ? 0.28 : 0);
   }));
   MAT.tunnel.roughness = 1.0;
+  /* 隧道壁烟熏细节带：拱腰以上被尾气与轮轨电弧熏黑，贴图由 30_materials 程序化生成
+     （TEX_CACHE 复用），buildTunnels 把这条带贴在衬砌内侧，不新增 point light。 */
+  MAT.tunnelSoot = new THREE.MeshStandardMaterial({
+    map: setAniso(texTunnelSoot()), roughness: 0.92, metalness: 0.03,
+    color: 0xffffff, side: THREE.DoubleSide,
+    emissive: new THREE.Color('#101212'), emissiveIntensity: 0.25
+  });
 
   MAT.stationWall = new THREE.MeshStandardMaterial({
     map: setAniso(texConcrete('#93979a', 0.06, 0)), roughness: 0.82, metalness: 0.04,
-    color: 0xffffff, side: THREE.DoubleSide, emissive: new THREE.Color('#45453d'), emissiveIntensity: 0.5
+    color: 0xffffff, side: THREE.DoubleSide, emissive: new THREE.Color('#3b3c36'), emissiveIntensity: 0.14
   });
   /* 站台墙：细密抹灰起伏 + 竖向板材缝 */
   MAT.stationWall.normalMap = setAniso(texNormalMap('n_stwall', 256, 256, (x, y) => {
@@ -55,12 +62,12 @@ function initMaterials(renderer, theme) {
   MAT.stationWall.normalScale = new THREE.Vector2(0.8, 0.8);
 
   MAT.concrete = new THREE.MeshStandardMaterial({
-    map: setAniso(texConcrete('#77797b', 0.08, 0)), roughness: 0.9, metalness: 0.03,
-    side: THREE.DoubleSide, emissive: new THREE.Color('#111'), emissiveIntensity: 0.35
+    map: setAniso(texConcrete('#7e8387', 0.08, 0)), roughness: 0.9, metalness: 0.03,
+    side: THREE.DoubleSide, emissive: new THREE.Color('#1c2024'), emissiveIntensity: 0.22
   });
   MAT.concreteDark = new THREE.MeshStandardMaterial({
-    map: setAniso(texConcrete('#4c5053', 0.1, 0)), roughness: 0.95, metalness: 0.02,
-    side: THREE.DoubleSide, emissive: new THREE.Color('#232323'), emissiveIntensity: 0.5
+    map: setAniso(texConcrete('#545a5f', 0.1, 0)), roughness: 0.94, metalness: 0.02,
+    side: THREE.DoubleSide, emissive: new THREE.Color('#181c20'), emissiveIntensity: 0.14
   });
   MAT.ballast = new THREE.MeshStandardMaterial({
     map: setAniso(texBallast()), roughness: 0.98, metalness: 0.0, color: 0xbfc2c2, side: THREE.DoubleSide,
@@ -77,10 +84,18 @@ function initMaterials(renderer, theme) {
     return 0.86 + hash2(x >> 1, y >> 1, 19) * 0.14;
   }));
   MAT.ballast.roughness = 1.0;
+  /* 道砟尘迹细节带：道心的落灰、刹车粉末与风化细粉，buildTrack 把它铺在道床顶面 */
+  MAT.ballastDust = new THREE.MeshStandardMaterial({
+    map: setAniso(texBallastDust()), roughness: 0.99, metalness: 0.0,
+    color: 0xffffff, side: THREE.DoubleSide,
+    emissive: new THREE.Color('#0c0c0c'), emissiveIntensity: 0.2
+  });
 
-  MAT.rail = new THREE.MeshStandardMaterial({ color: 0xd7dade, roughness: 0.28, metalness: 0.92, envMapIntensity: 1.2 });
-  MAT.sleeper = new THREE.MeshStandardMaterial({ color: 0x9a9d9c, roughness: 0.9, metalness: 0.05 });
-  MAT.platform = new THREE.MeshStandardMaterial({ map: setAniso(texPlatformFloor()), roughness: 0.58, metalness: 0.08, envMapIntensity: 0.9, color: 0xe4e8ea, emissive: new THREE.Color('#343638'), emissiveIntensity: 0.1 });
+  /* 金属件按「抛光程度」分档给反射强度：钢轨最亮，不锈钢次之，深色钢构与轨枕最弱。 */
+  MAT.rail = new THREE.MeshStandardMaterial({ color: 0xd7dade, roughness: 0.28, metalness: 0.92, envMapIntensity: 1.25 });
+  MAT.maglevGuide = new THREE.MeshStandardMaterial({ color: 0x3b4248, roughness: 0.78, metalness: 0.25, envMapIntensity: 0.40 });
+  MAT.sleeper = new THREE.MeshStandardMaterial({ color: 0x9a9d9c, roughness: 0.9, metalness: 0.05, envMapIntensity: 0.35 });
+  MAT.platform = new THREE.MeshStandardMaterial({ map: setAniso(texPlatformFloor()), roughness: 0.58, metalness: 0.08, envMapIntensity: 1.0, color: 0xe4e8ea, emissive: new THREE.Color('#343638'), emissiveIntensity: 0.1 });
   MAT.platform.map.repeat.set(2, 28);
   /* 站台地面：地砖网格 + 轻微磨损。砖缝用 32px 周期，与基础色贴图对齐 */
   MAT.platform.normalMap = setAniso(texNormalMap('n_platform', 256, 256, (x, y) => {
@@ -89,8 +104,8 @@ function initMaterials(renderer, theme) {
     if (gx < 1.0 || gy < 1.0) h -= 0.45;      // 砖缝
     h += fbm2(x, y, 41, 2) * 0.25;            // 磨损起伏
     return h;
-  }, 2.2));
-  MAT.platform.normalScale = new THREE.Vector2(0.9, 0.9);
+  }, 1.35));
+  MAT.platform.normalScale = new THREE.Vector2(0.58, 0.58);
   /* 站台地面粗糙度：砖面 0.72，砖缝积灰更涩，局部磨亮 */
   MAT.platform.roughnessMap = setAniso(texRoughMap('r_platform', 256, 256, (x, y) => {
     const gx = Math.abs((x % 32) - 0.5), gy = Math.abs((y % 32) - 0.5);
@@ -101,21 +116,35 @@ function initMaterials(renderer, theme) {
     return r;
   }));
   MAT.platform.roughness = 1.0;
+  /* 站台压边磨亮细节带：长年被踩踏的压边石抛光 + 内侧积灰，
+     与隧道烟熏、道床尘迹同属一套程序化磨损贴图（TEX_CACHE 只生成一次）。 */
+  const edgeTex = texPlatformEdgeWear();
+  MAT.platformEdge = new THREE.MeshStandardMaterial({
+    map: setAniso(edgeTex.map), roughnessMap: setAniso(edgeTex.rough),
+    roughness: 1.0, metalness: 0.14, envMapIntensity: 1.35,
+    emissive: new THREE.Color('#1c1d1e'), emissiveIntensity: 0.06
+  });
+  MAT.platformEdge.map.repeat.set(1, 18);
+  MAT.platformEdge.roughnessMap.repeat.set(1, 18);
   MAT.tactile = new THREE.MeshStandardMaterial({ map: setAniso(texTactile()), roughness: 0.68, metalness: 0.04, color: 0xffffff, emissive: new THREE.Color('#4a3606'), emissiveIntensity: 0.1 });
   MAT.tactile.map.repeat.set(1, 180);
   MAT.safety = new THREE.MeshStandardMaterial({ color: 0xf0be32, roughness: 0.62, metalness: 0.05, emissive: new THREE.Color('#4a3808'), emissiveIntensity: 0.1 });
-  MAT.darkMetal = new THREE.MeshStandardMaterial({ color: 0x262d32, roughness: 0.44, metalness: 0.72, emissive: new THREE.Color('#121518'), emissiveIntensity: 0.08 });
-  MAT.metal = new THREE.MeshStandardMaterial({ color: 0xb4bec4, roughness: 0.30, metalness: 0.82, envMapIntensity: 1.1, emissive: new THREE.Color('#22272a'), emissiveIntensity: 0.08 });
+  MAT.darkMetal = new THREE.MeshStandardMaterial({ color: 0x262d32, roughness: 0.44, metalness: 0.72, envMapIntensity: 0.55, emissive: new THREE.Color('#121518'), emissiveIntensity: 0.08 });
+  MAT.metal = new THREE.MeshStandardMaterial({ color: 0xb4bec4, roughness: 0.30, metalness: 0.82, envMapIntensity: 1.15, emissive: new THREE.Color('#22272a'), emissiveIntensity: 0.08 });
   /* 站台立柱专用：搪瓷钢板贴图 + 轻微自发光，避免纯白塑料感 */
   MAT.column = new THREE.MeshStandardMaterial({
     map: setAniso(texColumnEnamel()), roughness: 0.36, metalness: 0.12,
     envMapIntensity: 0.9, emissive: new THREE.Color('#4a4f4e'), emissiveIntensity: 0.10
   });
   MAT.column.map.repeat.set(1, 2);
-  MAT.white = new THREE.MeshStandardMaterial({ color: 0xf0f3f4, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.75, emissive: new THREE.Color('#3b3f42'), emissiveIntensity: 0.1 });
+  MAT.white = new THREE.MeshStandardMaterial({ color: 0xf0f3f4, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.5, emissive: new THREE.Color('#3b3f42'), emissiveIntensity: 0.1 });
   /* 吊顶：比墙面暗一档。真实站台吊顶（铝板/矿棉板）反射率低，
      而且紧贴灯带，用白色会把灯光二次反射成一片亮斑。 */
-  MAT.ceiling = new THREE.MeshStandardMaterial({ color: 0xb9c0c2, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.5, emissive: new THREE.Color('#22262a'), emissiveIntensity: 0.06 });
+  MAT.ceiling = new THREE.MeshStandardMaterial({
+    map: setAniso(texStationCeiling()), color: 0xd0d6d8, roughness: 0.74, metalness: 0.14,
+    envMapIntensity: 0.40, emissive: new THREE.Color('#202528'), emissiveIntensity: 0.08
+  });
+  MAT.ceiling.map.repeat.set(4, 14);
   /* 玻璃：极弱的法线波纹打破完美平整（真实玻璃并不绝对平整），不新增 mesh、不新增 pass。 */
   /* 屏蔽门玻璃用 Standard 材质：原 MeshPhysicalMaterial + clearcoat 每像素多算一套清漆 BRDF，
      而玻璃铺满整个站台、层层叠加，是核显上的大头开销之一。 */
@@ -145,6 +174,15 @@ function initMaterials(renderer, theme) {
   MAT.lampRed = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.0, 0.25, 0.2), toneMapped: false });
   MAT.lampGreen = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 2.6, 1.1), toneMapped: false });
   MAT.exitSign = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.9, 1.0), toneMapped: false, side: THREE.DoubleSide });
+  /* 站台灯具实体外形：不发光浅灰铝罩体 + 不锈钢边框。
+     二者只由 42_stations 的 InstancedMesh 使用，不额外增加 draw call 数量级。 */
+  MAT.lampShade = new THREE.MeshStandardMaterial({
+    color: 0xd5d9d8, roughness: 0.5, metalness: 0.24,
+    envMapIntensity: 0.45, emissive: new THREE.Color('#000000'), emissiveIntensity: 0
+  });
+  MAT.lampTrim = new THREE.MeshStandardMaterial({
+    color: 0x9ba3a7, roughness: 0.3, metalness: 0.68, envMapIntensity: 0.9
+  });
 
   MAT.bld = [];
   for (let v = 0; v < 3; v++) {
@@ -157,11 +195,32 @@ function initMaterials(renderer, theme) {
     }
   }
 
+  /* 幕墙与拱顶共用材质：复用同一批缓存材质，避免每座出入口/拱顶各自实例化 MeshPhysicalMaterial */
+  MAT.pavilionGlass = new THREE.MeshStandardMaterial({
+    color: 0xbcd4dc, roughness: 0.08, metalness: 0.14, transparent: true, opacity: 0.28,
+    envMapIntensity: 1.45, side: THREE.DoubleSide, depthWrite: false
+  });
+  MAT.vaultCeil = new THREE.MeshStandardMaterial({
+    color: 0xd0d6d8, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide,
+    emissive: new THREE.Color('#3c4246'), emissiveIntensity: 0.34
+  });
+  MAT._sub = new Map();
+
   /* 存一份快照供下次复用（浅拷贝，材质对象本身共享） */
   const snap = {};
   for (const k in MAT) snap[k] = MAT[k];
   MAT_CACHE.set(key, snap);
   return MAT;
+}
+
+function sharedMat(key, make) {
+  if (!MAT._sub) MAT._sub = new Map();
+  let m = MAT._sub.get(key);
+  if (!m) {
+    m = make();
+    MAT._sub.set(key, m);
+  }
+  return m;
 }
 
 function texGround() {
@@ -193,11 +252,11 @@ function texGround() {
 /* 分块阈值：单段挤出几何超过这个长度（米）就切开，
    让每块有自己的包围球，视锥外的块可以被 three.js 整体跳过。
    1.3 km 的线路按 150 m 切 = 9 块，可见时通常只有 2–3 块在视野内。 */
-const EXTRUDE_CHUNK = 150;
+const EXTRUDE_CHUNK = 720;
 
 /* 原 extrudeAlong 的实现（生成单块）。extrudeAlong 会在它之上做分块。 */
 function extrudeAlongChunk(route, i0, i1, profile, mat, opts = {}) {
-  const { step = 2, uScale = 6, vScale = 8, closed = true } = opts;
+  const { step = 2, uScale = 6, vScale = 8, closed = true, latFn = null, useCant = false } = opts;
   const prof = profile.slice();
   if (closed) prof.push(prof[0]);
   const cum = [0];
@@ -212,12 +271,21 @@ function extrudeAlongChunk(route, i0, i1, profile, mat, opts = {}) {
   let vi = 0, ui = 0;
   for (let r = 0; r < rings; r++) {
     const i = Math.min(i1, i0 + r * step);
-    const p = route.P[i], right = route.R[i], up = route.U[i];
+    const p = route.P[i], r0 = route.R[i], u0 = route.U[i];
     const s = route.S[i];
+    const lat = latFn ? latFn(i, s) : 0;
+    const cx = p.x + r0.x * lat, cy = p.y + r0.y * lat, cz = p.z + r0.z * lat;
+    let rx = r0.x, ry = r0.y, rz = r0.z;
+    let ux = u0.x, uy = u0.y, uz = u0.z;
+    if (useCant && route.CANT && Math.abs(route.CANT[i]) > 1e-5) {
+      const c = Math.cos(route.CANT[i]), sn = Math.sin(route.CANT[i]);
+      rx = r0.x * c - u0.x * sn; ry = r0.y * c - u0.y * sn; rz = r0.z * c - u0.z * sn;
+      ux = u0.x * c + r0.x * sn; uy = u0.y * c + r0.y * sn; uz = u0.z * c + r0.z * sn;
+    }
     for (let k = 0; k < vc; k++) {
-      pos[vi++] = p.x + right.x * prof[k][0] + up.x * prof[k][1];
-      pos[vi++] = p.y + right.y * prof[k][0] + up.y * prof[k][1];
-      pos[vi++] = p.z + right.z * prof[k][0] + up.z * prof[k][1];
+      pos[vi++] = cx + rx * prof[k][0] + ux * prof[k][1];
+      pos[vi++] = cy + ry * prof[k][0] + uy * prof[k][1];
+      pos[vi++] = cz + rz * prof[k][0] + uz * prof[k][1];
       uv[ui++] = cum[k] / uScale;
       uv[ui++] = s / vScale;
     }
@@ -235,6 +303,10 @@ function extrudeAlongChunk(route, i0, i1, profile, mat, opts = {}) {
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return new THREE.Mesh(g, mat);
+}
+
+function extrudeTrackAligned(route, i0, i1, latFn, profile, mat, opts = {}) {
+  return extrudeAlong(route, i0, i1, profile, mat, { ...opts, latFn, useCant: opts.useCant !== false });
 }
 
 /* 分块包装：按路线索引区间切成多段，每段一个 mesh，各自有包围球。
@@ -265,33 +337,89 @@ function extrudeAlong(route, i0, i1, profile, mat, opts = {}) {
 /* ---------------- 轨道 ---------------- */
 function buildTrack(route, group, quality) {
   const i0 = 0, i1 = route.N;
-  // 道床
-  const bedProfile = [[-7.3, -0.98], [-5.9, -0.36], [5.9, -0.36], [7.3, -0.98]];
-  const bed = extrudeAlong(route, i0, i1, bedProfile, MAT.ballast, { step: 2, uScale: 4, vScale: 4 });
-  group.add(bed);
-  // 四条钢轨
-  const railProf = [[-0.04, -0.17], [0.04, -0.17], [0.04, -0.015], [0.028, 0], [-0.028, 0], [-0.04, -0.015]];
-  for (const off of [-TRACK_LAT - RAIL_HALF, -TRACK_LAT + RAIL_HALF, TRACK_LAT - RAIL_HALF, TRACK_LAT + RAIL_HALF]) {
-    const p = railProf.map(([a, b]) => [a + off, b]);
-    group.add(extrudeAlong(route, i0, i1, p, MAT.rail, { step: 2, uScale: 1, vScale: 2 }));
-  }
-  /* 轨枕：**这是整个场景里三角形最多的东西**（1.3 km × 2 股道，每 1.35 m 一根
-     = 4.9 万根 × 12 三角 ≈ 59 万三角形），而且原来 frustumCulled=false，
-     意味着不管相机看哪儿，每帧都要把 4.9 万根枕木全提交一遍。
+  const isApm = (typeof line !== 'undefined' && line && line.apm);
+  const isMaglev = (typeof line !== 'undefined' && line && line.maglev);
+  const dummy = new THREE.Object3D();
 
-     两处改动：
-       1) 步距 1.35 → 1.75 m。真实轨枕间距 0.6 m，但在 60 km/h 的车速下
-          1.75 m 与 1.35 m 在视觉上完全无法区分，三角形直接少 23%。
-       2) 按 120 m 分块，每块一个 InstancedMesh 并开启 frustumCulled。
-          相机永远只看得到身前身后各一两块，实际提交量降到 ~2 块
-          （约 1400 根），比原来一次性 4.9 万根少 97%。
-     分块后 draw call 从 1 变成 ~11，但每块都能被视锥剔除，
-     净效果是「可见时几乎不增加成本，不可见时彻底省掉」。 */
+  if (isApm || isMaglev) {
+    // 浦江线 APM 胶轮走行混凝土轨道梁 / 磁浮导向梁（无钢轨与碎石道砟）
+    const beamProf = [[-1.35, -0.58], [-1.35, -0.10], [1.35, -0.10], [1.35, -0.58]];
+    const padProfL = [[-1.18, -0.10], [-1.18, 0.0], [-0.62, 0.0], [-0.62, -0.10]];
+    const padProfR = [[0.62, -0.10], [0.62, 0.0], [1.18, 0.0], [1.18, -0.10]];
+    const guideProf = [[-0.08, -0.02], [-0.08, 0.34], [0.08, 0.34], [0.08, -0.02]];
+    for (const side of [-1, 1]) {
+      const latFn = () => side * TRACK_LAT;
+      group.add(extrudeTrackAligned(route, i0, i1, latFn, beamProf, MAT.concrete, { step: 2, uScale: 4, vScale: 5 }));
+      group.add(extrudeTrackAligned(route, i0, i1, latFn, padProfL, MAT.concreteDark, { step: 3, uScale: 2, vScale: 4 }));
+      group.add(extrudeTrackAligned(route, i0, i1, latFn, padProfR, MAT.concreteDark, { step: 3, uScale: 2, vScale: 4 }));
+      group.add(extrudeTrackAligned(route, i0, i1, latFn, guideProf, MAT.maglevGuide, { step: 2, uScale: 1, vScale: 2 }));
+    }
+    buildThirdRail(route, group);
+    buildAtGradeCorridors(route, group);
+    return;
+  }
+
+  // 区分地下/高架整体道床（混凝土整浇 + 承轨台 + 排水沟）与地面有砟道床（碎石 + 埋置轨枕）
+  const isSlabY = y => y < -1.7 || y > 3.2;
+  const bedRuns = [];
+  let curBed = null;
+  for (let i = i0; i <= i1; i++) {
+    const slab = isSlabY(route.P[i].y);
+    if (!curBed || curBed.slab !== slab) {
+      if (curBed) { curBed.b = i; bedRuns.push(curBed); }
+      curBed = { a: Math.max(i0, i - 1), b: i, slab };
+    } else {
+      curBed.b = i;
+    }
+  }
+  if (curBed) bedRuns.push(curBed);
+
+  // 地面有砟道床顶面抬至 -0.27，使轨枕底面 (-0.33) 真实嵌入道砟 6cm、彻底消除悬空感
+  const bedProfile = [[-7.3, -0.98], [-5.9, -0.27], [5.9, -0.27], [7.3, -0.98]];
+  const dustProfile = [[-2.55, -0.268], [2.55, -0.268], [2.55, -0.256], [-2.55, -0.256]];
+  // 地下与高架整体道床：混凝土整浇道床 + 中心排水沟 + 随曲线超高倾斜的双排混凝土承轨台
+  const slabProfile = [
+    [-6.6, -0.44], [-5.9, -0.29], [-0.55, -0.29], [-0.36, -0.37],
+    [0.36, -0.37], [0.55, -0.29], [5.9, -0.29], [6.6, -0.44]
+  ];
+  const plinthBaseProf = [[-0.20, -0.31], [-0.15, -0.172], [0.15, -0.172], [0.20, -0.31]];
+  const trackTroughProf = [[-0.24, -0.286], [0.24, -0.286], [0.24, -0.276], [-0.24, -0.276]];
+
+  for (const run of bedRuns) {
+    if (run.b - run.a < 2) continue;
+    if (run.slab) {
+      group.add(extrudeAlong(route, run.a, run.b, slabProfile, MAT.concrete, { step: 2, uScale: 4, vScale: 4 }));
+      for (const side of [-1, 1]) {
+        const trFn = () => side * TRACK_LAT;
+        group.add(extrudeTrackAligned(route, run.a, run.b, trFn, trackTroughProf, MAT.concreteDark, { step: 3, uScale: 2, vScale: 4 }));
+        for (const railSide of [-RAIL_HALF, RAIL_HALF]) {
+          const pp = plinthBaseProf.map(([a, b]) => [a + railSide, b]);
+          group.add(extrudeTrackAligned(route, run.a, run.b, trFn, pp, MAT.concreteDark, { step: 2, uScale: 2, vScale: 4 }));
+        }
+      }
+    } else {
+      group.add(extrudeAlong(route, run.a, run.b, bedProfile, MAT.ballast, { step: 2, uScale: 4, vScale: 4 }));
+      group.add(extrudeAlong(route, run.a, run.b, dustProfile, MAT.ballastDust, { step: 4, uScale: 6, vScale: 6 }));
+    }
+  }
+
+  // 四条钢轨（随线路曲率超高倾斜，使曲线外轨真实高于内轨）
+  const railProf = [[-0.04, -0.17], [0.04, -0.17], [0.04, -0.015], [0.028, 0], [-0.028, 0], [-0.04, -0.015]];
+  for (const side of [-1, 1]) {
+    const trFn = () => side * TRACK_LAT;
+    for (const railSide of [-RAIL_HALF, RAIL_HALF]) {
+      const p = railProf.map(([a, b]) => [a + railSide, b]);
+      group.add(extrudeTrackAligned(route, i0, i1, trFn, p, MAT.rail, { step: 2, uScale: 1, vScale: 2 }));
+    }
+  }
+
+  // 轨枕（仅铺设于地面有砟段；地下/高架段采用上方整体道床承轨台，无木枕/碎石）
   const stepM = 1.75;
-  const CHUNK_LEN = 120;
+  const CHUNK_LEN = 1000;
   const chunkCount = Math.max(1, Math.ceil(route.length / CHUNK_LEN));
   const sleeperGeo = new THREE.BoxGeometry(2.5, 0.16, 0.26);
-  const dummy = new THREE.Object3D();
+  const basisM = new THREE.Matrix4();
+  const rVec = new THREE.Vector3(), uVec = new THREE.Vector3();
   for (let ci = 0; ci < chunkCount; ci++) {
     const s0 = ci * CHUNK_LEN;
     const s1 = Math.min(route.length - 1, s0 + CHUNK_LEN);
@@ -304,8 +432,14 @@ function buildTrack(route, group, quality) {
       const lat = tr === 0 ? -TRACK_LAT : TRACK_LAT;
       for (let s = s0 + 0.5; s < s1; s += stepM) {
         const f = route.frameAt(s);
-        dummy.position.copy(f.pos).addScaledVector(f.right, lat).addScaledVector(f.up, -0.3);
-        dummy.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
+        if (isSlabY(f.pos.y)) continue;
+        const cAngle = f.cant || 0;
+        const c = Math.cos(cAngle), sn = Math.sin(cAngle);
+        rVec.copy(f.right).multiplyScalar(c).addScaledVector(f.up, -sn).normalize();
+        uVec.copy(f.up).multiplyScalar(c).addScaledVector(f.right, sn).normalize();
+        dummy.position.copy(f.pos).addScaledVector(f.right, lat).addScaledVector(uVec, -0.25);
+        basisM.makeBasis(rVec, uVec, f.tan);
+        dummy.quaternion.setFromRotationMatrix(basisM);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         chunk.setMatrixAt(n++, dummy.matrix);
@@ -316,41 +450,159 @@ function buildTrack(route, group, quality) {
     if (!n) { chunk.dispose(); continue; }
     chunk.count = n;
     chunk.instanceMatrix.needsUpdate = true;
-    /* 关键：允许视锥剔除（原来这里是 false） */
     chunk.frustumCulled = true;
     chunk.computeBoundingSphere();
     group.add(chunk);
   }
 
-  // 接触网（明线区段）；第三轨线路不架接触网
+  // 双岛四线越行站侧线轨道（±12.92 m 慢车外侧线 + 渡线过渡段；按高程匹配整体道床/有砟道床）
+  for (const sr of (route.sidingRanges || [])) {
+    const ia = clamp(Math.floor(sr.sEnter0 / route.ds), 0, route.N);
+    const ib = clamp(Math.ceil(sr.sExit1 / route.ds), 0, route.N);
+    if (ib - ia < 2) continue;
+    const midY = route.P[Math.round((ia + ib) * 0.5)].y;
+    const sideSlab = isSlabY(midY);
+    for (const side of [-1, 1]) {
+      const latFn = (idx, sVal) => {
+        const ss = sVal ?? route.S[idx];
+        return side * route.lateralAt(ss, TRACK_LAT, true);
+      };
+      const sideBed = sideSlab
+        ? [[-2.0, -0.44], [-1.6, -0.29], [1.6, -0.29], [2.0, -0.44]]
+        : [[-2.0, -0.92], [-1.5, -0.27], [1.5, -0.27], [2.0, -0.92]];
+      group.add(extrudeTrackAligned(route, ia, ib, latFn, sideBed, sideSlab ? MAT.concrete : MAT.ballast, { step: 2, uScale: 3, vScale: 4 }));
+      for (const railSide of [-RAIL_HALF, RAIL_HALF]) {
+        if (sideSlab) {
+          const pp = plinthBaseProf.map(([a, b]) => [a + railSide, b]);
+          group.add(extrudeTrackAligned(route, ia, ib, latFn, pp, MAT.concreteDark, { step: 2, uScale: 2, vScale: 4 }));
+        }
+        const rp = railProf.map(([a, b]) => [a + railSide, b]);
+        group.add(extrudeTrackAligned(route, ia, ib, latFn, rp, MAT.rail, { step: 2, uScale: 1, vScale: 2 }));
+      }
+      if (!sideSlab) {
+        const sCnt = Math.max(1, Math.floor((sr.sExit1 - sr.sEnter0) / stepM));
+        const sSleepers = new THREE.InstancedMesh(sleeperGeo, MAT.sleeper, sCnt);
+        let sn = 0;
+        for (let s = sr.sEnter0 + 0.5; s < sr.sExit1 && sn < sCnt; s += stepM) {
+          const fp = route.poseAt(s, side * TRACK_LAT, true);
+          dummy.position.copy(fp.pos).addScaledVector(fp.up, -0.25);
+          basisM.makeBasis(fp.right, fp.up, fp.tan);
+          dummy.quaternion.setFromRotationMatrix(basisM);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          sSleepers.setMatrixAt(sn++, dummy.matrix);
+        }
+        sSleepers.count = sn;
+        sSleepers.instanceMatrix.needsUpdate = true;
+        sSleepers.frustumCulled = true;
+        sSleepers.computeBoundingSphere();
+        group.add(sSleepers);
+      }
+    }
+  }
+
+  // 接触网或第三轨 + 地面路基隔音屏障
   const third = (typeof line !== 'undefined' && line && line.thirdRail);
   if (!third) buildCatenary(route, group);
   else buildThirdRail(route, group);
+  buildAtGradeCorridors(route, group);
 }
 
-/* 第三轨受流：轨旁导电轨 + 防护罩 */
-function buildThirdRail(route, group) {
-  for (const side of [-1, 1]) {
-    const off = side * (TRACK_LAT + RAIL_HALF + 0.34);
-    const prof = [[-0.07, 0.14], [0.07, 0.14], [0.07, 0.24], [-0.07, 0.24]];
-    const p = prof.map(([a, b]) => [a + off, b]);
-    group.add(extrudeAlong(route, 0, route.N, p, MAT.rail, { step: 3, uScale: 1, vScale: 1 }));
-    // 防护罩（上方盖板）
-    const cover = [[off - 0.18, 0.34], [off + 0.18, 0.34], [off + 0.18, 0.38], [off - 0.18, 0.38]];
-    group.add(extrudeAlong(route, 0, route.N, cover, new THREE.MeshStandardMaterial({ color: 0x39433f, roughness: 0.8 }), { step: 4, uScale: 2, vScale: 2 }));
-    // 绝缘支架
-    const n = Math.floor(route.length / 6);
-    const br = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.24, 0.16), new THREE.MeshStandardMaterial({ color: 0x8a7f5e, roughness: 0.7 }), n);
-    const d = new THREE.Object3D();
-    for (let i = 0; i < n; i++) {
-      const f = route.frameAt(i * 6 + 2);
-      d.position.copy(f.pos).addScaledVector(f.right, off).addScaledVector(f.up, 0.16);
-      d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
-      d.updateMatrix();
-      br.setMatrixAt(i, d.matrix);
+/* 地面明线区段（高程 -1.7~+3.2m 非站台段）：路基边墙 + 弧形声屏障 + 封闭防护栏 */
+function buildAtGradeCorridors(route, group) {
+  const skip = route.stations.map(s => {
+    const half = Math.max(route.platHalf || PLATFORM_HALF, (s.platformLen || 0) * 0.5) + 6;
+    return [s.s - half, s.s + half];
+  });
+  const runs = [];
+  let cur = null;
+  for (let i = 0; i <= route.N; i++) {
+    const y = route.P[i].y, s = route.S[i];
+    const inSkip = skip.some(([a, b]) => s > a && s < b);
+    const on = y >= -1.7 && y <= 3.2 && !inSkip;
+    if (on && !cur) cur = { a: i, b: i };
+    else if (on && cur) cur.b = i;
+    else if (!on && cur) { if (cur.b - cur.a > 4) runs.push(cur); cur = null; }
+  }
+  if (cur && cur.b - cur.a > 4) runs.push(cur);
+  if (!runs.length) return;
+  const barrierMat = sharedMat('atgrade_barrier', () => new THREE.MeshStandardMaterial({
+    color: 0x6f7b82, roughness: 0.58, metalness: 0.25, side: THREE.DoubleSide
+  }));
+  const postMat = sharedMat('atgrade_fence', () => new THREE.MeshStandardMaterial({
+    color: 0x3b444a, roughness: 0.65, metalness: 0.45
+  }));
+  const postGeo = new THREE.BoxGeometry(0.10, 3.1, 0.14);
+  const d = new THREE.Object3D();
+  for (const run of runs) {
+    for (const side of [-1, 1]) {
+      const curbProf = [[side * 7.25, -0.95], [side * 7.25, 0.48], [side * 7.58, 0.48], [side * 7.58, -0.95]];
+      const wallProf = [[side * 7.50, 0.48], [side * 7.52, 2.55], [side * 7.36, 3.12], [side * 7.46, 3.14], [side * 7.62, 2.55], [side * 7.60, 0.48]];
+      group.add(extrudeAlong(route, run.a, run.b, curbProf, MAT.concreteDark, { step: 2, uScale: 3, vScale: 5 }));
+      group.add(extrudeAlong(route, run.a, run.b, wallProf, barrierMat, { step: 2, uScale: 3, vScale: 4 }));
     }
-    br.instanceMatrix.needsUpdate = true; br.frustumCulled = false;
-    group.add(br);
+    const span = route.S[run.b] - route.S[run.a];
+    const cnt = Math.max(1, Math.floor(span / 4));
+    const posts = new THREE.InstancedMesh(postGeo, postMat, cnt * 2);
+    let pi = 0;
+    for (let k = 0; k < cnt; k++) {
+      const s = route.S[run.a] + k * 4 + 2;
+      const f = route.frameAt(s);
+      for (const side of [-1, 1]) {
+        d.position.copy(f.pos).addScaledVector(f.right, side * 7.62).addScaledVector(f.up, 1.52);
+        d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
+        d.updateMatrix();
+        posts.setMatrixAt(pi++, d.matrix);
+      }
+    }
+    posts.count = pi;
+    posts.instanceMatrix.needsUpdate = true;
+    posts.frustumCulled = true;
+    posts.computeBoundingSphere();
+    group.add(posts);
+  }
+}
+
+function buildThirdRail(route, group) {
+  const railProf = [[-0.07, 0.14], [0.07, 0.14], [0.07, 0.24], [-0.07, 0.24]];
+  const coverMat = new THREE.MeshStandardMaterial({ color: 0x39433f, roughness: 0.8 });
+  const brGeo = new THREE.BoxGeometry(0.1, 0.24, 0.16);
+  const brMat = new THREE.MeshStandardMaterial({ color: 0x8a7f5e, roughness: 0.7 });
+  const addThirdRange = (i0, i1, latFn, sideSign) => {
+    const offLocal = sideSign * (RAIL_HALF + 0.34);
+    const p = railProf.map(([a, b]) => [a + offLocal, b]);
+    group.add(extrudeTrackAligned(route, i0, i1, latFn, p, MAT.rail, { step: 3, uScale: 1, vScale: 1 }));
+    const cover = [[offLocal - 0.18, 0.34], [offLocal + 0.18, 0.34], [offLocal + 0.18, 0.38], [offLocal - 0.18, 0.38]];
+    group.add(extrudeTrackAligned(route, i0, i1, latFn, cover, coverMat, { step: 4, uScale: 2, vScale: 2 }));
+  };
+  for (const side of [-1, 1]) {
+    addThirdRange(0, route.N, () => side * TRACK_LAT, side);
+    for (const sr of (route.sidingRanges || [])) {
+      const ia = clamp(Math.floor(sr.sEnter0 / route.ds), 0, route.N);
+      const ib = clamp(Math.ceil(sr.sExit1 / route.ds), 0, route.N);
+      if (ib - ia > 2) addThirdRange(ia, ib, (idx, sv) => side * route.lateralAt(sv ?? route.S[idx], TRACK_LAT, true), side);
+    }
+    const off = side * (TRACK_LAT + RAIL_HALF + 0.34);
+    // 绝缘支架（按 900 m 分块并开启视锥剔除，避免 30 km 全线一万个支架每帧全量提交）
+    const STEP_BR = 6, BR_CHUNK = 900;
+    const d = new THREE.Object3D();
+    for (let s0 = 2; s0 < route.length; s0 += BR_CHUNK) {
+      const s1 = Math.min(route.length, s0 + BR_CHUNK);
+      const cnt = Math.floor((s1 - s0) / STEP_BR);
+      if (cnt <= 0) continue;
+      const br = new THREE.InstancedMesh(brGeo, brMat, cnt);
+      for (let i = 0; i < cnt; i++) {
+        const f = route.frameAt(s0 + i * STEP_BR);
+        d.position.copy(f.pos).addScaledVector(f.right, off).addScaledVector(f.up, 0.16);
+        d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
+        d.updateMatrix();
+        br.setMatrixAt(i, d.matrix);
+      }
+      br.instanceMatrix.needsUpdate = true;
+      br.frustumCulled = true;
+      br.computeBoundingSphere();
+      group.add(br);
+    }
   }
 }
 
@@ -382,8 +634,8 @@ function buildCatenary(route, group) {
   }
   group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(drop), wireMat));
 
-  // 支柱（仅在无隧道区段）
-  const poleGeo = new THREE.CylinderGeometry(0.12, 0.16, 7.4, 8);
+  // 支柱（仅在无隧道区段，按空间分段建多个小 InstancedMesh，配合视锥剔除避免整条线数千根支柱同帧提交）
+  const poleGeo = new THREE.CylinderGeometry(0.12, 0.16, 7.4, 6);
   const armGeo = new THREE.BoxGeometry(4.4, 0.09, 0.09);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x565b5d, roughness: 0.6, metalness: 0.5 });
   const positions = [];
@@ -394,34 +646,47 @@ function buildCatenary(route, group) {
       positions.push({ s, side });
     }
   }
-  const poles = new THREE.InstancedMesh(poleGeo, poleMat, positions.length);
-  const arms = new THREE.InstancedMesh(armGeo, poleMat, positions.length);
+  const CAT_CHUNK = 120;
   const d = new THREE.Object3D();
-  positions.forEach((p, k) => {
-    const f = route.frameAt(p.s);
-    const base = f.pos.clone().addScaledVector(f.right, p.side * (TRACK_LAT + 3.4));
-    base.y = Math.max(0, base.y - 0.5);
-    d.position.copy(base).add(new THREE.Vector3(0, 3.7, 0));
-    d.rotation.set(0, 0, 0);
-    d.updateMatrix();
-    poles.setMatrixAt(k, d.matrix);
-    const armPos = f.pos.clone().addScaledVector(f.right, p.side * (TRACK_LAT + 2.1)).addScaledVector(f.up, 5.55);
-    d.position.copy(armPos);
-    d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
-    d.scale.set(p.side * 1, 1, 1);
-    d.updateMatrix();
-    arms.setMatrixAt(k, d.matrix);
-  });
-  poles.instanceMatrix.needsUpdate = true; arms.instanceMatrix.needsUpdate = true;
-  poles.frustumCulled = false; arms.frustumCulled = false;
-  group.add(poles, arms);
+  const armBasis = new THREE.Matrix4();
+  const basePos = new THREE.Vector3();
+  const armPos = new THREE.Vector3();
+  for (let c0 = 0; c0 < positions.length; c0 += CAT_CHUNK) {
+    const cnt = Math.min(CAT_CHUNK, positions.length - c0);
+    const poles = new THREE.InstancedMesh(poleGeo, poleMat, cnt);
+    const arms = new THREE.InstancedMesh(armGeo, poleMat, cnt);
+    for (let j = 0; j < cnt; j++) {
+      const p = positions[c0 + j];
+      const f = route.frameAt(p.s);
+      basePos.copy(f.pos).addScaledVector(f.right, p.side * (TRACK_LAT + 3.4));
+      basePos.y = Math.max(0, basePos.y - 0.5);
+      d.position.set(basePos.x, basePos.y + 3.7, basePos.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(1, 1, 1);
+      d.updateMatrix();
+      poles.setMatrixAt(j, d.matrix);
+      armPos.copy(f.pos).addScaledVector(f.right, p.side * (TRACK_LAT + 2.1)).addScaledVector(f.up, 5.55);
+      d.position.copy(armPos);
+      armBasis.makeBasis(f.right, f.up, f.tan);
+      d.quaternion.setFromRotationMatrix(armBasis);
+      d.scale.set(p.side, 1, 1);
+      d.updateMatrix();
+      arms.setMatrixAt(j, d.matrix);
+    }
+    poles.instanceMatrix.needsUpdate = true;
+    arms.instanceMatrix.needsUpdate = true;
+    poles.frustumCulled = true; poles.computeBoundingSphere();
+    arms.frustumCulled = true; arms.computeBoundingSphere();
+    group.add(poles, arms);
+  }
 }
 
 /* ---------------- 隧道 ---------------- */
 function tunnelRanges(route) {
   const runs = [];
   let cur = null;
-  const skip = route.stations.filter(s => s.y < -2).map(s => [s.s - 74, s.s + 74]);
+  const skipHalf = (route.platHalf || PLATFORM_HALF) + 4;
+  const skip = route.stations.filter(s => s.y < -2).map(s => [s.s - skipHalf, s.s + skipHalf]);
   for (let i = 0; i <= route.N; i += 1) {
     const s = route.S[i];
     const inSkip = skip.some(([a, b]) => s > a && s < b);
@@ -459,107 +724,295 @@ function ceilingRibbon(route, a, b, width, yOff, mat, step) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
+  g.computeBoundingSphere();
   return new THREE.Mesh(g, mat);
 }
 
-function buildTunnels(route, group) {
-  const R = TUNNEL_R, spring = 3.1, rise = 2.35;
-  const prof = [[-R, -0.42], [-R, spring]];
-  const steps = 14;
-  for (let k = 1; k < steps; k++) {
-    const a = PI - PI * (k / steps);
-    prof.push([R * Math.cos(a), spring + rise * Math.sin(a)]);
+/* 隧道壁烟熏带：沿线路在两侧拱腰以上各铺一条竖直窄带，两条带合并成一个 mesh。
+    每段隧道只多一个 draw call，贴图由 texTunnelSoot（TEX_CACHE）提供。 */
+function tunnelSootBand(route, a, b, R, y0, y1, mat, step) {
+  const pos = [], uv = [], idx = [];
+  const st = step || 3;
+  let n = 0;
+  for (let i = a; i <= b; i += st) {
+    const p = route.P[i], u = route.U[i], r = route.R[i];
+    const s = route.S[i];
+    for (const side of [-1, 1]) {
+      const lat = side * (R - 0.03);
+      for (const y of [y0, y1]) {
+        pos.push(p.x + r.x * lat + u.x * y, p.y + r.y * lat + u.y * y, p.z + r.z * lat + u.z * y);
+        uv.push(s / 6, (y - y0) / (y1 - y0));
+      }
+    }
+    if (n > 0) {
+      const k = (n - 1) * 4;
+      idx.push(k, k + 4, k + 1, k + 1, k + 4, k + 5);
+      idx.push(k + 2, k + 3, k + 6, k + 3, k + 7, k + 6);
+    }
+    n++;
   }
-  prof.push([R, spring], [R, -0.42]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return new THREE.Mesh(g, mat);
+}
 
-  const runs = tunnelRanges(route);
+/* ---------------- 隧道：双洞单线圆形盾构 + 车站折返明挖矩形箱涵 + U 型槽洞口坡道 ---------------- */
+function buildPortals(route, group, runs) {
+  const portalGantryMat = sharedMat('portal_gantry', () => new THREE.MeshStandardMaterial({
+    color: 0x3b444a, roughness: 0.55, metalness: 0.45
+  }));
+  const railPipeMat = MAT.metal;
   for (const run of runs) {
-    const m = extrudeAlong(route, run.a, run.b, prof, MAT.tunnel, { step: 2, uScale: 7, vScale: 7 });
-    group.add(m);
-
-    // 顶部灯带：实心带状（原来是 1px 的 Line，高分屏下会消失）
-    const stripMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(2.2, 2.1, 1.7), toneMapped: false, fog: false, side: THREE.DoubleSide
-    });
-    const strip = ceilingRibbon(route, run.a, run.b, 0.22, TUNNEL_R - 0.55, stripMat, 2);
-    strip.frustumCulled = false;
-    group.add(strip);
-
-    // 环向灯（每 22m）
-    const lampGeo = new THREE.BoxGeometry(0.6, 0.1, 0.32);
-    const cnt = Math.floor((route.S[run.b] - route.S[run.a]) / 22);
-    const lamps = new THREE.InstancedMesh(lampGeo, MAT.lampWarm, Math.max(1, cnt));
-    const d = new THREE.Object3D();
-    for (let k = 0; k < cnt; k++) {
-      const s = route.S[run.a] + k * 22 + 6;
-      const f = route.frameAt(s);
-      d.position.copy(f.pos).addScaledVector(f.up, TUNNEL_R - 0.5);
-      d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
-      d.updateMatrix();
-      lamps.setMatrixAt(k, d.matrix);
-    }
-    lamps.count = cnt;
-    lamps.instanceMatrix.needsUpdate = true;
-    lamps.frustumCulled = false;
-    group.add(lamps);
-
-    // 疏散指示
-    for (let s = route.S[run.a] + 40; s < route.S[run.b] - 20; s += 120) {
-      const f = route.frameAt(s);
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.35), MAT.exitSign);
-      sign.position.copy(f.pos).addScaledVector(f.right, R - 0.3).addScaledVector(f.up, 2.35);
-      sign.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.tan.clone().negate(), f.up, f.right.clone().negate()));
-      group.add(sign);
-    }
-
-    // 洞口门框
     for (const [idx, dir] of [[run.a, -1], [run.b, 1]]) {
+      // 若贴近全线端头（起始于地下或结束于地下且未出洞），只封端墙，不加 U 型槽
+      const nearBoundary = (dir < 0 && idx <= 4) || (dir > 0 && idx >= route.N - 4);
+      const R = TUNNEL_R;
       const f = route.frameAt(route.S[idx]);
       const frame = new THREE.Group();
       frame.position.copy(f.pos);
       frame.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
-      const wallMat = MAT.concrete;
-      const mk = (w, h, d2, x, y, z) => {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d2), wallMat);
-        b.position.set(x, y, z); frame.add(b);
+      const addPart = (geo, mat, x, y, z) => {
+        const b = new THREE.Mesh(geo, mat);
+        b.position.set(x, y, z);
+        frame.add(b);
       };
-      mk(3.2, 9.4, 1.4, -R - 1.5, 3.2, 0);
-      mk(3.2, 9.4, 1.4, R + 1.5, 3.2, 0);
-      mk(2 * R + 6.4, 3.0, 1.4, 0, 7.6, 0);
+      addPart(ARCH_FRAME(2 * R + 0.12, 3.45, 1.8, 2.35, 1.45), MAT.concrete, 0, -0.35, 0);
+      addPart(ARCH_FRAME(2 * R + 0.04, 3.45, 0.44, 2.35, 0.28), MAT.concreteDark, 0, -0.35, dir * 0.72);
+      addPart(RBOX(2 * R + 3.8, 0.62, 2.15, 0.08), MAT.concreteDark, 0, 7.25, 0);
+      for (const side of [-1, 1]) {
+        addPart(RBOX(1.05, 6.9, 2.0, 0.08), MAT.concrete, side * (R + 1.15), 3.1, 0);
+        addPart(RBOX(0.24, 2.8, 0.14, 0.03), MAT.safety, side * (R + 0.32), 1.45, dir * 0.96);
+      }
       group.add(frame);
+
+      if (nearBoundary) continue;
+
+      // U 型槽明挖敞开段挡土墙（向外延伸约 90 m 直至地面标高以上防淹挡坎）
+      const iFrom = clamp(idx, 0, route.N);
+      const stepN = clamp(Math.round(90 / route.ds), 6, 48);
+      const ia = dir > 0 ? iFrom : Math.max(0, iFrom - stepN);
+      const ib = dir > 0 ? Math.min(route.N, iFrom + stepN) : iFrom;
+      if (ib - ia >= 3) {
+        const uFloor = [[-8.6, -0.95], [-8.6, -0.38], [8.6, -0.38], [8.6, -0.95]];
+        group.add(extrudeAlong(route, ia, ib, uFloor, MAT.concreteDark, { step: 2, uScale: 4, vScale: 5 }));
+        for (const side of [-1, 1]) {
+          const wallProf = [[side * 7.85, -0.45], [side * 7.85, 3.4], [side * 8.45, 3.4], [side * 8.45, -0.45]];
+          const pipeProf = [[side * 8.05, 3.85], [side * 8.22, 3.85], [side * 8.22, 3.96], [side * 8.05, 3.96]];
+          group.add(extrudeAlong(route, ia, ib, wallProf, MAT.concrete, { step: 2, uScale: 4, vScale: 5 }));
+          group.add(extrudeAlong(route, ia, ib, pipeProf, railPipeMat, { step: 3, uScale: 1, vScale: 2 }));
+        }
+        // 出入洞防淹门门架横梁
+        const fGate = route.frameAt(route.S[clamp(idx + dir * 2, 0, route.N)]);
+        const gate = new THREE.Group();
+        gate.position.copy(fGate.pos);
+        gate.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fGate.right, fGate.up, fGate.tan));
+        const addG = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); gate.add(m); };
+        addG(RBOX(17.2, 0.55, 0.65, 0.04), portalGantryMat, 0, 5.45, 0);
+        addG(RBOX(17.2, 0.14, 0.68, 0.02), MAT.safety, 0, 5.12, 0);
+        group.add(gate);
+      }
     }
   }
+}
+
+function buildTunnels(route, group) {
+  const runs = tunnelRanges(route);
+  if (!runs.length) return;
+
+  // 双洞圆形盾构断面（±TRACK_LAT 居中，内径 R = 3.05 m，圆心 y = 2.55 m，下缘与道床平齐）
+  const boreR = 3.05, boreCy = 2.55;
+  const boreStep = 14;
+  const makeBoreProf = (side) => {
+    const prof = [[side * TRACK_LAT - boreR * 0.62, -0.42]];
+    for (let k = 0; k <= boreStep; k++) {
+      const a = Math.PI * 1.18 - Math.PI * 1.36 * (k / boreStep);
+      const px = boreR * Math.cos(a), py = boreCy + boreR * Math.sin(a);
+      if (py >= -0.44) prof.push([side * TRACK_LAT + px, py]);
+    }
+    prof.push([side * TRACK_LAT + boreR * 0.62, -0.42]);
+    return prof;
+  };
+  const boreProfL = makeBoreProf(-1), boreProfR = makeBoreProf(1);
+
+  // 车站/渡线端头明挖矩形箱涵（宽 [-8.8..+8.8]，容纳渡线与站端咽喉）
+  const boxProf = [[-8.8, -0.42], [-8.8, 5.95], [8.8, 5.95], [8.8, -0.42]];
+  const isBoxIdx = (idx) => {
+    const s = route.S[idx];
+    if (s < 210 || s > route.length - 210) return true;
+    for (const st of route.stations) {
+      if (st.y < -2 && Math.abs(s - st.s) <= 155) return true;
+    }
+    return false;
+  };
+
+  const stripMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(2.2, 2.1, 1.7), toneMapped: false, fog: false, side: THREE.DoubleSide
+  });
+  const walkwayMat = MAT.concreteDark;
+  const lampGeo = new THREE.BoxGeometry(0.45, 0.08, 0.30);
+  const cpArchGeo = RBOX(5.6, 3.2, 1.8, 0.12);
+  const cpDoorGeo = RBOX(1.3, 2.2, 0.24, 0.04);
+
+  for (const run of runs) {
+    // 把连续隧道切分为「箱涵咽喉段」与「标准双洞圆形盾构段」
+    const subSpans = [];
+    let curSub = null;
+    for (let i = run.a; i <= run.b; i++) {
+      const box = isBoxIdx(i);
+      if (!curSub || curSub.box !== box) {
+        if (curSub) { curSub.b = i; subSpans.push(curSub); }
+        curSub = { a: Math.max(run.a, i - 1), b: i, box };
+      } else {
+        curSub.b = i;
+      }
+    }
+    if (curSub) subSpans.push(curSub);
+
+    const lampPositions = [];
+    const crossPassPositions = [];
+
+    for (const sp of subSpans) {
+      if (sp.b - sp.a < 2) continue;
+      if (sp.box) {
+        group.add(extrudeAlong(route, sp.a, sp.b, boxProf, MAT.tunnel, { step: 2, uScale: 4.5, vScale: 6.0 }));
+        group.add(ceilingRibbon(route, sp.a, sp.b, 0.20, 5.82, stripMat, 3));
+        for (let s = route.S[sp.a] + 10; s < route.S[sp.b] - 6; s += 24) {
+          lampPositions.push({ s, lat: 0, y: 5.75 });
+        }
+      } else {
+        // 标准区间：双洞圆形 TBM 管片衬砌 + 内侧疏散走道 + 拱腰灯带 + 500m 联络通道
+        group.add(extrudeAlong(route, sp.a, sp.b, boreProfL, MAT.tunnel, { step: 2, uScale: 4.0, vScale: 4.5 }));
+        group.add(extrudeAlong(route, sp.a, sp.b, boreProfR, MAT.tunnel, { step: 2, uScale: 4.0, vScale: 4.5 }));
+        for (const side of [-1, 1]) {
+          // 洞内应急疏散通道平台（靠中柱侧 + 侧墙 LED 带）
+          const walkProf = [
+            [side * TRACK_LAT - side * 2.55, 0.0],
+            [side * TRACK_LAT - side * 2.55, 0.72],
+            [side * TRACK_LAT - side * 1.92, 0.72],
+            [side * TRACK_LAT - side * 1.92, 0.0]
+          ];
+          group.add(extrudeAlong(route, sp.a, sp.b, walkProf, walkwayMat, { step: 3, uScale: 2, vScale: 4 }));
+          const ledLat = side * TRACK_LAT - side * 2.15;
+          const ledProf = [[ledLat - 0.04, 3.55], [ledLat + 0.04, 3.55], [ledLat + 0.04, 3.68], [ledLat - 0.04, 3.68]];
+          group.add(extrudeAlong(route, sp.a, sp.b, ledProf, stripMat, { step: 3, uScale: 1, vScale: 4 }));
+          for (let s = route.S[sp.a] + 12; s < route.S[sp.b] - 10; s += 26) {
+            lampPositions.push({ s, lat: side * TRACK_LAT, y: boreCy + boreR - 0.22 });
+          }
+        }
+        // 每 480 m 设置区间防灾联络通道（Cross-Passage）
+        for (let s = route.S[sp.a] + 240; s < route.S[sp.b] - 120; s += 480) {
+          crossPassPositions.push(s);
+        }
+      }
+    }
+
+    // 环向隧道灯 InstancedMesh
+    if (lampPositions.length) {
+      const lamps = new THREE.InstancedMesh(lampGeo, MAT.lampWarm, lampPositions.length);
+      const d = new THREE.Object3D();
+      lampPositions.forEach((lp, k) => {
+        const f = route.frameAt(lp.s);
+        d.position.copy(f.pos).addScaledVector(f.right, lp.lat).addScaledVector(f.up, lp.y);
+        d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
+        d.updateMatrix();
+        lamps.setMatrixAt(k, d.matrix);
+      });
+      lamps.instanceMatrix.needsUpdate = true;
+      lamps.frustumCulled = true;
+      lamps.computeBoundingSphere();
+      group.add(lamps);
+    }
+
+    // 联络通道门体与疏散标识
+    if (crossPassPositions.length) {
+      const cpMesh = new THREE.InstancedMesh(cpArchGeo, MAT.concreteDark, crossPassPositions.length);
+      const cpDoors = new THREE.InstancedMesh(cpDoorGeo, MAT.metal, crossPassPositions.length * 2);
+      const cpSigns = new THREE.InstancedMesh(new THREE.BoxGeometry(0.10, 0.36, 0.72), MAT.exitSign, crossPassPositions.length * 2);
+      const d = new THREE.Object3D();
+      crossPassPositions.forEach((s, i) => {
+        const f = route.frameAt(s);
+        d.position.copy(f.pos).addScaledVector(f.up, 1.5);
+        d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
+        d.updateMatrix();
+        cpMesh.setMatrixAt(i, d.matrix);
+        for (let si = 0; si < 2; si++) {
+          const sd = si === 0 ? -1 : 1;
+          d.position.copy(f.pos).addScaledVector(f.right, sd * 2.85).addScaledVector(f.up, 1.15);
+          d.updateMatrix();
+          cpDoors.setMatrixAt(i * 2 + si, d.matrix);
+          d.position.copy(f.pos).addScaledVector(f.right, sd * 3.02).addScaledVector(f.up, 2.48);
+          d.updateMatrix();
+          cpSigns.setMatrixAt(i * 2 + si, d.matrix);
+        }
+      });
+      [cpMesh, cpDoors, cpSigns].forEach(m => { m.instanceMatrix.needsUpdate = true; m.frustumCulled = true; m.computeBoundingSphere(); group.add(m); });
+    }
+
+    // 疏散绿标牌（每隔 120 m，每洞内侧壁）
+    for (let s = route.S[run.a] + 40; s < route.S[run.b] - 20; s += 120) {
+      const f = route.frameAt(s);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.32), MAT.exitSign);
+      sign.position.copy(f.pos).addScaledVector(f.right, -(TRACK_LAT - 2.6)).addScaledVector(f.up, 2.05);
+      sign.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.tan.clone().negate(), f.up, f.right.clone().negate()));
+      group.add(sign);
+    }
+  }
+  buildPortals(route, group, runs);
 }
 
 /* ---------------- 高架 ---------------- */
 function buildViaduct(route, group) {
   const deckProf = [[-7.4, -0.34], [-7.35, -1.15], [-6.2, -1.55], [6.2, -1.55], [7.35, -1.15], [7.4, -0.34]];
-  const runs = [];
+  const rawRuns = [];
   let cur = null;
   for (let i = 0; i <= route.N; i++) {
     const on = route.P[i].y > 3.2;
     if (on && !cur) cur = { a: i, b: i };
     else if (on && cur) cur.b = i;
-    else if (!on && cur) { if (cur.b - cur.a > 4) runs.push(cur); cur = null; }
+    else if (!on && cur) { if (cur.b - cur.a > 4) rawRuns.push(cur); cur = null; }
   }
-  if (cur && cur.b - cur.a > 4) runs.push(cur);
+  if (cur && cur.b - cur.a > 4) rawRuns.push(cur);
+  /* 长高架段（如 16 号线全线高架）按约 900 m 切块，配合 computeBoundingSphere 让桥墩支持视锥剔除 */
+  const runs = [];
+  const RUN_SLICE = 300;
+  for (const r of rawRuns) {
+    for (let a = r.a; a < r.b; a += RUN_SLICE) {
+      const b = Math.min(r.b, a + RUN_SLICE);
+      if (b - a > 2) runs.push({ a, b });
+    }
+  }
+  const pierGeo = new THREE.CylinderGeometry(0.95, 1.08, 1, 12);
+  const capGeo = new RoundedBoxGeometry(9.6, 1.1, 1.6, 1, 0.16);
+  const plinthGeo = new THREE.BoxGeometry(2.5, 0.55, 2.5);
+  const padGeo = new THREE.BoxGeometry(1.3, 0.24, 1.0);
+  const pierMat = MAT.concrete;
 
   for (const run of runs) {
     group.add(extrudeAlong(route, run.a, run.b, deckProf, MAT.concrete, { step: 2, uScale: 5, vScale: 5 }));
-    // 护栏
+    // 双岛四线越行站加宽桥梁箱梁翼缘板（承托 ±12.92 慢车越行线与站台底座）
+    for (const sr of (route.sidingRanges || [])) {
+      const ia = clamp(Math.floor(sr.sEnter0 / route.ds), run.a, run.b);
+      const ib = clamp(Math.ceil(sr.sExit1 / route.ds), run.a, run.b);
+      if (ib - ia < 3) continue;
+      const wideDeck = [[-15.2, -0.34], [-14.8, -1.25], [-12.2, -1.55], [12.2, -1.55], [14.8, -1.25], [15.2, -0.34]];
+      group.add(extrudeAlong(route, ia, ib, wideDeck, MAT.concrete, { step: 2, uScale: 5, vScale: 5 }));
+    }
+    // 护栏（避开双岛加宽段）
     for (const side of [-1, 1]) {
       const p = [[side * 5.45, -0.34], [side * 5.45, 0.86], [side * 5.2, 0.96], [side * 5.2, -0.34]];
       group.add(extrudeAlong(route, run.a, run.b, p, MAT.concreteDark, { step: 3, uScale: 4, vScale: 4 }));
     }
-    // 桥墩
     const spanStep = 26;
     const s0 = route.S[run.a], s1 = route.S[run.b];
     const cnt = Math.max(1, Math.floor((s1 - s0) / spanStep));
-    const pierGeo = new THREE.CylinderGeometry(0.95, 1.08, 1, 16);   // 圆台桥墩
-    const capGeo = new RoundedBoxGeometry(9.6, 1.1, 1.6, 2, 0.16);   // 盖梁倒圆
-    const pierMat = MAT.concrete;
     const piers = new THREE.InstancedMesh(pierGeo, pierMat, cnt);
     const caps = new THREE.InstancedMesh(capGeo, pierMat, cnt);
+    const plinths = new THREE.InstancedMesh(plinthGeo, MAT.concreteDark, cnt);
+    const pads = new THREE.InstancedMesh(padGeo, MAT.darkMetal, cnt * 2);
     const d = new THREE.Object3D();
     for (let k = 0; k < cnt; k++) {
       const s = s0 + k * spanStep + 8;
@@ -569,12 +1022,23 @@ function buildViaduct(route, group) {
       d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
       d.scale.set(1, h, 1);
       d.updateMatrix(); piers.setMatrixAt(k, d.matrix);
+      d.position.copy(f.pos); d.position.y = 0.27;
+      d.scale.set(1, 1, 1); d.updateMatrix(); plinths.setMatrixAt(k, d.matrix);
       d.position.copy(f.pos); d.position.y = f.pos.y - 1.9;
-      d.scale.set(1, 1, 1); d.updateMatrix(); caps.setMatrixAt(k, d.matrix);
+      d.updateMatrix(); caps.setMatrixAt(k, d.matrix);
+      for (let b = 0; b < 2; b++) {
+        d.position.copy(f.pos).addScaledVector(f.right, b ? 2.6 : -2.6);
+        d.position.y = f.pos.y - 1.32;
+        d.updateMatrix(); pads.setMatrixAt(k * 2 + b, d.matrix);
+      }
     }
     piers.instanceMatrix.needsUpdate = true; caps.instanceMatrix.needsUpdate = true;
-    piers.frustumCulled = false; caps.frustumCulled = false;
-    group.add(piers, caps);
+    plinths.instanceMatrix.needsUpdate = true; pads.instanceMatrix.needsUpdate = true;
+    piers.frustumCulled = true; piers.computeBoundingSphere();
+    caps.frustumCulled = true; caps.computeBoundingSphere();
+    plinths.frustumCulled = true; plinths.computeBoundingSphere();
+    pads.frustumCulled = true; pads.computeBoundingSphere();
+    group.add(piers, caps, plinths, pads);
   }
 }
 
@@ -614,17 +1078,25 @@ function cityRibbon(route, a, b, side, latCenter, width, y, mat, step) {
 
 function buildRoads(route, group) {
   /* 只在高架段铺路：地下段的地面在城市建筑之间，铺了也看不见 */
-  const runs = [];
+  const rawRuns = [];
   let cur = null;
   for (let i = 0; i <= route.N; i++) {
     const on = route.P[i].y > 3.2;
     if (on && !cur) cur = { a: i, b: i };
     else if (on && cur) cur.b = i;
-    else if (!on && cur) { if (cur.b - cur.a > 4) runs.push(cur); cur = null; }
+    else if (!on && cur) { if (cur.b - cur.a > 4) rawRuns.push(cur); cur = null; }
   }
-  if (cur && cur.b - cur.a > 4) runs.push(cur);
-  if (typeof G !== 'undefined' && G) G.roadRuns = runs.length;
-  if (!runs.length) return 0;
+  if (cur && cur.b - cur.a > 4) rawRuns.push(cur);
+  if (typeof G !== 'undefined' && G) G.roadRuns = rawRuns.length;
+  if (!rawRuns.length) return 0;
+  const runs = [];
+  const ROAD_SLICE = 300;
+  for (const r of rawRuns) {
+    for (let a = r.a; a < r.b; a += ROAD_SLICE) {
+      const b = Math.min(r.b, a + ROAD_SLICE);
+      if (b - a > 2) runs.push({ a, b });
+    }
+  }
 
   /* 带状几何的三角形绕序容易朝下，被背面剔除后就整条看不见。
      路面是平面条带，用 DoubleSide 的代价可以忽略，省掉绕序调试。 */
@@ -632,8 +1104,15 @@ function buildRoads(route, group) {
   const walkMat = new THREE.MeshStandardMaterial({ color: 0xa8adb2, roughness: 0.90, metalness: 0.02, side: THREE.DoubleSide });
   const curbMat = new THREE.MeshStandardMaterial({ color: 0xd2d6d6, roughness: 0.82, side: THREE.DoubleSide });
   const lineMat = new THREE.MeshBasicMaterial({ color: 0xd8d2b8, toneMapped: false });
+  const dashGeo = new THREE.BoxGeometry(0.16, 0.02, 5);
+  const toMerge = g => (g.index ? g.toNonIndexed() : g);
+  const pCol = new THREE.CylinderGeometry(0.20, 0.24, 0.65, 8); pCol.translate(0, 0.325, 0);
+  const pShaft = new THREE.CylinderGeometry(0.09, 0.14, 7.85, 8); pShaft.translate(0, 4.05, 0);
+  const pArm = new THREE.BoxGeometry(1.5, 0.09, 0.10); pArm.rotateZ(0.22); pArm.translate(0.66, 7.98, 0);
+  const poleGeo = BufferGeometryUtils.mergeGeometries([toMerge(pCol), toMerge(pShaft), toMerge(pArm)], false);
+  const headGeo = new THREE.BoxGeometry(0.92, 0.14, 0.36);
 
-  let meshes = 0;
+  let meshes = 0, totalLamps = 0;
   for (const run of runs) {
     for (const side of [-1, 1]) {
       /* 车行道：中心距线路 18 m，宽 12 m（双向四车道） */
@@ -646,8 +1125,7 @@ function buildRoads(route, group) {
       group.add(cityRibbon(route, run.a, run.b, side, 25.6, 3.0, 0.14, walkMat)); meshes++;
     }
 
-    /* 车道虚线：沿道路中心线每 12 m 一段 5 m 长的短条，实例化 */
-    const dashGeo = new THREE.BoxGeometry(0.16, 0.02, 5);
+    /* 车道虚线：沿道路中心线每 12 m 一段 5 m 长的短条，按块实例化 + 视锥剔除 */
     const totalLen = route.S[run.b] - route.S[run.a];
     const cnt = Math.max(1, Math.floor(totalLen / 12));
     const dashes = new THREE.InstancedMesh(dashGeo, lineMat, cnt * 2);
@@ -669,20 +1147,17 @@ function buildRoads(route, group) {
     }
     dashes.count = di;
     dashes.instanceMatrix.needsUpdate = true;
-    dashes.frustumCulled = false;
+    dashes.frustumCulled = true;
+    dashes.computeBoundingSphere();
     group.add(dashes);
     meshes++;
 
-    /* 路灯：沿外侧人行道每 28 m 一根，灯头自发光。
-       灯杆与灯头各一个 InstancedMesh（2 个 draw call），
-       材质不同无法合并，但这个数量可以接受。 */
+    /* 路灯：沿外侧人行道每 28 m 一根，灯头自发光。 */
     const lampCnt = Math.max(1, Math.floor(totalLen / 28));
-    const poleGeo = new THREE.CylinderGeometry(0.11, 0.14, 8, 6);
-    poleGeo.translate(0, 4, 0);
-    const headGeo = new THREE.BoxGeometry(0.9, 0.16, 0.34);
     const poles = new THREE.InstancedMesh(poleGeo, MAT.metal, lampCnt * 2);
     const heads = new THREE.InstancedMesh(headGeo, MAT.strip, lampCnt * 2);
     const dl = new THREE.Object3D();
+    const bm = new THREE.Matrix4(), bx = new THREE.Vector3(), bz = new THREE.Vector3();
     let li = 0;
     for (let k = 0; k < lampCnt; k++) {
       const s = route.S[run.a] + k * 28 + 14;
@@ -690,23 +1165,30 @@ function buildRoads(route, group) {
       for (const side of [-1, 1]) {
         const lx = f.pos.x + f.right.x * side * 27.6;
         const lz = f.pos.z + f.right.z * side * 27.6;
+        bx.copy(f.right).multiplyScalar(-side);
+        bz.copy(f.tan).multiplyScalar(-side);
+        bm.makeBasis(bx, f.up, bz);
         dl.position.set(lx, 0, lz);
-        dl.rotation.set(0, Math.atan2(f.tan.x, f.tan.z), 0);
+        dl.quaternion.setFromRotationMatrix(bm);
         dl.scale.set(1, 1, 1);
         dl.updateMatrix(); poles.setMatrixAt(li, dl.matrix);
-        dl.position.set(lx, 8, lz);
+        dl.position.set(lx + bx.x * 1.28, 8.12, lz + bx.z * 1.28);
         dl.updateMatrix(); heads.setMatrixAt(li, dl.matrix);
         li++;
       }
     }
     poles.count = li; heads.count = li;
     poles.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
-    poles.frustumCulled = false; heads.frustumCulled = false;
+    poles.frustumCulled = true; poles.computeBoundingSphere();
+    heads.frustumCulled = true; heads.computeBoundingSphere();
     group.add(poles, heads);
     meshes += 2;
-    if (typeof G !== 'undefined' && G) G.lampCount = li;
+    totalLamps += li;
   }
-  if (typeof G !== 'undefined' && G) G.roadStats = { runs: runs.length, meshes };
+  if (typeof G !== 'undefined' && G) {
+    G.lampCount = totalLamps;
+    G.roadStats = { runs: rawRuns.length, meshes };
+  }
   return meshes;
 }
 
@@ -812,18 +1294,37 @@ function mergeWorldStatics(group) {
     if (!o.geometry.attributes || !o.geometry.attributes.position) return;
     meshes.push(o);
   });
+  /* 空间分格：只在同一格内合并。
+     以前只按「材质 + 是否投影」分桶，结果整条线（可达 26 km）的道床/钢轨/隧道衬砌/桥墩
+     全部并成每种材质一个超大 mesh，包围球覆盖整条线 —— 视锥剔除对它永远失效，
+     无论相机在哪，每帧都要把约 60 万三角形整条线路提交一遍（主 pass 与阴影 pass 各一次）。
+     现在按 WORLD_MERGE_CELL（米）的 XZ 网格再分一层，draw call 略增（每格每材质一个），
+     但每个 mesh 只覆盖一小块，相机视锥外的格子被整块剔除。 */
+  const WORLD_MERGE_CELL = 1600;
+  const _c = new THREE.Vector3();
   for (const o of meshes) {
-    const key = o.material.uuid + "|" + (o.castShadow ? 1 : 0);
+    const og = o.geometry;
+    if (!og.boundingSphere) og.computeBoundingSphere();
+    _c.copy(og.boundingSphere ? og.boundingSphere.center : _c.set(0, 0, 0)).applyMatrix4(o.matrixWorld);
+    const cell = Math.floor(_c.x / WORLD_MERGE_CELL) + "," + Math.floor(_c.z / WORLD_MERGE_CELL);
+    const key = o.material.uuid + "|" + (o.castShadow ? 1 : 0) + "|" + cell;
     if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: !!o.castShadow, list: [] });
     buckets.get(key).list.push(o);
   }
+  const invGroup = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const relM4 = new THREE.Matrix4();
   let merged = 0;
   buckets.forEach(b => {
-    if (b.list.length < 4) return;                   // 少于 4 个不值得合并
+    if (b.list.length < 2) return;                   // 单个网格无需合并
     const geos = [];
     for (const o of b.list) {
-      const g2 = o.geometry.clone();
-      g2.applyMatrix4(o.matrixWorld);
+      relM4.multiplyMatrices(invGroup, o.matrixWorld);
+      if (relM4.determinant() < 0) continue;
+      const g2 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const k of Object.keys(g2.attributes)) {
+        if (k !== 'position' && k !== 'normal' && k !== 'uv') g2.deleteAttribute(k);
+      }
+      g2.applyMatrix4(relM4);
       if (!g2.attributes.normal) g2.computeVertexNormals();
       /* 合并要求属性一致：缺 uv 的补一个零 uv */
       if (!g2.attributes.uv) {
@@ -832,18 +1333,19 @@ function mergeWorldStatics(group) {
       }
       geos.push(g2);
     }
+    if (geos.length < 2) { geos.forEach(g2 => g2.dispose()); return; }
     let mg = null;
     try { mg = BufferGeometryUtils.mergeGeometries(geos, false); } catch (e) { mg = null; }
     geos.forEach(g2 => g2.dispose());
     if (!mg) return;
+    mg.computeBoundingSphere();
     const mesh = new THREE.Mesh(mg, b.mat);
     mesh.castShadow = b.cast;
     mesh.receiveShadow = false;
     mesh.matrixAutoUpdate = false;
     mesh.frustumCulled = true;
-    /* 挂回第一个被合并对象的父节点，保持世界坐标系一致（matrixWorld 已烘进几何） */
-    const parent = b.list[0].parent || group;
-    parent.add(mesh);
+    /* 几何已变换到 group 坐标系，直接挂回 group，避免子组位姿被二次叠加 */
+    group.add(mesh);
     b.list.forEach(o => { if (o.parent) o.parent.remove(o); });
     merged += b.list.length;
   });
@@ -981,7 +1483,8 @@ function buildCity(route, group, riverPts) {
       plazas.setMatrixAt(k, dp.matrix);
     });
     plazas.instanceMatrix.needsUpdate = true;
-    plazas.frustumCulled = false;
+    plazas.frustumCulled = true;
+    plazas.computeBoundingSphere();
     group.add(plazas);
   }
 
@@ -1014,12 +1517,11 @@ function buildCity(route, group, riverPts) {
      1) 位置用 f.pos（线路中心），高架段的 y 是十几米 —— 树直接浮在空中；
      2) 只有 320 棵，撒在 14–38 m 的随机横向位置，看不出成行。
      改为：贴地（y 由地面起算）、沿道路外侧人行道成行布置、间隔 14 m。 */
-  const treeN = 1400;
+  const treeN = 1400, TREE_CHUNK = 400;
   const trunkGeo = new THREE.CylinderGeometry(0.16, 0.22, 2.2, 5);
   const crownGeo = new THREE.IcosahedronGeometry(1.7, 0);
-  const trunks = new THREE.InstancedMesh(trunkGeo, MAT.trunk, treeN);
-  const crowns = new THREE.InstancedMesh(crownGeo, MAT.tree, treeN);
   const dt = new THREE.Object3D();
+  const trunkM4 = [], crownM4 = [];
   let tn = 0;
   const treeStep = 14;
   for (let s = 160; s < route.length - 160 && tn < treeN; s += treeStep) {
@@ -1035,17 +1537,26 @@ function buildCity(route, group, riverPts) {
       dt.position.set(p.x, 1.1 * h, p.z);
       dt.rotation.set(0, RNG() * TAU, 0);
       dt.scale.set(h, h, h);
-      dt.updateMatrix(); trunks.setMatrixAt(tn, dt.matrix);
+      dt.updateMatrix(); trunkM4.push(dt.matrix.clone());
       dt.position.y = 2.6 * h;
       dt.scale.set(h * (0.8 + RNG() * 0.5), h, h * (0.8 + RNG() * 0.5));
-      dt.updateMatrix(); crowns.setMatrixAt(tn, dt.matrix);
+      dt.updateMatrix(); crownM4.push(dt.matrix.clone());
       tn++;
     }
   }
-  trunks.count = tn; crowns.count = tn;
-  trunks.instanceMatrix.needsUpdate = true; crowns.instanceMatrix.needsUpdate = true;
-  trunks.frustumCulled = false; crowns.frustumCulled = false;
-  group.add(trunks, crowns);
+  for (let c0 = 0; c0 < tn; c0 += TREE_CHUNK) {
+    const cn = Math.min(TREE_CHUNK, tn - c0);
+    const trunks = new THREE.InstancedMesh(trunkGeo, MAT.trunk, cn);
+    const crowns = new THREE.InstancedMesh(crownGeo, MAT.tree, cn);
+    for (let j = 0; j < cn; j++) {
+      trunks.setMatrixAt(j, trunkM4[c0 + j]);
+      crowns.setMatrixAt(j, crownM4[c0 + j]);
+    }
+    trunks.instanceMatrix.needsUpdate = true; crowns.instanceMatrix.needsUpdate = true;
+    trunks.frustumCulled = true; trunks.computeBoundingSphere();
+    crowns.frustumCulled = true; crowns.computeBoundingSphere();
+    group.add(trunks, crowns);
+  }
   if (typeof G !== 'undefined' && G) G.treeCount = tn;
 }
 
@@ -1081,12 +1592,13 @@ function buildLandmarks(route, group, theme) {
       }
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(7, 11, 300, 16), concreteMat);
       shaft.position.y = 150; g.add(shaft);
+      const sphereMat = new THREE.MeshStandardMaterial({
+        color: 0xd94a63, roughness: 0.25, metalness: 0.5, emissive: 0xb01f3a, emissiveIntensity: 0.9
+      });
       for (const [y, r] of [[112, 28], [263, 23], [350, 14]]) {
-        const s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), new THREE.MeshStandardMaterial({
-          color: 0xd94a63, roughness: 0.25, metalness: 0.5, emissive: 0xb01f3a, emissiveIntensity: 0.9
-        }));
+        const s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), sphereMat);
         s.position.y = y; g.add(s);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.008, 0.7, 6, 32), glow);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.008, 0.7, 6, 24), glow);
         ring.position.y = y; ring.rotation.x = PI / 2; g.add(ring);
       }
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.2, 110, 8), concreteMat);
@@ -1115,11 +1627,12 @@ function buildLandmarks(route, group, theme) {
       hole.position.y = 452; g.add(hole);
     } else if (lm.kind === 'jinmao') {
       const tiers = [[54, 52, 190], [44, 42, 80], [36, 34, 60], [28, 26, 42], [20, 18, 30]];
+      const tierMat = new THREE.MeshStandardMaterial({
+        color: 0x8b8172, roughness: 0.35, metalness: 0.75, envMapIntensity: 1.2
+      });
       let y = 0;
       for (const [w, d, h] of tiers) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({
-          color: 0x8b8172, roughness: 0.35, metalness: 0.75, envMapIntensity: 1.2
-        }));
+        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), tierMat);
         b.position.y = y + h / 2; g.add(b);
         const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 1.2, d + 0.6), glow);
         band.position.y = y + h; g.add(band);
@@ -1132,23 +1645,24 @@ function buildLandmarks(route, group, theme) {
         color: 0x6b5f4c, roughness: 0.75, metalness: 0.15,
         emissive: new THREE.Color(0xffc07a), emissiveIntensity: 0.55
       });
+      const domeMat = new THREE.MeshStandardMaterial({ color: 0x5b6158, roughness: 0.5, metalness: 0.5 });
       for (let i = 0; i < 9; i++) {
         const b = new THREE.Mesh(new THREE.BoxGeometry(30 + RNG() * 14, 26 + RNG() * 16, 22), warmMat);
         b.position.set(0, b.geometry.parameters.height / 2, -180 + i * 44);
         b.rotation.y = PI / 2;
         g.add(b);
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 10, 6), new THREE.MeshStandardMaterial({ color: 0x5b6158, roughness: 0.5, metalness: 0.5 }));
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 10, 6), domeMat);
         dome.position.set(0, b.geometry.parameters.height + 5, -180 + i * 44);
         g.add(dome);
       }
     } else if (lm.kind === 'stadium') {
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(95, 88, 34, 36, 1, true), new THREE.MeshStandardMaterial({
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(95, 88, 34, 24, 1, true), new THREE.MeshStandardMaterial({
         color: 0x9aa3a6, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide
       }));
       ring.position.y = 17; g.add(ring);
-      const roof = new THREE.Mesh(new THREE.CylinderGeometry(98, 98, 5, 36), new THREE.MeshStandardMaterial({ color: 0xc9d3d6, roughness: 0.4, metalness: 0.4 }));
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(98, 98, 5, 24), new THREE.MeshStandardMaterial({ color: 0xc9d3d6, roughness: 0.4, metalness: 0.4 }));
       roof.position.y = 36; g.add(roof);
-      const field = new THREE.Mesh(new THREE.CylinderGeometry(70, 70, 1.4, 36), new THREE.MeshStandardMaterial({ color: 0x22451f, roughness: 0.95 }));
+      const field = new THREE.Mesh(new THREE.CylinderGeometry(70, 70, 1.4, 24), new THREE.MeshStandardMaterial({ color: 0x22451f, roughness: 0.95 }));
       field.position.y = 1.5; g.add(field);
       for (let i = 0; i < 12; i++) {
         const a = i / 12 * TAU;
@@ -1305,6 +1819,86 @@ function buildLandmarks(route, group, theme) {
       }
       const deck = new THREE.Mesh(new THREE.BoxGeometry(30, 3, 420), new THREE.MeshStandardMaterial({ color: 0x9aa3a6, roughness: 0.7, metalness: 0.3 }));
       deck.position.y = 1.5; g.add(deck);
+    } else if (lm.kind === 'bridge_cable' || lm.kind === 'bridge_arch') {
+      // 黄浦江标志性跨江大桥：按最近江道切线自动垂直横跨江面，且全桥合并为 <= 2 个静态网格
+      let bestYaw = 0, bestD2 = Infinity;
+      if (typeof RIVER_PATH !== 'undefined' && RIVER_PATH.length > 1) {
+        for (let ri = 0; ri < RIVER_PATH.length - 1; ri++) {
+          const rA = route.projectLL(RIVER_PATH[ri][0], RIVER_PATH[ri][1]);
+          const rB = route.projectLL(RIVER_PATH[ri + 1][0], RIVER_PATH[ri + 1][1]);
+          const mx = (rA.x + rB.x) * 0.5, mz = (rA.z + rB.z) * 0.5;
+          const d2 = (mx - p.x) ** 2 + (mz - p.z) ** 2;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestYaw = Math.atan2(rB.x - rA.x, rB.z - rA.z) + PI / 2;
+          }
+        }
+      }
+      g.rotation.y = bestYaw;
+      const span = Math.max(440, lm.span || 520);
+      const deckH = 44;
+      const niB = x => (x.index ? x.toNonIndexed() : x);
+      const bGeos = [];
+      const addB = (geo, tx, ty, tz, rx = 0, ry = 0, rz = 0) => {
+        if (rx) geo.rotateX(rx);
+        if (ry) geo.rotateY(ry);
+        if (rz) geo.rotateZ(rz);
+        geo.translate(tx, ty, tz);
+        bGeos.push(niB(geo));
+      };
+      addB(new THREE.BoxGeometry(28, 3.6, span + 180), 0, deckH, 0);
+      if (lm.kind === 'bridge_arch') {
+        // 卢浦大桥：提篮式双钢拱肋 + 吊杆 + 桥墩
+        for (const sx of [-13.5, 13.5]) {
+          for (let ai = 0; ai < 14; ai++) {
+            const t0 = -1 + (ai / 14) * 2, t1 = -1 + ((ai + 1) / 14) * 2;
+            const z0 = t0 * span * 0.45, z1 = t1 * span * 0.45;
+            const y0 = 12 + (1 - t0 * t0) * lm.h;
+            const y1 = 12 + (1 - t1 * t1) * lm.h;
+            const segLen = Math.hypot(z1 - z0, y1 - y0);
+            const segAng = Math.atan2(y1 - y0, z1 - z0);
+            addB(new THREE.BoxGeometry(2.8, 3.4, segLen + 2), sx * (1 - (1 - (t0 + t1) * 0.5 * (t0 + t1) * 0.5) * 0.14), (y0 + y1) * 0.5, (z0 + z1) * 0.5, -segAng, 0, 0);
+            if (ai % 2 === 1 && y0 > deckH + 4) {
+              addB(new THREE.CylinderGeometry(0.22, 0.22, y0 - deckH, 6), sx * 0.92, (y0 + deckH) * 0.5, z0);
+            }
+          }
+          addB(new THREE.BoxGeometry(8, deckH + 4, 14), sx, (deckH + 4) * 0.5, -span * 0.45);
+          addB(new THREE.BoxGeometry(8, deckH + 4, 14), sx, (deckH + 4) * 0.5, span * 0.45);
+        }
+      } else {
+        // 杨浦/南浦/徐浦双塔斜拉桥：H型主塔 + 扇形斜拉索
+        const towZ = span * 0.36, towH = lm.h || 170;
+        for (const tz of [-towZ, towZ]) {
+          for (const sx of [-13, 13]) {
+            addB(new THREE.BoxGeometry(5.2, towH, 6.2), sx, towH * 0.5, tz, 0, 0, -sx * 0.045);
+          }
+          addB(new THREE.BoxGeometry(26, 4.5, 4.5), 0, deckH - 2, tz);
+          addB(new THREE.BoxGeometry(21, 5.2, 4.5), 0, towH * 0.72, tz);
+          addB(new THREE.BoxGeometry(16, 4.5, 4.5), 0, towH * 0.94, tz);
+          for (const sx of [-12, 12]) {
+            for (const ci of [1, 2, 3, 4]) {
+              const dz = ci * 36;
+              for (const dir of [-1, 1]) {
+                const topY = towH * (0.76 + ci * 0.045);
+                const dy = topY - deckH;
+                const cLen = Math.hypot(dz, dy);
+                addB(new THREE.CylinderGeometry(0.18, 0.18, cLen, 5), sx, (topY + deckH) * 0.5, tz + dir * dz * 0.5, -dir * Math.atan2(dz, dy), 0, 0);
+              }
+            }
+          }
+        }
+      }
+      const bridgeMat = sharedMat(`lm_bridge_${lm.kind}`, () => new THREE.MeshStandardMaterial({
+        color: lm.kind === 'bridge_arch' ? 0xd9e1e5 : 0xadb5bd, roughness: 0.48, metalness: 0.42
+      }));
+      const mergedB = BufferGeometryUtils.mergeGeometries(bGeos, false);
+      bGeos.forEach(b => b.dispose());
+      if (mergedB) g.add(new THREE.Mesh(mergedB, bridgeMat));
+      // 夜间桥梁轮廓航空障碍灯 + 侧沿灯带
+      const bLights = new THREE.BoxGeometry(28.4, 0.7, span + 170);
+      const lmMesh = new THREE.Mesh(bLights, glow);
+      lmMesh.position.y = deckH + 1.9;
+      g.add(lmMesh);
     }
     group.add(g);
   }

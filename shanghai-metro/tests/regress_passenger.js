@@ -65,22 +65,36 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   });
   chk('tookOverTrain', took.ok && took.carNo === took.no && !took.walk && !took.ato, took);
 
-  /* 自动限速打开后，超速会施加 ATP 制动 */
-  const lim = await p.evaluate(() => {
+  /* 手动驾驶不限速、不自动施加常用/紧急制动、不提示超速警告（即便是新手难度或曾写入开启缓存） */
+  const manualFree = await p.evaluate(() => {
     const S = window.__sim, G = S.G;
-    G.autoLimit = true; G.lever = 1; G.v = (G.limit + 25) * 0.2778; G.eb = false; G.atpBrake = false;
-    S.advance(1);
-    return { brake: !!G.atpBrake || !!G.eb, limit: Math.round(G.limit) };
-  });
-  chk('autoLimitOnBrakes', lim.brake, lim);
+    if (typeof S.setControlMode === 'function') S.setControlMode('NRM');
+    else G.controlMode = 'NRM';
+    G.ato = false; G.aiTakeover = false; G.autoLimit = true; G.diff = 'easy';
+    G.doorsOpen = false; G.doorT = 0; G.stopState = 'run';
+    G.targetIdx = Math.min(2, S.path.stations.length - 1);
+    G.s = Math.max(200, S.path.stations[G.targetIdx].stopS - 1800);
+    G.notch = 4; G.lever = 1; G.eb = false; G.atpBrake = false;
+    G.v = (G.limit + 25) / 3.6;
+    S.advance(6);
+    const highSpeedKmh = G.v * 3.6;
+    const highAtpBrake = !!G.atpBrake;
+    const highEb = !!G.eb;
+    const highWarn = !!G.atpWarn;
 
-  const lim2 = await p.evaluate(() => {
-    const S = window.__sim, G = S.G;
-    G.autoLimit = false; G.lever = 1; G.v = (G.limit + 25) * 0.2778; G.eb = false; G.atpBrake = false;
-    S.advance(1);
-    return { brake: !!G.atpBrake || !!G.eb };
+    /* 进站前 50 m 松开油门惰行（新手难度也不得自动接管施加制动） */
+    G.s = S.path.stations[G.targetIdx].stopS - 45;
+    G.v = 12; G.notch = 0; G.lever = 0;
+    S.advance(0.5);
+    return {
+      highSpeedKmh: +highSpeedKmh.toFixed(1),
+      highAtpBrake, highEb, highWarn,
+      coastLever: G.lever
+    };
   });
-  chk('autoLimitOffNoBrake', !lim2.brake, lim2);
+  chk('manualFreeNoAutoBrake',
+    manualFree.highSpeedKmh > 100 && !manualFree.highAtpBrake && !manualFree.highEb && !manualFree.highWarn && manualFree.coastLever === 0,
+    manualFree);
 
   await p.screenshot({ path: base + '/shanghai-metro/shots/passenger_flow.png' });
   console.log(JSON.stringify({ res, fail, errors: errs.slice(0, 5) }, null, 1));

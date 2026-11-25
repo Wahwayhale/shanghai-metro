@@ -154,7 +154,8 @@ function runFleet(headway, holdSec) {
      = hold + sep - headway（sep 由最小追踪间隔的加速/制动时间推出） */
   const sep = tt.ttMinRun(front.len + AI_DEFAULTS.AI_MIN_GAP, 80,
     AI_DEFAULTS.AI_ACC_PLAN, AI_DEFAULTS.AI_BRK_PLAN);
-  const theory = Math.max(0, HOLD + sep - HEADWAY);
+  const releaseCycle = AI_DEFAULTS.AI_DOOR_WARNING + AI_DEFAULTS.AI_DOOR_CLOSE + AI_DEFAULTS.AI_DOOR_LOCK;
+  const theory = Math.max(0, HOLD + releaseCycle + sep - HEADWAY);
   const measured = rearArr ? rearArr.delay : null;
   ok('后车在下游站被动晚点', measured > 0, measured);
   ok('后车晚点与理论值偏差 < 15%',

@@ -8,6 +8,8 @@ const fs = require('fs');
 const SM = path.resolve(__dirname, '..');   // shanghai-metro/（本文件位于 tests/ 下）
 const ROOT = path.resolve(SM, '..');        // 项目根目录
 const HTML = path.join(ROOT, '上海地铁模拟驾驶.html');
+const SHOTS = path.join(SM, 'shots');
+fs.mkdirSync(SHOTS, { recursive: true });
 const PAGE_URL = 'file:///' + HTML.replace(/\\/g, '/');
 
 const BROWSERS = [
@@ -28,4 +30,4 @@ function launchArgs(extra) {
   return ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'].concat(extra || []);
 }
 
-module.exports = { SM, ROOT, HTML, PAGE_URL, CHROME, EDGE: CHROME, launchArgs };
+module.exports = { SM, ROOT, HTML, PAGE_URL, SHOTS, CHROME, EDGE: CHROME, launchArgs };

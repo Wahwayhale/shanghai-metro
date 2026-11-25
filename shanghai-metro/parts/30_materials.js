@@ -171,6 +171,86 @@ function texConcrete(base = '#6a6d70', dark = 0.1, seams = 0) {
   return t;
 }
 
+/* ---------------- 盾构管片衬砌 ---------------- */
+function texTunnelLining() {
+  if (TEX_CACHE.has('tlining')) return TEX_CACHE.get('tlining');
+  const W = 512, H = 512;
+  const [c, x] = cv2d(W, H);
+  const rng = mulberry32(4109);
+  x.fillStyle = '#53585c'; x.fillRect(0, 0, W, H);
+  // 细密混凝土骨料颗粒（去除大面积模糊噪点云）
+  for (let i = 0; i < 6400; i++) {
+    const shade = rng() > 0.45 ? 'rgba(0,0,0,' : 'rgba(255,255,255,';
+    x.fillStyle = shade + (0.02 + rng() * 0.055).toFixed(3) + ')';
+    const sz = 1 + rng() * 1.8;
+    x.fillRect(rng() * W, rng() * H, sz, sz);
+  }
+  // 4 环盾构管片：环缝 + 错缝纵缝 + 螺栓手孔
+  const rings = 4, ringH = H / rings;
+  for (let r = 0; r < rings; r++) {
+    const y0 = r * ringH;
+    const tone = 82 + ((r * 7) % 3) * 3;
+    x.fillStyle = `rgba(${tone},${tone + 4},${tone + 7},0.16)`;
+    x.fillRect(0, y0 + 3, W, ringH - 6);
+    // 环缝暗槽与高光倒角
+    x.fillStyle = 'rgba(14,17,19,0.52)';
+    x.fillRect(0, y0, W, 3);
+    x.fillStyle = 'rgba(210,220,225,0.10)';
+    x.fillRect(0, y0 + 3, W, 1.5);
+    // 错缝纵向接缝与两侧沉孔螺栓点位
+    const offset = (r % 2) * (W / 6);
+    for (let b = 0; b < 3; b++) {
+      const bx = (offset + b * (W / 3)) % W;
+      x.fillStyle = 'rgba(14,17,19,0.44)';
+      x.fillRect(bx, y0 + 3, 2.5, ringH - 4);
+      x.fillStyle = 'rgba(205,214,220,0.08)';
+      x.fillRect(bx + 2.5, y0 + 3, 1.5, ringH - 4);
+      for (const dy of [0.28, 0.72]) {
+        for (const dx of [-12, 12]) {
+          const hx = (bx + dx + W) % W, hy = y0 + ringH * dy;
+          x.fillStyle = 'rgba(18,21,24,0.42)';
+          x.fillRect(hx - 2.5, hy - 2.5, 5, 5);
+        }
+      }
+    }
+  }
+  const t = toTex(c, 1, 1);
+  TEX_CACHE.set('tlining', t);
+  return t;
+}
+
+/* ---------------- 车站穿孔铝板 / 条形格栅吊顶 ---------------- */
+function texStationCeiling() {
+  if (TEX_CACHE.has('stceil')) return TEX_CACHE.get('stceil');
+  const W = 512, H = 512;
+  const [c, x] = cv2d(W, H);
+  x.fillStyle = '#aeb6ba'; x.fillRect(0, 0, W, H);
+  const cols = 4, rows = 8;
+  const cw = W / cols, rh = H / rows;
+  for (let gy = 0; gy < rows; gy++) {
+    for (let gx = 0; gx < cols; gx++) {
+      const shade = 172 + ((gx + gy * 3) % 3) * 4;
+      x.fillStyle = `rgb(${shade},${shade + 4},${shade + 7})`;
+      x.fillRect(gx * cw + 2, gy * rh + 2, cw - 4, rh - 4);
+      x.fillStyle = 'rgba(255,255,255,0.10)';
+      x.fillRect(gx * cw + 2, gy * rh + 2, cw - 4, 2);
+      // 细微吸音孔阵列
+      x.fillStyle = 'rgba(32,38,42,0.16)';
+      for (let py = 10; py < rh - 8; py += 12) {
+        for (let px = 10; px < cw - 8; px += 14) {
+          x.fillRect(gx * cw + px, gy * rh + py, 2, 2);
+        }
+      }
+    }
+  }
+  x.strokeStyle = 'rgba(26,32,36,0.34)'; x.lineWidth = 2;
+  for (let gx = 0; gx <= cols; gx++) { x.beginPath(); x.moveTo(gx * cw, 0); x.lineTo(gx * cw, H); x.stroke(); }
+  for (let gy = 0; gy <= rows; gy++) { x.beginPath(); x.moveTo(0, gy * rh); x.lineTo(W, gy * rh); x.stroke(); }
+  const t = toTex(c, 1, 1);
+  TEX_CACHE.set('stceil', t);
+  return t;
+}
+
 /* ---------------- 道砟 / 道床 ---------------- */
 function texBallast() {
   if (TEX_CACHE.has('ballast')) return TEX_CACHE.get('ballast');
@@ -210,13 +290,149 @@ function texPlatformFloor() {
   noiseFill(x, 512, 512, 5500, '#2b3136', 0.025, 0.075);
   noiseFill(x, 512, 512, 4200, '#ffffff', 0.03, 0.08);
   // 砖缝
-  x.strokeStyle = 'rgba(42,48,54,.34)'; x.lineWidth = 2;
+  x.strokeStyle = 'rgba(42,48,54,.22)'; x.lineWidth = 1.5;
   for (let i = 0; i <= 8; i++) {
     x.beginPath(); x.moveTo(i * tw, 0); x.lineTo(i * tw, 512); x.stroke();
     x.beginPath(); x.moveTo(0, i * th); x.lineTo(512, i * th); x.stroke();
   }
   const t = toTex(c, 1, 1);
   TEX_CACHE.set('pfloor', t);
+  return t;
+}
+
+/* ---------------- 磨损细节带：站台压边磨亮 ----------------
+   站台靠轨道侧的压边石被踩了十几年，会磨出一条抛光亮带，内侧则积灰发暗。
+   返回 { map, rough }：颜色贴图给出磨亮/划痕/积灰，粗糙度贴图与之配套
+   （磨亮处低、积灰处高），由 MAT.platformEdge 挂到站台压边细节带。
+   贴图沿长度方向平铺，v 轴为压边宽度方向。 */
+function texPlatformEdgeWear() {
+  if (TEX_CACHE.has('pedge')) return TEX_CACHE.get('pedge');
+  const W = 512, H = 128;
+  const [c, x] = cv2d(W, H);
+  const [rc, rx] = cv2d(W, H);
+  /* 花岗岩底：靠轨道侧（v 小）略亮，站台内侧（v 大）积灰发暗 */
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#c4c9cb'); g.addColorStop(0.42, '#b4babc');
+  g.addColorStop(0.78, '#9ba1a3'); g.addColorStop(1, '#8b9193');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const rng = mulberry32(6127);
+  /* 沿长度方向连续的抛光磨亮痕 */
+  for (let i = 0; i < 90; i++) {
+    const y = 24 + rng() * 60;
+    x.fillStyle = 'rgba(255,255,255,' + (0.05 + rng() * 0.15).toFixed(3) + ')';
+    x.fillRect(rng() * W, y, 30 + rng() * 190, 1 + rng() * 2.2);
+  }
+  /* 划痕与缺损 */
+  for (let i = 0; i < 160; i++) {
+    x.strokeStyle = 'rgba(60,66,68,' + (0.06 + rng() * 0.18).toFixed(3) + ')';
+    x.lineWidth = 0.8 + rng() * 1.2;
+    const px = rng() * W, py = rng() * H;
+    x.beginPath(); x.moveTo(px, py); x.lineTo(px + 4 + rng() * 26, py + (rng() - 0.5) * 2); x.stroke();
+  }
+  /* 内侧积灰暗带与尘点 */
+  const dg = x.createLinearGradient(0, H * 0.6, 0, H);
+  dg.addColorStop(0, 'rgba(44,42,38,0)'); dg.addColorStop(1, 'rgba(40,38,34,.44)');
+  x.fillStyle = dg; x.fillRect(0, H * 0.6, W, H * 0.4);
+  noiseFill(x, W, H, 900, '#1f1d1a', 0.03, 0.10);
+  /* 粗糙度：磨亮带 ~0.24，向内逐渐变涩到 ~0.72，叠加噪声 */
+  const img = rx.createImageData(W, H);
+  const d = img.data;
+  for (let y = 0; y < H; y++) {
+    const ny = y / H;
+    for (let px = 0; px < W; px++) {
+      const n = fbm2(px % 256, y % 256, 33, 2);
+      const r = 0.24 + ny * ny * 0.48 + n * 0.10;
+      const v = Math.round(Math.max(0, Math.min(1, r)) * 255);
+      const i = (y * W + px) * 4;
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+  }
+  rx.putImageData(img, 0, 0);
+  const out = { map: toTex(c, 1, 1), rough: texRoughFromCanvas(rc) };
+  TEX_CACHE.set('pedge', out);
+  return out;
+}
+
+/* 把已画好的灰度画布直接包装成 NoColorSpace 粗糙度贴图（不重复生成噪声） */
+function texRoughFromCanvas(canvas) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+/* ---------------- 磨损细节带：隧道壁烟熏 ----------------
+   隧道拱腰以上被尾气、轮轨电弧和多年补光熏黑，并拖出竖向流痕。
+   贴图 v=0 是带下缘（接近混凝土本色，便于与 MAT.tunnel 过渡），
+   v=1 是带上缘（最黑）。buildTunnels 的烟熏细节带共用此贴图。 */
+function texTunnelSoot() {
+  if (TEX_CACHE.has('tsoot')) return TEX_CACHE.get('tsoot');
+  const W = 512, H = 128;
+  const [c, x] = cv2d(W, H);
+  const g = x.createLinearGradient(0, H, 0, 0);
+  g.addColorStop(0, '#53585c');
+  g.addColorStop(0.38, '#44494c');
+  g.addColorStop(0.75, '#2b3033');
+  g.addColorStop(1, '#181c1e');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const rng = mulberry32(8823);
+  /* 细竖向流痕：从熏黑的上缘向下拖，逐渐消失 */
+  for (let i = 0; i < 65; i++) {
+    const px = rng() * W;
+    const top = rng() * H * 0.24;
+    const len = H * (0.3 + rng() * 0.55);
+    const sg = x.createLinearGradient(0, top, 0, top + len);
+    sg.addColorStop(0, 'rgba(12,14,15,.34)');
+    sg.addColorStop(1, 'rgba(12,14,15,0)');
+    x.strokeStyle = sg; x.lineWidth = 0.7 + rng() * 2.0;
+    x.beginPath(); x.moveTo(px, top); x.lineTo(px + (rng() - 0.5) * 3, top + len); x.stroke();
+  }
+  /* 延续管片环缝（每隔 128 px 一条细环缝，消除平滑过渡断层） */
+  for (let sx = 0; sx < W; sx += 128) {
+    x.fillStyle = 'rgba(10,12,14,0.38)';
+    x.fillRect(sx, 0, 2, H);
+  }
+  noiseFill(x, W, H, 900, '#000', 0.02, 0.08);
+  const t = toTex(c, 1, 1);
+  TEX_CACHE.set('tsoot', t);
+  return t;
+}
+
+/* ---------------- 磨损细节带：道砟尘迹 ----------------
+   车底落灰、刹车粉末与碎石风化后的细粉在道心积成一条灰褐色暗带。
+   底层仍是碎石颗粒，只是颗粒对比被粉尘压平，并留有顺线路方向的拖痕。 */
+function texBallastDust() {
+  if (TEX_CACHE.has('bdust')) return TEX_CACHE.get('bdust');
+  const W = 256, H = 256;
+  const [c, x] = cv2d(W, H);
+  x.fillStyle = '#35373a'; x.fillRect(0, 0, W, H);
+  const rng = mulberry32(3391);
+  for (let i = 0; i < 1800; i++) {
+    const g = 46 + rng() * 44;
+    x.fillStyle = `rgba(${g},${g - 2},${g - 6},${0.45 + rng() * 0.5})`;
+    const s = 1 + rng() * 3;
+    x.beginPath(); x.ellipse(rng() * W, rng() * H, s, s * 0.8, rng() * 3, 0, TAU); x.fill();
+  }
+  /* 顺线路方向（贴图 v 轴）的粉尘拖痕 */
+  for (let i = 0; i < 60; i++) {
+    const px = rng() * W, py = rng() * H;
+    const g2 = x.createLinearGradient(px, py, px + (rng() - 0.5) * 8, py + 40 + rng() * 120);
+    g2.addColorStop(0, 'rgba(126,116,96,.22)');
+    g2.addColorStop(1, 'rgba(126,116,96,0)');
+    x.strokeStyle = g2; x.lineWidth = 2 + rng() * 6;
+    x.beginPath(); x.moveTo(px, py); x.lineTo(px + (rng() - 0.5) * 10, py + 40 + rng() * 120); x.stroke();
+  }
+  /* 褐色积尘斑 */
+  for (let i = 0; i < 22; i++) {
+    const g3 = x.createRadialGradient(rng() * W, rng() * H, 3, rng() * W, rng() * H, 20 + rng() * 60);
+    g3.addColorStop(0, 'rgba(138,127,104,.24)');
+    g3.addColorStop(1, 'rgba(138,127,104,0)');
+    x.fillStyle = g3; x.fillRect(0, 0, W, H);
+  }
+  noiseFill(x, W, H, 900, '#000', 0.03, 0.12);
+  const t = toTex(c, 1, 1);
+  TEX_CACHE.set('bdust', t);
   return t;
 }
 
@@ -289,16 +505,20 @@ function texBuilding(variant = 0, floors = 16) {
 
 /* ---------------- 车厢侧面涂装 ---------------- */
 function doorOffsetsOf(line) {
-  if (line && line.doors === 5) return [-9.5, -4.75, 0, 4.75, 9.5];   // 15 号线 sh15 模型：5 门/侧
+  const sp = (typeof lineConsistSpec === 'function' && line) ? lineConsistSpec(line) : null;
+  if (sp && sp.apm) return [-3.1, 3.1];                                    // 浦江 APM-Rubber (12.6m, 2 宽门)
+  if (sp && sp.carLen <= 19.6) return [-6.5, -2.2, 2.2, 6.5];              // C 型窄体 (19.4m, 4 门)
+  if (sp && sp.carLen >= 24.2) return [-6.8, 6.8];                         // 市域动车 CRHC / 磁浮 (24.5m, 双塞拉门)
+  if (line && line.doors === 5) return [-9.5, -4.75, 0, 4.75, 9.5];        // 15 号线 sh15 模型：5 门/侧
   return (line && line.doors === 3) ? [-7.6, 0, 7.6] : [-7.6, -2.6, 2.6, 7.6];
 }
 
 /* 车窗沿车长的排布（米，相对车厢中心）：只在「门与门之间」的区段里排窗，
    这样窗洞永远不会被门洞吃掉。内外壁共用同一套位置，视线才对得上。 */
 const CAR_WIN_W = 1.30, CAR_WIN_GAP = 0.34, CAR_DOOR_HALF = 0.70;
-function carWinSlots(doorList) {
+function carWinSlots(doorList, carLen = 22.8) {
   const doors = doorList || [-7.6, -2.6, 2.6, 7.6];
-  const HALF = 11.4;
+  const HALF = carLen * 0.5;
   const edges = [];
   for (const z of doors) edges.push([z - CAR_DOOR_HALF, z + CAR_DOOR_HALF]);
   /* 车长区段：[起, 止] */
@@ -324,10 +544,11 @@ function carWinSlots(doorList) {
   }
   return out;
 }
-function texCarSide(color, open = false, mirror = false, lineNo = '02', doorList, color2 = null) {
-  const key = `car_${color}_${color2 || ''}_${open}_${mirror}_${lineNo}`;
+function texCarSide(color, open = false, mirror = false, lineNo = '02', doorList, color2 = null, carLen = 22.8, stockTag = 'A型车  定员 310') {
+  const key = `car_${color}_${color2 || ''}_${open}_${mirror}_${lineNo}_${carLen}_${(doorList || []).join('_')}_${stockTag}`;
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 2048, H = 512;
+  const halfLen = carLen * 0.5;
   const [c, x] = cv2d(W, H);
   if (mirror) { x.translate(W, 0); x.scale(-1, 1); }
   // 车体
@@ -346,10 +567,10 @@ function texCarSide(color, open = false, mirror = false, lineNo = '02', doorList
   // 窗带
   x.fillStyle = '#141a1f'; x.fillRect(20, 128, W - 40, 214);
   // 车窗（按门间区段排布，与内壁窗洞同一套位置）
-  const zToPx = (z) => ((z + 11.4) / 22.8) * W;
-  const slots = carWinSlots(doorList);
+  const zToPx = (z) => ((z + halfLen) / carLen) * W;
+  const slots = carWinSlots(doorList, carLen);
   for (const sl of slots) {
-    const pw = (sl.w / 22.8) * W, px = zToPx(sl.z) - pw / 2;
+    const pw = (sl.w / carLen) * W, px = zToPx(sl.z) - pw / 2;
     const wg = x.createLinearGradient(px, 140, px + pw, 330);
     wg.addColorStop(0, '#2b3d4b'); wg.addColorStop(0.45, '#101820'); wg.addColorStop(1, '#1b2a35');
     x.fillStyle = wg;
@@ -359,11 +580,11 @@ function texCarSide(color, open = false, mirror = false, lineNo = '02', doorList
     x.fillStyle = 'rgba(180,215,235,.10)';
     x.beginPath(); x.moveTo(px + 8, 330); x.lineTo(px + pw * 0.42, 140); x.lineTo(px + pw * 0.66, 140); x.lineTo(px + pw * 0.30, 330); x.closePath(); x.fill();
   }
-  // 车门（门洞 1.15m~3.05m 高）
+  // 车门（门洞 1.15m~3.05m 高，按真实车长比例投影至像素宽）
   const doorCenters = doorList || [-7.6, -2.6, 2.6, 7.6];
-  const DW = 126, DH = 341, DY = 143;
+  const DW = Math.round((1.40 / carLen) * W), DH = 341, DY = 143;
   for (const zc of doorCenters) {
-    const px = ((zc + 11.4) / 22.8) * W;
+    const px = zToPx(zc);
     x.fillStyle = '#c9cdcc'; x.fillRect(px - DW / 2 - 5, DY - 5, DW + 10, DH + 6);
     if (open) {
       x.fillStyle = '#0a0d0f'; x.fillRect(px - DW / 2, DY, DW, DH);
@@ -386,14 +607,14 @@ function texCarSide(color, open = false, mirror = false, lineNo = '02', doorList
     /* destination-out 按「源 alpha」擦除：必须先把 fillStyle 设成不透明纯色。
      否则沿用上一段的半透明色（rgba(0,0,0,.10)）只会擦掉一点点，
      窗洞/门洞的 alpha 仍是 229 > alphaTest 0.45，等于根本没开孔 —— 车厢内看不到窗外就是这个原因。 */
-  x.fillStyle = '#000';
-  x.globalCompositeOperation = 'destination-out';
+    x.fillStyle = '#000';
+    x.globalCompositeOperation = 'destination-out';
     for (const sl of slots) {
-      const pw = (sl.w / 22.8) * W, px = zToPx(sl.z) - pw / 2;
+      const pw = (sl.w / carLen) * W, px = zToPx(sl.z) - pw / 2;
       x.beginPath(); x.roundRect(px + 2, 142, pw - 4, 186, 10); x.fill();
     }
     for (const zc of doorCenters) {
-      const px = ((zc + 11.4) / 22.8) * W;
+      const px = zToPx(zc);
       x.beginPath(); x.roundRect(px - DW / 2 + 2, DY + 3, DW - 4, DH - 5, 4); x.fill();
     }
     x.globalCompositeOperation = 'source-over';
@@ -405,10 +626,31 @@ function texCarSide(color, open = false, mirror = false, lineNo = '02', doorList
   x.fillStyle = '#4a5257'; x.font = '500 22px ui-monospace,monospace';
   x.fillText(`SHANGHAI METRO  ·  ${lineNo}A014`, 1460, 140);
   x.fillStyle = '#7a8288'; x.font = '500 20px ui-monospace,monospace';
-  x.fillText('A型车  定员 310', 150, 476);
+  x.fillText(stockTag, 150, 476);
   // 车身分色线
   x.strokeStyle = 'rgba(0,0,0,.08)'; x.lineWidth = 2;
   x.beginPath(); x.moveTo(0, 126); x.lineTo(W, 126); x.stroke();
+  // 车体下部污渍：轮轨溅泥、裙板积灰与竖向流痕（越靠下越重）
+  const gm = x.createLinearGradient(0, 300, 0, H);
+  gm.addColorStop(0, 'rgba(56,46,36,0)');
+  gm.addColorStop(0.58, 'rgba(56,46,36,.09)');
+  gm.addColorStop(1, 'rgba(42,36,30,.32)');
+  x.fillStyle = gm; x.fillRect(0, 300, W, H - 300);
+  const grng = mulberry32(4471);
+  for (let i = 0; i < 260; i++) {
+    const px = grng() * W, py = 448 + grng() * 62;
+    x.fillStyle = 'rgba(' + (46 + grng() * 26 | 0) + ',' + (40 + grng() * 22 | 0) + ',' + (34 + grng() * 18 | 0) + ',' + (0.08 + grng() * 0.20).toFixed(3) + ')';
+    x.beginPath(); x.arc(px, py, 1 + grng() * 3.4, 0, TAU); x.fill();
+  }
+  for (let i = 0; i < 30; i++) {
+    const px = grng() < 0.5 ? 60 + grng() * 420 : 1420 + grng() * 580;
+    const y0 = 300 + grng() * 40, y1 = y0 + 60 + grng() * 150;
+    const sg = x.createLinearGradient(px, y0, px, y1);
+    sg.addColorStop(0, 'rgba(64,58,50,0)');
+    sg.addColorStop(1, 'rgba(64,58,50,.22)');
+    x.strokeStyle = sg; x.lineWidth = 1.2 + grng() * 2.4;
+    x.beginPath(); x.moveTo(px, y0); x.lineTo(px + (grng() - 0.5) * 6, y1); x.stroke();
+  }
   const t = toTex(c, 1, 1);
   TEX_CACHE.set(key, t);
   return t;
@@ -590,6 +832,17 @@ function texDestination(line, station, arrow = true) {
   return t;
 }
 
+function contrastInk(hex) {
+  const m = String(hex || '').trim().replace('#', '');
+  if (m.length !== 6) return '#08110a';
+  const lin = ch => {
+    const c = parseInt(ch, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  const L = 0.2126 * lin(m.slice(0, 2)) + 0.7152 * lin(m.slice(2, 4)) + 0.0722 * lin(m.slice(4, 6));
+  return L > 0.30 ? '#08110a' : '#ffffff';
+}
+
 /* ---------------- 天空 ---------------- */
 const THEMES = {
   day: {
@@ -613,9 +866,10 @@ const THEMES = {
 };
 
 function createSky(theme) {
-  const geo = new THREE.SphereGeometry(4200, 32, 20);
+  // 球体半径需落在 camera.far (2900) 以内且关闭深度测试，确保白天/黄昏/夜间天空永不被远裁剪面裁黑
+  const geo = new THREE.SphereGeometry(2200, 32, 20);
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
     uniforms: {
       top: { value: theme.top }, horizon: { value: theme.horizon }, ground: { value: theme.ground },
       sunColor: { value: theme.sun }, sunDir: { value: theme.sunDir.clone().normalize() },
@@ -646,8 +900,9 @@ function createSky(theme) {
 
 
 /* ---------------- 车门门扇 ---------------- */
-function texDoorLeaf() {
-  if (TEX_CACHE.has('doorleaf')) return TEX_CACHE.get('doorleaf');
+function texDoorLeaf(hollow = false) {
+  const key = hollow ? 'doorleaf_hollow' : 'doorleaf';
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 256, H = 680;
   const [c, x] = cv2d(W, H);
   // 门板
@@ -657,17 +912,19 @@ function texDoorLeaf() {
   // 边框
   x.strokeStyle = '#9aa4a8'; x.lineWidth = 8; x.strokeRect(4, 4, W - 8, H - 8);
   x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 2; x.strokeRect(12, 12, W - 24, H - 24);
-  // 门玻璃
-  const wg = x.createLinearGradient(0, 150, W, 470);
-  wg.addColorStop(0, '#22323f'); wg.addColorStop(.4, '#0a1117'); wg.addColorStop(1, '#1a2831');
-  x.fillStyle = wg;
-  x.beginPath(); x.roundRect(38, 154, W - 76, 306, 10); x.fill();
-  x.strokeStyle = '#aeb7bb'; x.lineWidth = 7;
+  // 门玻璃框（玩家车可选透空以便车内外互通视野）
+  if (!hollow) {
+    const wg = x.createLinearGradient(0, 150, W, 470);
+    wg.addColorStop(0, '#22323f'); wg.addColorStop(.4, '#0a1117'); wg.addColorStop(1, '#1a2831');
+    x.fillStyle = wg;
+    x.beginPath(); x.roundRect(38, 154, W - 76, 306, 10); x.fill();
+    x.fillStyle = 'rgba(190,220,240,.09)';
+    x.beginPath(); x.moveTo(52, 452); x.lineTo(106, 160); x.lineTo(144, 160); x.lineTo(90, 452); x.closePath(); x.fill();
+  }
+  x.strokeStyle = '#aeb7bb'; x.lineWidth = 8;
   x.beginPath(); x.roundRect(38, 154, W - 76, 306, 10); x.stroke();
-  x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 2;
+  x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 2;
   x.beginPath(); x.roundRect(45, 161, W - 90, 292, 8); x.stroke();
-  x.fillStyle = 'rgba(190,220,240,.09)';
-  x.beginPath(); x.moveTo(52, 452); x.lineTo(106, 160); x.lineTo(144, 160); x.lineTo(90, 452); x.closePath(); x.fill();
   // 中部不锈钢腰带
   x.fillStyle = '#c8cfd2'; x.fillRect(16, 486, W - 32, 16);
   x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(16, 486, W - 32, 4);
@@ -680,45 +937,109 @@ function texDoorLeaf() {
   // 橡胶边
   x.fillStyle = '#2a2f33'; x.fillRect(0, 0, 8, H); x.fillRect(W - 8, 0, 8, H);
   x.fillStyle = 'rgba(0,0,0,.10)'; x.fillRect(0, H - 26, W, 26);
+  if (hollow) {
+    x.fillStyle = '#000';
+    x.globalCompositeOperation = 'destination-out';
+    x.beginPath(); x.roundRect(44, 160, W - 88, 294, 8); x.fill();
+    x.globalCompositeOperation = 'source-over';
+  }
   const t = toTex(c, 1, 1);
-  TEX_CACHE.set('doorleaf', t);
+  TEX_CACHE.set(key, t);
+  return t;
+}
+
+/* 车门内侧面板（带镂空观察窗框、防夹橡胶条与安全提示标识） */
+function texDoorInnerLeaf() {
+  if (TEX_CACHE.has('doorinner')) return TEX_CACHE.get('doorinner');
+  const W = 256, H = 680;
+  const [c, x] = cv2d(W, H);
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#dde2e3'); g.addColorStop(0.6, '#d1d7d9'); g.addColorStop(1, '#bcc3c6');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(0,0,0,.14)'; x.lineWidth = 3; x.strokeRect(10, 10, W - 20, H - 20);
+  // 橡胶密封条（防夹手黑边 + 黄色警示细边）
+  x.fillStyle = '#24292d'; x.fillRect(0, 0, 10, H); x.fillRect(W - 10, 0, 10, H);
+  x.fillStyle = '#d9a41e'; x.fillRect(10, 60, 4, H - 100); x.fillRect(W - 14, 60, 4, H - 100);
+  // 窗框铝金属边 + 密封胶圈
+  x.strokeStyle = '#9aa3a8'; x.lineWidth = 10;
+  x.beginPath(); x.roundRect(38, 154, W - 76, 306, 10); x.stroke();
+  x.strokeStyle = '#333b40'; x.lineWidth = 4;
+  x.beginPath(); x.roundRect(42, 158, W - 84, 298, 8); x.stroke();
+  // 中腰拉丝不锈钢压条与"禁止倚靠"标识牌
+  x.fillStyle = '#bfc7ca'; x.fillRect(18, 486, W - 36, 14);
+  x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(18, 486, W - 36, 3);
+  x.fillStyle = '#9d2922'; x.beginPath(); x.roundRect(38, 536, W - 76, 46, 6); x.fill();
+  x.fillStyle = '#fff5f2'; x.font = '700 18px "Microsoft YaHei",sans-serif'; x.textAlign = 'center';
+  x.fillText('请勿倚靠车门', W / 2, 562);
+  x.fillStyle = 'rgba(255,255,255,.82)'; x.font = '600 10px "Segoe UI",sans-serif';
+  x.fillText('DO NOT LEAN ON DOOR', W / 2, 576);
+  // 底部铝合金护踢板
+  x.fillStyle = '#8b9498'; x.fillRect(10, H - 56, W - 20, 56);
+  x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect(10, H - 56, W - 20, 3);
+  // 镂空观察窗（露出站台与窗外）
+  x.fillStyle = '#000';
+  x.globalCompositeOperation = 'destination-out';
+  x.beginPath(); x.roundRect(44, 160, W - 88, 294, 8); x.fill();
+  x.globalCompositeOperation = 'source-over';
+  const t = toTex(c, 1, 1);
+  TEX_CACHE.set('doorinner', t);
   return t;
 }
 
 
-/* ---------------- 车厢内壁（带窗洞） ---------------- */
-function texCarInterior(mirror = false, doorList) {
-  const key = 'carint' + mirror + (doorList ? doorList.join('_') : '');
+/* ---------------- 车厢内壁（带窗洞与内饰丝印） ---------------- */
+function texCarInterior(mirror = false, doorList, lineColor, carLen = 22.8) {
+  const key = 'carint' + mirror + (doorList ? doorList.join('_') : '') + (lineColor || '') + '_' + carLen;
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 2048, H = 512;
+  const halfLen = carLen * 0.5;
   const [c, x] = cv2d(W, H);
   if (mirror) { x.translate(W, 0); x.scale(-1, 1); }
   const g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#d7dcdd'); g.addColorStop(0.55, '#cdd3d4'); g.addColorStop(1, '#b9c0c1');
+  g.addColorStop(0, '#dfe4e5'); g.addColorStop(0.52, '#d1d7d8'); g.addColorStop(1, '#bcc3c5');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  // 墙板拼缝
-  x.strokeStyle = 'rgba(0,0,0,.10)'; x.lineWidth = 2;
-  for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(i * 256, 0); x.lineTo(i * 256, H); x.stroke(); }
-  x.fillStyle = 'rgba(255,255,255,.30)'; x.fillRect(0, 0, W, 6);
-  // 踢脚与扶手带
-  x.fillStyle = '#7d878a'; x.fillRect(0, 424, W, 88);
-  x.fillStyle = 'rgba(0,0,0,.15)'; x.fillRect(0, 424, W, 4);
-  x.fillStyle = '#eef1f1'; x.fillRect(0, 356, W, 10);
-  x.fillStyle = 'rgba(0,0,0,.10)'; x.fillRect(0, 366, W, 3);
-  // 开窗洞（与外壳同一套窗位，视线才能穿出去）
-  /* destination-out 按「源 alpha」擦除：必须先把 fillStyle 设成不透明纯色。
-     否则沿用上一段的半透明色（rgba(0,0,0,.10)）只会擦掉一点点，
-     窗洞的 alpha 仍是 229 > alphaTest 0.45，等于根本没开孔 —— 车厢内看不到窗外就是这个原因。 */
+  // 模块化内装饰板纵缝与高光
+  for (let i = 0; i < 16; i++) {
+    const sx = i * 128;
+    x.fillStyle = 'rgba(0,0,0,.09)'; x.fillRect(sx, 0, 2, H);
+    x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(sx + 2, 0, 1.5, H);
+  }
+  x.fillStyle = 'rgba(255,255,255,.42)'; x.fillRect(0, 0, W, 8);
+  // 踢脚板、腰线及线路主题细饰线
+  x.fillStyle = '#6c767a'; x.fillRect(0, 434, W, 78);
+  x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 434, W, 4);
+  x.fillStyle = '#eceff0'; x.fillRect(0, 344, W, 12);
+  x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(0, 356, W, 3);
+  if (lineColor) {
+    x.fillStyle = lineColor;
+    x.fillRect(0, 347, W, 4);
+  }
+  const zToPxI = (z) => ((z + halfLen) / carLen) * W;
+  const slots = carWinSlots(doorList, carLen);
+  // 窗框外圈浅凹槽压边
+  for (const sl of slots) {
+    const pw = (sl.w / carLen) * W, px = zToPxI(sl.z) - pw / 2;
+    x.strokeStyle = '#9ea7aa'; x.lineWidth = 6;
+    x.beginPath(); x.roundRect(px - 2, 138, pw + 4, 194, 12); x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2;
+    x.beginPath(); x.roundRect(px - 5, 135, pw + 10, 200, 14); x.stroke();
+  }
+  // 门侧安全警示贴与铝压框
+  const DW = Math.round((1.40 / carLen) * W), DH = 341, DY = 143;
+  for (const zc of (doorList || [-7.6, -2.6, 2.6, 7.6])) {
+    const px = zToPxI(zc);
+    x.fillStyle = '#b4bdc0'; x.fillRect(px - DW / 2 - 6, DY - 4, DW + 12, DH + 4);
+    x.fillStyle = '#252b2f'; x.fillRect(px - DW / 2 - 2, DY - 1, DW + 4, DH + 1);
+  }
+  // 开窗洞与门洞
   x.fillStyle = '#000';
   x.globalCompositeOperation = 'destination-out';
-  const zToPxI = (z) => ((z + 11.4) / 22.8) * W;
-  for (const sl of carWinSlots(doorList)) {
-    const pw = (sl.w / 22.8) * W, px = zToPxI(sl.z) - pw / 2;
+  for (const sl of slots) {
+    const pw = (sl.w / carLen) * W, px = zToPxI(sl.z) - pw / 2;
     x.beginPath(); x.roundRect(px + 1, 142, pw - 2, 186, 10); x.fill();
   }
-  const DW = 126, DH = 341, DY = 143;
   for (const zc of (doorList || [-7.6, -2.6, 2.6, 7.6])) {
-    const px = ((zc + 11.4) / 22.8) * W;
+    const px = zToPxI(zc);
     x.beginPath(); x.roundRect(px - DW / 2 + 2, DY + 3, DW - 4, DH - 5, 4); x.fill();
   }
   x.globalCompositeOperation = 'source-over';
@@ -775,7 +1096,6 @@ function texTransferSign(st) {
   return t;
 }
 
-
 /* ---------------- 挡风玻璃雨滴 ---------------- */
 function texRainGlass() {
   if (TEX_CACHE.has('rainglass')) return TEX_CACHE.get('rainglass');
@@ -783,29 +1103,28 @@ function texRainGlass() {
   const [c, x] = cv2d(W, H);
   x.clearRect(0, 0, W, H);
   const rng = mulberry32(9182);
-  // 细密水膜
-  x.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 1400; i++) {
+  // 细小竖椭水珠（使用透明折射感替代加亮大圆点，避免雪花球观感）
+  x.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 280; i++) {
     const px = rng() * W, py = rng() * H;
-    const r = 1.2 + rng() * 4.6;
-    const g = x.createRadialGradient(px, py, 0, px, py, r);
-    g.addColorStop(0, 'rgba(190,225,245,.42)');
-    g.addColorStop(0.6, 'rgba(150,195,220,.16)');
-    g.addColorStop(1, 'rgba(150,195,220,0)');
-    x.fillStyle = g;
-    x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
+    const rx = 0.7 + rng() * 1.3;
+    const ry = rx * (1.7 + rng() * 0.8);
+    x.fillStyle = 'rgba(20,38,52,.14)';
+    x.beginPath(); x.ellipse(px, py + ry * 0.25, rx, ry, 0, 0, TAU); x.fill();
+    x.fillStyle = 'rgba(210,236,252,.28)';
+    x.beginPath(); x.ellipse(px - rx * 0.2, py - ry * 0.15, rx * 0.65, ry * 0.72, 0, 0, TAU); x.fill();
   }
-  // 流下的水痕
-  for (let i = 0; i < 70; i++) {
+  // 细长流下的水痕
+  for (let i = 0; i < 95; i++) {
     const px = rng() * W, py = rng() * H;
-    const len = 26 + rng() * 150;
+    const len = 28 + rng() * 135;
     const g = x.createLinearGradient(px, py, px, py + len);
-    g.addColorStop(0, 'rgba(205,235,250,.26)');
-    g.addColorStop(1, 'rgba(205,235,250,0)');
-    x.strokeStyle = g; x.lineWidth = 1.4 + rng() * 1.6;
+    g.addColorStop(0, 'rgba(205,235,250,.22)');
+    g.addColorStop(0.75, 'rgba(185,220,242,.10)');
+    g.addColorStop(1, 'rgba(185,220,242,0)');
+    x.strokeStyle = g; x.lineWidth = 0.7 + rng() * 0.9;
     x.beginPath(); x.moveTo(px, py); x.lineTo(px, py + len); x.stroke();
   }
-  x.globalCompositeOperation = 'source-over';
   const t = toTex(c, 1, 1);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   TEX_CACHE.set('rainglass', t);
@@ -1008,6 +1327,167 @@ function texElevatorSign(isConcourse = false) {
   x.fillStyle = '#8fa6b5';
   x.font = '600 22px "Segoe UI",sans-serif';
   x.fillText(isConcourse ? 'CONCOURSE & EXITS' : 'ACCESSIBLE LIFT · TO CONCOURSE', 136, 98);
+  const t = toTex(c, 1, 1);
+  TEX_CACHE.set(key, t);
+  return t;
+}
+
+/* ---------------- 车厢防滑地胶与门区警戒线 ---------------- */
+function texCarFloor(lineObj, isLead = false) {
+  const dl = doorOffsetsOf(lineObj);
+  const sp = (typeof lineConsistSpec === 'function' && lineObj) ? lineConsistSpec(lineObj) : { carLen: 22.8, goa4: false };
+  const halfLen = sp.carLen * 0.5;
+  const z0 = -(halfLen - 0.25), z1 = (isLead && !sp.goa4) ? (halfLen - 4.55) : (halfLen - 0.25);
+  const key = `carfloor_${dl.join('_')}_${sp.carLen}_${sp.goa4 ? 1 : 0}_${isLead ? 'L' : 'M'}`;
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+  const W = 256, H = 1024;
+  const [c, x] = cv2d(W, H);
+  // 双拼防滑地胶：两侧座椅区深铁灰、中央过道略浅石英灰
+  x.fillStyle = '#3f4549'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#535a5f'; x.fillRect(48, 0, W - 96, H);
+  x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(48, 0, 3, H); x.fillRect(W - 51, 0, 3, H);
+  // 细石英防滑颗粒
+  const rng = mulberry32(3104);
+  for (let i = 0; i < 1600; i++) {
+    const px = rng() * W, py = rng() * H;
+    x.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,.055)' : 'rgba(0,0,0,.085)';
+    x.fillRect(px, py, 1.5, 1.5);
+  }
+  // 拼接暗缝
+  x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 2;
+  for (let r = 1; r < 10; r++) {
+    const py = (r / 10) * H;
+    x.beginPath(); x.moveTo(0, py); x.lineTo(W, py); x.stroke();
+  }
+  // 门区半弧黄色警示区域 + 车门防滑踩线
+  const len = z1 - z0;
+  for (const dz of dl) {
+    if (dz < z0 + 0.3 || dz > z1 - 0.3) continue;
+    const py = ((dz - z0) / len) * H;
+    const halfPx = (0.72 / len) * H;
+    for (const side of [-1, 1]) {
+      const cx = side < 0 ? 0 : W;
+      x.save();
+      x.beginPath();
+      x.arc(cx, py, 56, side < 0 ? -PI / 2 : PI / 2, side < 0 ? PI / 2 : 3 * PI / 2);
+      x.strokeStyle = '#d4a017'; x.lineWidth = 4;
+      x.stroke();
+      x.restore();
+      const bx = side < 0 ? 0 : W - 14;
+      x.fillStyle = '#e0ab1c'; x.fillRect(bx, py - halfPx, 14, halfPx * 2);
+      x.fillStyle = '#1b1f22';
+      for (let sy = -halfPx + 4; sy < halfPx - 4; sy += 12) x.fillRect(bx + 2, py + sy, 10, 5);
+    }
+  }
+  const t = toTex(c, 1, 1);
+  TEX_CACHE.set(key, t);
+  return t;
+}
+
+/* ---------------- 车门上方动态路线图 LCD 屏 ---------------- */
+function texCarDoorLcd(lineObj) {
+  const cur = lineObj || { id: '1', name: '1号线', badge: '1', color: '#E4002B', stations: [] };
+  const key = 'car_lcd_' + cur.id + '_' + (cur.stations ? cur.stations.length : 0);
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+  const W = 1024, H = 192;
+  const [c, x] = cv2d(W, H);
+  // 屏底（暗青蓝科技底+顶部信息栏）
+  x.fillStyle = '#0e161d'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#15222d'; x.fillRect(0, 0, W, 48);
+  x.fillStyle = cur.color || '#E4002B'; x.fillRect(0, 44, W, 4);
+  // 左侧线路徽标
+  x.fillStyle = cur.color || '#E4002B';
+  x.beginPath(); x.roundRect(14, 7, 54, 32, 6); x.fill();
+  const isLight = ['#fcd600', '#FFD100', '#8cc220', '#8CC63F', '#98d1c0', '#c8b38e', '#cccccc'].includes(cur.color);
+  x.fillStyle = isLight ? '#101518' : '#ffffff';
+  x.font = '800 20px "Microsoft YaHei",sans-serif'; x.textAlign = 'center';
+  x.fillText(cur.badge || cur.id || '1', 41, 30);
+  x.textAlign = 'left';
+  x.fillStyle = '#e7f0f5'; x.font = '700 21px "Microsoft YaHei",sans-serif';
+  x.fillText(`${cur.name || '1号线'}  动态路线图`, 82, 30);
+  x.fillStyle = '#7ec8f0'; x.font = '600 17px "Segoe UI",sans-serif';
+  x.textAlign = 'right';
+  x.fillText('NEXT STATION · 开门侧 DOOR OPEN', W - 20, 30);
+  // 路线站点折线胶囊
+  const rawSt = (cur.stations || []).slice(0, 9);
+  const names = rawSt.length >= 2
+    ? rawSt.map(s => (typeof s === 'string' ? s : (s.zh || '')))
+    : ['起点站', '换乘枢纽', '人民广场', '徐家汇', '上海南站', '终点站'];
+  const n = names.length;
+  const x0 = 56, x1 = W - 56, yLine = 104;
+  x.strokeStyle = cur.color || '#E4002B'; x.lineWidth = 9;
+  x.beginPath(); x.moveTo(x0, yLine); x.lineTo(x1, yLine); x.stroke();
+  for (let i = 0; i < n; i++) {
+    const px = x0 + (i / Math.max(1, n - 1)) * (x1 - x0);
+    x.fillStyle = i === 1 ? '#6ef2a8' : '#ffffff';
+    x.beginPath(); x.arc(px, yLine, i === 1 ? 11 : 8, 0, TAU); x.fill();
+    x.strokeStyle = i === 1 ? '#113a24' : (cur.color || '#E4002B'); x.lineWidth = 3;
+    x.stroke();
+    x.fillStyle = i === 1 ? '#8ff7c0' : '#d8e3ea';
+    x.font = (i === 1 ? '700 ' : '500 ') + '17px "Microsoft YaHei",sans-serif';
+    x.textAlign = 'center';
+    const label = names[i].length > 5 ? names[i].slice(0, 5) : names[i];
+    x.fillText(label, px, 146 + (i % 2) * 20);
+  }
+  x.textAlign = 'left';
+  const t = toTex(c, 1, 1);
+  TEX_CACHE.set(key, t);
+  return t;
+}
+
+/* ---------------- 车端贯通道上方 LED 滚屏 ---------------- */
+function texCarEndLed(lineObj) {
+  const cur = lineObj || { name: '1号线', color: '#E4002B' };
+  const key = 'car_end_led_' + (cur.name || '1');
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+  const W = 512, H = 96;
+  const [c, x] = cv2d(W, H);
+  x.fillStyle = '#070b0d'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#2b3438'; x.lineWidth = 4; x.strokeRect(2, 2, W - 4, H - 4);
+  x.fillStyle = '#ffb347'; x.font = '700 28px "Microsoft YaHei",sans-serif'; x.textAlign = 'center';
+  x.fillText(`欢迎乘坐 ${cur.name || '上海地铁'}`, W / 2, 42);
+  x.fillStyle = '#6fe3a2'; x.font = '600 18px "Microsoft YaHei",sans-serif';
+  x.fillText('请给有需要的乘客让座  WELCOME', W / 2, 74);
+  x.textAlign = 'left';
+  const t = toTex(c, 1, 1);
+  TEX_CACHE.set(key, t);
+  return t;
+}
+
+/* ---------------- 顶棚中央空调散流微孔格栅 ---------------- */
+function texCarAcGrille() {
+  if (TEX_CACHE.has('car_ac_grille')) return TEX_CACHE.get('car_ac_grille');
+  const W = 128, H = 256;
+  const [c, x] = cv2d(W, H);
+  x.fillStyle = '#e4e9ec'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#5c666c';
+  for (let yy = 5; yy < H; yy += 8) {
+    x.fillRect(10, yy, W - 20, 3);
+  }
+  x.fillStyle = 'rgba(255,255,255,.35)';
+  x.fillRect(2, 0, 5, H); x.fillRect(W - 7, 0, 5, H);
+  const t = toTex(c, 1, 8);
+  TEX_CACHE.set('car_ac_grille', t);
+  return t;
+}
+
+/* ---------------- 座椅端头钢化玻璃挡风屏磨砂丝印 ---------------- */
+function texWindscreenFrost(lineObj) {
+  const col = (lineObj && lineObj.color) || '#E4002B';
+  const key = 'car_windscreen_' + col;
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+  const W = 128, H = 256;
+  const [c, x] = cv2d(W, H);
+  x.clearRect(0, 0, W, H);
+  x.fillStyle = 'rgba(188,224,236,.10)'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(236,246,250,.55)'; x.lineWidth = 4; x.strokeRect(2, 2, W - 4, H - 4);
+  // 中部磨砂安全防撞横带 + 线路色细条
+  x.fillStyle = 'rgba(240,248,252,.78)';
+  x.fillRect(6, 108, W - 12, 20);
+  x.fillStyle = col;
+  x.fillRect(6, 116, W - 12, 4);
+  x.fillStyle = 'rgba(240,248,252,.52)';
+  x.fillRect(6, 136, W - 12, 7);
   const t = toTex(c, 1, 1);
   TEX_CACHE.set(key, t);
   return t;

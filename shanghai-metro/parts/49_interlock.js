@@ -315,12 +315,15 @@ function toggleSignalMode(force) {
   const to = force === undefined ? (G.sigMode === 'cbtc' ? 'fixed' : 'cbtc') : force;
   if (to === G.sigMode) return;
   G.sigMode = to;
+  if (typeof cbtcBadgeOf === 'function') {
+    G.cbtcBadge = cbtcBadgeOf(G.controlMode || (G.ato ? 'AM' : 'SM'), to, !!G.ato);
+  }
   AUDIO.beep();
   if (to === 'fixed') {
-    toast('ATP 已切除 · 转入固定闭塞，按地面信号行车', 'warn', 5200);
-    AUDIO.announce('自动防护已切除，转为固定闭塞模式，请按地面信号行车。');
+    toast('降级后备点式/固定闭塞 · 按地面三显示信号行车', 'warn', 5200);
   } else {
-    toast('ATP 已恢复 · 移动闭塞正常', 'good', 3600);
+    toast('CBTC 移动闭塞已恢复正常', 'good', 3600);
   }
+  if (typeof updateSignals === 'function') updateSignals(0);
   updateHUD(true);
 }

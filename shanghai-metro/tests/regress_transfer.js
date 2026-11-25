@@ -33,9 +33,10 @@ const file = 'file:///' + path.resolve(base + '/上海地铁模拟驾驶.html').
   const before = await p.evaluate(() => {
     const S = window.__sim, G = S.G, st = S.path.stations[0], f = st.frame;
     if (!G.walk) return { walk: false };
-    G.walk.pos.copy(f.pos).addScaledVector(f.right, -3).addScaledVector(f.up, 2.76).addScaledVector(f.tan, 90);
+    const ph = (S.stationObjs[0] && S.stationObjs[0].platHalf) || S.path.platHalf || 70;
+    G.walk.pos.copy(f.pos).addScaledVector(f.right, -3).addScaledVector(f.up, 2.76).addScaledVector(f.tan, ph + 24);
     S.clampWalk();
-    return { walk: true, station: st.zh, tr: st.tr, line: S.line.name };
+    return { walk: true, station: st.zh, tr: st.tr, line: S.line.name, platHalf: ph };
   });
   await new Promise(r => setTimeout(r, 300));
   const panel = await p.evaluate(() => ({

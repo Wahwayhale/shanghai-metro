@@ -52,136 +52,143 @@ const RNG = mulberry32(20240918);
    高程 y 为轨面相对地面（m），负值为地下。                              */
 const LINES = [
   {
-    id: 'L2', badge: '2', name: '2号线', en: 'Line 2', color: '#8CC63F',
-    depot: '龙阳路车辆段', stock: 'AC-02 / AC-08', cars: 6, model: 'AC02', vvvf: 'IGBT',
+    id: 'L2', lineNo: '2', badge: '2', name: '2号线', en: 'Line 2', color: '#8CC63F',
+    depot: '龙阳路车辆段', stock: 'AC-02 / AC-08', cars: 8, nominalCars: 8, consistFamily: 'Metro-8A',
+    model: 'AC02', vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX', noseStyle: 'round_modern', vmax: 80, doors: 4, thirdRail: false,
     stations: [
-      { zh: '南京东路', en: 'East Nanjing Road', lat: 31.23904, lon: 121.48005, y: -14, tr: ['10号线'], near: '外滩 · 南京路步行街' },
-      { zh: '陆家嘴', en: 'Lujiazui', lat: 31.23991, lon: 121.49917, y: -16.5, tr: [], near: '东方明珠 · 上海中心' },
-      { zh: '浦东南路', en: 'Pudong South Road', lat: 31.23750, lon: 121.51150, y: -15, tr: [], near: '浦东南路' },
-      { zh: '世纪大道', en: 'Century Avenue', lat: 31.23429, lon: 121.52308, y: -14, tr: ['4号线', '6号线', '9号线'], near: '世纪大道枢纽' },
-      { zh: '上海科技馆', en: 'Shanghai Science & Technology Museum', lat: 31.22820, lon: 121.53806, y: -13, tr: [], near: '上海科技馆' },
-      { zh: '世纪公园', en: 'Century Park', lat: 31.22083, lon: 121.54882, y: -12.5, tr: [], near: '世纪公园' },
-      { zh: '龙阳路', en: 'Longyang Road', lat: 31.20486, lon: 121.55728, y: 9.5, tr: ['7号线', '磁浮线'], near: '磁浮龙阳路站' },
-      { zh: '张江高科', en: 'Zhangjiang High Technology Park', lat: 31.20375, lon: 121.58651, y: 9.5, tr: [], near: '张江科学城' }
+      { zh: '南京东路', en: 'East Nanjing Road', lat: 31.240057, lon: 121.480126, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['10号线'], near: '外滩 · 南京路步行街' },
+      { zh: '陆家嘴', en: 'Lujiazui', lat: 31.240266, lon: 121.497689, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '东方明珠 · 上海中心' },
+      { zh: '浦东南路', en: 'Pudong South Road', lat: 31.24057, lon: 121.508009, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '浦东南路' },
+      { zh: '世纪大道', en: 'Century Avenue', lat: 31.230768, lon: 121.522863, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['4号线', '6号线', '9号线'], near: '世纪大道枢纽' },
+      { zh: '上海科技馆', en: 'Shanghai Science & Technology Museum', lat: 31.220955, lon: 121.540144, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '上海科技馆' },
+      { zh: '世纪公园', en: 'Century Park', lat: 31.211575, lon: 121.546633, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '世纪公园' },
+      { zh: '龙阳路', en: 'Longyang Road', lat: 31.205746, lon: 121.553376, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: ['7号线', '16号线', '磁浮线'], near: '磁浮龙阳路站' },
+      { zh: '张江高科', en: 'Zhangjiang High Technology Park', lat: 31.204082, lon: 121.583283, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '张江科学城' }
     ]
   },
   {
-    id: 'L1', badge: '1', name: '1号线', en: 'Line 1', color: '#E4002B', model: 'AC04', vvvf: 'GTO',
-    depot: '梅陇车辆段', stock: 'AC-01 / AC-06', cars: 6,
+    id: 'L1', lineNo: '1', badge: '1', name: '1号线', en: 'Line 1', color: '#E4002B',
+    model: 'AC04', vvvf: 'GTO', vvvfProfile: 'SIEMENS_GTO', noseStyle: 'square_classic', vmax: 80, doors: 4, thirdRail: false,
+    depot: '梅陇车辆段', stock: 'AC-01 / AC-06', cars: 8, nominalCars: 8, consistFamily: 'Metro-8A',
     stations: [
-      { zh: '徐家汇', en: 'Xujiahui', lat: 31.19365, lon: 121.43632, y: -13, tr: ['9号线', '11号线'], near: '徐家汇商圈' },
-      { zh: '衡山路', en: 'Hengshan Road', lat: 31.20586, lon: 121.44610, y: -14.5, tr: [], near: '衡山路历史风貌区' },
-      { zh: '常熟路', en: 'Changshu Road', lat: 31.21396, lon: 121.44894, y: -15.5, tr: ['7号线'], near: '淮海中路' },
-      { zh: '陕西南路', en: 'South Shaanxi Road', lat: 31.21736, lon: 121.45867, y: -15.5, tr: ['10号线', '12号线'], near: '环贸 iapm' },
-      { zh: '一大会址·黄陂南路', en: 'Site of the First CPC Congress · S. Huangpi Road', lat: 31.22567, lon: 121.46977, y: -16, tr: [], near: '新天地 · 一大会址' },
-      { zh: '人民广场', en: "People's Square", lat: 31.23296, lon: 121.46964, y: -16, tr: ['2号线', '8号线'], near: '人民广场 · 上海博物馆' },
-      { zh: '新闸路', en: 'Xinzha Road', lat: 31.24043, lon: 121.46359, y: -15, tr: [], near: '苏州河' },
-      { zh: '汉中路', en: 'Hanzhong Road', lat: 31.24750, lon: 121.45974, y: -14, tr: ['12号线', '13号线'], near: '苏州河北岸' },
-      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.24960, lon: 121.45580, y: -13, tr: ['3号线', '4号线'], near: '铁路上海站' }
+      { zh: '徐家汇', en: 'Xujiahui', lat: 31.197384, lon: 121.431978, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['9号线', '11号线'], near: '徐家汇商圈' },
+      { zh: '衡山路', en: 'Hengshan Road', lat: 31.206409, lon: 121.441816, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '衡山路历史风貌区' },
+      { zh: '常熟路', en: 'Changshu Road', lat: 31.215406, lon: 121.444538, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: ['7号线'], near: '淮海中路' },
+      { zh: '陕西南路', en: 'South Shaanxi Road', lat: 31.217048, lon: 121.454161, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['10号线', '12号线'], near: '环贸 iapm' },
+      { zh: '一大会址·黄陂南路', en: 'Site of the First CPC Congress · S. Huangpi Road', lat: 31.225828, lon: 121.468364, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '新天地 · 一大会址' },
+      { zh: '人民广场', en: "People's Square", lat: 31.234619, lon: 121.470575, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['2号线', '8号线'], near: '人民广场 · 上海博物馆' },
+      { zh: '新闸路', en: 'Xinzha Road', lat: 31.240284, lon: 121.463596, y: -13, elevType: 'underground_shallow', topology: 'side', halfPsd: false, tr: [], near: '苏州河' },
+      { zh: '汉中路', en: 'Hanzhong Road', lat: 31.243771, lon: 121.454117, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['12号线', '13号线'], near: '苏州河北岸' },
+      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.251515, lon: 121.453354, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: ['3号线', '4号线'], near: '铁路上海站' }
     ]
   },
   {
-    id: 'L3', badge: '3', name: '3号线', en: 'Line 3', color: '#FFD100', model: 'AC03', vvvf: 'IGBT',
-    depot: '石龙路车辆段', stock: 'AC-03', cars: 6,
+    id: 'L3', lineNo: '3', badge: '3', name: '3号线', en: 'Line 3', color: '#FFD100',
+    model: 'AC03', vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX', vmax: 80, doors: 4, thirdRail: false,
+    depot: '石龙路车辆段', stock: 'AC-03', cars: 6, nominalCars: 6, consistFamily: 'Metro-6A',
     stations: [
-      { zh: '中山公园', en: 'Zhongshan Park', lat: 31.21974, lon: 121.41988, y: 10, tr: ['2号线', '4号线'], near: '中山公园' },
-      { zh: '金沙江路', en: 'Jinshajiang Road', lat: 31.22897, lon: 121.41116, y: 10, tr: ['13号线'], near: '环球港' },
-      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.23902, lon: 121.40955, y: 10, tr: ['11号线'], near: '曹杨新村' },
-      { zh: '镇坪路', en: 'Zhenping Road', lat: 31.24611, lon: 121.42607, y: 10, tr: ['7号线'], near: '苏州河湾' },
-      { zh: '中潭路', en: 'Zhongtan Road', lat: 31.25216, lon: 121.43613, y: 10, tr: [], near: '梦清园' },
-      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.24960, lon: 121.45580, y: 10, tr: ['1号线', '4号线'], near: '铁路上海站' },
-      { zh: '宝山路', en: 'Baoshan Road', lat: 31.25662, lon: 121.46669, y: 10, tr: ['4号线'], near: '虬江路' },
-      { zh: '东宝兴路', en: 'Dongbaoxing Road', lat: 31.26059, lon: 121.47436, y: 10, tr: [], near: '多伦路文化街' },
-      { zh: '虹口足球场', en: 'Hongkou Football Stadium', lat: 31.26891, lon: 121.47929, y: 10, tr: ['8号线'], near: '虹口足球场' },
-      { zh: '赤峰路', en: 'Chifeng Road', lat: 31.27694, lon: 121.48724, y: 10, tr: [], near: '同济大学' },
-      { zh: '大柏树', en: 'Dabaishu', lat: 31.28576, lon: 121.49391, y: 10, tr: [], near: '曲阳路' },
-      { zh: '江湾镇', en: 'Jiangwan Town', lat: 31.29643, lon: 121.49173, y: 10, tr: [], near: '江湾体育场' }
+      { zh: '中山公园', en: 'Zhongshan Park', lat: 31.21979, lon: 121.411125, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['2号线', '4号线'], near: '中山公园' },
+      { zh: '金沙江路', en: 'Jinshajiang Road', lat: 31.233981, lon: 121.40855, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['13号线'], near: '环球港' },
+      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.241135, lon: 121.413052, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['11号线'], near: '曹杨新村' },
+      { zh: '镇坪路', en: 'Zhenping Road', lat: 31.248208, lon: 121.42514, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['7号线'], near: '苏州河湾' },
+      { zh: '中潭路', en: 'Zhongtan Road', lat: 31.256417, lon: 121.436378, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: [], near: '梦清园' },
+      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.251515, lon: 121.453354, y: 10, elevType: 'elevated', topology: 'island', halfPsd: true, tr: ['1号线', '4号线'], near: '铁路上海站' },
+      { zh: '宝山路', en: 'Baoshan Road', lat: 31.25345, lon: 121.471767, y: 10, elevType: 'elevated', topology: 'island', halfPsd: true, tr: ['4号线'], near: '虬江路' },
+      { zh: '东宝兴路', en: 'Dongbaoxing Road', lat: 31.26182, lon: 121.475683, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: [], near: '多伦路文化街' },
+      { zh: '虹口足球场', en: 'Hongkou Football Stadium', lat: 31.273318, lon: 121.47463, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['8号线'], near: '虹口足球场' },
+      { zh: '赤峰路', en: 'Chifeng Road', lat: 31.283178, lon: 121.477915, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: [], near: '同济大学' },
+      { zh: '大柏树', en: 'Dabaishu', lat: 31.291363, lon: 121.478704, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: [], near: '曲阳路' },
+      { zh: '江湾镇', en: 'Jiangwan Town', lat: 31.307495, lon: 121.480557, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: [], near: '江湾体育场' }
     ]
   },
   {
-    id: 'L4', badge: '4', name: '4号线', en: 'Line 4', color: '#5A2D82', model: 'AC05', vvvf: 'IGBT',
-    depot: '蒲汇塘车辆段', stock: 'AC-05', cars: 6, loop: true,
+    id: 'L4', lineNo: '4', badge: '4', name: '4号线', en: 'Line 4', color: '#5A2D82',
+    model: 'AC05', vvvf: 'IGBT', vvvfProfile: 'SIEMENS_GTO', vmax: 80, doors: 4, thirdRail: false,
+    depot: '蒲汇塘车辆段', stock: 'AC-05', cars: 6, nominalCars: 6, consistFamily: 'Metro-6A', loop: true,
     stations: [
-      { zh: '世纪大道', en: 'Century Avenue', lat: 31.23429, lon: 121.52308, y: -14, tr: ['2号线', '6号线', '9号线'], near: '世纪大道枢纽' },
-      { zh: '浦东大道', en: 'Pudong Avenue', lat: 31.24032, lon: 121.51725, y: -13, tr: [], near: '浦东大道' },
-      { zh: '杨树浦路', en: 'Yangshupu Road', lat: 31.24864, lon: 121.51682, y: -13, tr: [], near: '杨浦滨江' },
-      { zh: '大连路', en: 'Dalian Road', lat: 31.25349, lon: 121.51734, y: -14, tr: ['12号线'], near: '大连路隧道' },
-      { zh: '临平路', en: 'Linping Road', lat: 31.25913, lon: 121.50681, y: -13, tr: [], near: '瑞虹新城' },
-      { zh: '海伦路', en: 'Hailun Road', lat: 31.26419, lon: 121.49437, y: -14, tr: ['10号线'], near: '音乐谷' },
-      { zh: '宝山路', en: 'Baoshan Road', lat: 31.25662, lon: 121.46669, y: -13, tr: ['3号线'], near: '虬江路' },
-      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.24960, lon: 121.45580, y: -12, tr: ['1号线', '3号线'], near: '铁路上海站' },
-      { zh: '中潭路', en: 'Zhongtan Road', lat: 31.25216, lon: 121.43613, y: -13, tr: [], near: '梦清园' },
-      { zh: '镇坪路', en: 'Zhenping Road', lat: 31.24611, lon: 121.42607, y: -14, tr: ['7号线'], near: '苏州河湾' },
-      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.23902, lon: 121.40955, y: -13, tr: ['11号线'], near: '曹杨新村' },
-      { zh: '金沙江路', en: 'Jinshajiang Road', lat: 31.22897, lon: 121.41116, y: -13, tr: ['13号线'], near: '环球港' },
-      { zh: '中山公园', en: 'Zhongshan Park', lat: 31.21974, lon: 121.41988, y: -14, tr: ['2号线', '3号线'], near: '中山公园' },
-      { zh: '延安西路', en: 'West Yan\'an Road', lat: 31.21160, lon: 121.42120, y: -13, tr: [], near: '上生新所' },
-      { zh: '虹桥路', en: 'Hongqiao Road', lat: 31.19740, lon: 121.42230, y: -14, tr: ['3号线', '10号线'], near: '徐家汇公园' },
-      { zh: '宜山路', en: 'Yishan Road', lat: 31.18860, lon: 121.42690, y: -13, tr: ['3号线', '9号线'], near: '宜山路商圈' },
-      { zh: '上海体育馆', en: 'Shanghai Indoor Stadium', lat: 31.18340, lon: 121.43720, y: -14, tr: ['1号线'], near: '上海体育馆' },
-      { zh: '上海体育场', en: 'Shanghai Stadium', lat: 31.18160, lon: 121.44400, y: -13, tr: [], near: '上海体育场' },
-      { zh: '东安路', en: 'Dong\'an Road', lat: 31.19050, lon: 121.45650, y: -14, tr: ['7号线'], near: '龙华医院' },
-      { zh: '大木桥路', en: 'Damuqiao Road', lat: 31.19650, lon: 121.46550, y: -13, tr: ['12号线'], near: '枫林路' },
-      { zh: '鲁班路', en: 'Luban Road', lat: 31.20150, lon: 121.47250, y: -14, tr: [], near: '卢浦大桥' },
-      { zh: '西藏南路', en: 'South Xizang Road', lat: 31.20650, lon: 121.48250, y: -13, tr: ['8号线'], near: '世博浦西园区' },
-      { zh: '南浦大桥', en: 'Nanpu Bridge', lat: 31.20950, lon: 121.49350, y: -14, tr: [], near: '南浦大桥' },
-      { zh: '塘桥', en: 'Tangqiao', lat: 31.21350, lon: 121.50850, y: -13, tr: [], near: '塘桥' },
-      { zh: '蓝村路', en: 'Lancun Road', lat: 31.21850, lon: 121.51750, y: -14, tr: ['6号线'], near: '蓝村路' },
-      { zh: '向城路', en: 'Xiangcheng Road', lat: 31.22650, lon: 121.52680, y: -13, tr: [], near: '向城路' }
+      { zh: '世纪大道', en: 'Century Avenue', lat: 31.230768, lon: 121.522863, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['2号线', '6号线', '9号线'], near: '世纪大道枢纽' },
+      { zh: '浦东大道', en: 'Pudong Avenue', lat: 31.242366, lon: 121.514923, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '浦东大道' },
+      { zh: '杨树浦路', en: 'Yangshupu Road', lat: 31.253981, lon: 121.512823, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '杨浦滨江' },
+      { zh: '大连路', en: 'Dalian Road', lat: 31.25997, lon: 121.508686, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['12号线'], near: '大连路隧道' },
+      { zh: '临平路', en: 'Linping Road', lat: 31.262867, lon: 121.496248, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '瑞虹新城' },
+      { zh: '海伦路', en: 'Hailun Road', lat: 31.261261, lon: 121.484207, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['10号线'], near: '音乐谷' },
+      { zh: '宝山路', en: 'Baoshan Road', lat: 31.25345, lon: 121.471767, y: 10, elevType: 'elevated', topology: 'island', halfPsd: true, tr: ['3号线'], near: '虬江路' },
+      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.251515, lon: 121.453354, y: 10, elevType: 'elevated', topology: 'island', halfPsd: true, tr: ['1号线', '3号线'], near: '铁路上海站' },
+      { zh: '中潭路', en: 'Zhongtan Road', lat: 31.256417, lon: 121.436378, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: [], near: '梦清园' },
+      { zh: '镇坪路', en: 'Zhenping Road', lat: 31.248208, lon: 121.42514, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['7号线'], near: '苏州河湾' },
+      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.241135, lon: 121.413052, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['11号线'], near: '曹杨新村' },
+      { zh: '金沙江路', en: 'Jinshajiang Road', lat: 31.233981, lon: 121.40855, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['13号线'], near: '环球港' },
+      { zh: '中山公园', en: 'Zhongshan Park', lat: 31.21979, lon: 121.411125, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['2号线', '3号线'], near: '中山公园' },
+      { zh: '延安西路', en: "West Yan'an Road", lat: 31.211462, lon: 121.412415, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: [], near: '上生新所' },
+      { zh: '虹桥路', en: 'Hongqiao Road', lat: 31.199378, lon: 121.416171, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['3号线', '10号线'], near: '徐家汇公园' },
+      { zh: '宜山路', en: 'Yishan Road', lat: 31.188581, lon: 121.422557, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['3号线', '9号线'], near: '宜山路商圈' },
+      { zh: '上海体育馆', en: 'Shanghai Indoor Stadium', lat: 31.184691, lon: 121.432801, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['1号线'], near: '上海体育馆' },
+      { zh: '上海体育场', en: 'Shanghai Stadium', lat: 31.187491, lon: 121.438917, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '上海体育场' },
+      { zh: '东安路', en: "Dong'an Road", lat: 31.192723, lon: 121.45031, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['7号线'], near: '龙华医院' },
+      { zh: '大木桥路', en: 'Damuqiao Road', lat: 31.195978, lon: 121.458712, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['12号线'], near: '枫林路' },
+      { zh: '鲁班路', en: 'Luban Road', lat: 31.201169, lon: 121.470618, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '卢浦大桥' },
+      { zh: '西藏南路', en: 'South Xizang Road', lat: 31.203954, lon: 121.485073, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['8号线'], near: '世博浦西园区' },
+      { zh: '南浦大桥', en: 'Nanpu Bridge', lat: 31.210518, lon: 121.495278, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '南浦大桥' },
+      { zh: '塘桥', en: 'Tangqiao', lat: 31.211832, lon: 121.514312, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '塘桥' },
+      { zh: '蓝村路', en: 'Lancun Road', lat: 31.213767, lon: 121.52328, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['6号线'], near: '蓝村路' },
+      { zh: '向城路', en: 'Xiangcheng Road', lat: 31.224387, lon: 121.527747, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '向城路' }
     ]
   },
   {
-    id: 'L34', badge: '3/4', name: '3/4号线', en: 'Line 3 / 4', color: '#FFD100', color2: '#5A2D82',
-    model: 'AC03', vvvf: 'IGBT', depot: '石龙路车辆段', stock: 'AC-03 / AC-05', cars: 6, shared: true,
+    id: 'L34', lineNo: '3', badge: '3/4', name: '3/4号线', en: 'Line 3 / 4', color: '#FFD100', color2: '#5A2D82',
+    model: 'AC03', vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX', vmax: 80, doors: 4, thirdRail: false,
+    depot: '石龙路车辆段', stock: 'AC-03 / AC-05', cars: 6, nominalCars: 6, consistFamily: 'Metro-6A', shared: true,
     stations: [
-      { zh: '宝山路', en: 'Baoshan Road', lat: 31.25662, lon: 121.46669, y: 10, tr: ['4号线'], near: '虬江路' },
-      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.24960, lon: 121.45580, y: 10, tr: ['1号线', '4号线'], near: '铁路上海站' },
-      { zh: '中潭路', en: 'Zhongtan Road', lat: 31.25216, lon: 121.43613, y: 10, tr: ['4号线'], near: '梦清园' },
-      { zh: '镇坪路', en: 'Zhenping Road', lat: 31.24611, lon: 121.42607, y: 10, tr: ['7号线', '4号线'], near: '苏州河湾' },
-      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.23902, lon: 121.40955, y: 10, tr: ['11号线', '4号线'], near: '曹杨新村' },
-      { zh: '金沙江路', en: 'Jinshajiang Road', lat: 31.22897, lon: 121.41116, y: 10, tr: ['13号线', '4号线'], near: '环球港' },
-      { zh: '中山公园', en: 'Zhongshan Park', lat: 31.21974, lon: 121.41988, y: 10, tr: ['2号线', '4号线'], near: '中山公园' },
-      { zh: '延安西路', en: 'West Yan\'an Road', lat: 31.21160, lon: 121.42120, y: 10, tr: ['4号线'], near: '上生新所' },
-      { zh: '虹桥路', en: 'Hongqiao Road', lat: 31.19740, lon: 121.42230, y: 10, tr: ['4号线', '10号线'], near: '徐家汇公园' }
+      { zh: '宝山路', en: 'Baoshan Road', lat: 31.25345, lon: 121.471767, y: 10, elevType: 'elevated', topology: 'island', halfPsd: true, tr: ['4号线'], near: '虬江路' },
+      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.251515, lon: 121.453354, y: 10, elevType: 'elevated', topology: 'island', halfPsd: true, tr: ['1号线', '4号线'], near: '铁路上海站' },
+      { zh: '中潭路', en: 'Zhongtan Road', lat: 31.256417, lon: 121.436378, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['4号线'], near: '梦清园' },
+      { zh: '镇坪路', en: 'Zhenping Road', lat: 31.248208, lon: 121.42514, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['7号线', '4号线'], near: '苏州河湾' },
+      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.241135, lon: 121.413052, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['11号线', '4号线'], near: '曹杨新村' },
+      { zh: '金沙江路', en: 'Jinshajiang Road', lat: 31.233981, lon: 121.40855, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['13号线', '4号线'], near: '环球港' },
+      { zh: '中山公园', en: 'Zhongshan Park', lat: 31.21979, lon: 121.411125, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['2号线', '4号线'], near: '中山公园' },
+      { zh: '延安西路', en: "West Yan'an Road", lat: 31.211462, lon: 121.412415, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['4号线'], near: '上生新所' },
+      { zh: '虹桥路', en: 'Hongqiao Road', lat: 31.199378, lon: 121.416171, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['4号线', '10号线'], near: '徐家汇公园' }
     ]
   },
   {
-    id: 'L11', badge: '11', name: '11号线', en: 'Line 11', color: '#7A1F3D', model: 'AC06', vvvf: 'IGBT',
-    depot: '嘉定车辆段', stock: 'AC-06', cars: 6,
+    id: 'L11', lineNo: '11', badge: '11', name: '11号线', en: 'Line 11', color: '#7A1F3D',
+    model: 'AC06', vvvf: 'IGBT', vvvfProfile: 'SIEMENS_GTO', vmax: 100, doors: 4, thirdRail: false,
+    depot: '嘉定车辆段', stock: 'AC-06 / 11A01', cars: 6, nominalCars: 6, consistFamily: 'Metro-6A',
     stations: [
-      { zh: '嘉定北', en: 'North Jiading', lat: 31.40190, lon: 121.24000, y: 10, tr: [], near: '嘉定老城' },
-      { zh: '嘉定西', en: 'West Jiading', lat: 31.39080, lon: 121.23300, y: 10, tr: [], near: '嘉定西' },
-      { zh: '白银路', en: 'Baiyin Road', lat: 31.38300, lon: 121.24700, y: 10, tr: [], near: '嘉定新城' },
-      { zh: '嘉定新城', en: 'Jiading Xincheng', lat: 31.37620, lon: 121.25600, y: 10, tr: ['支线'], near: '嘉定新城' },
-      { zh: '马陆', en: 'Malu', lat: 31.35800, lon: 121.26800, y: 10, tr: [], near: '马陆葡萄园' },
-      { zh: '陈翔公路', en: 'Chenxiang Highway', lat: 31.34400, lon: 121.27900, y: 10, tr: [], near: '陈翔公路' },
-      { zh: '南翔', en: 'Nanxiang', lat: 31.32300, lon: 121.29000, y: 10, tr: [], near: '南翔古镇' },
-      { zh: '桃浦新村', en: 'Taopu Xincun', lat: 31.29600, lon: 121.31700, y: 10, tr: [], near: '桃浦' },
-      { zh: '武威路', en: 'Wuwei Road', lat: 31.28300, lon: 121.33000, y: 10, tr: [], near: '武威路' },
-      { zh: '祁连山路', en: 'Qilianshan Road', lat: 31.27400, lon: 121.34000, y: 10, tr: [], near: '祁连山路' },
-      { zh: '李子园', en: 'Liziyuan', lat: 31.26600, lon: 121.35000, y: 10, tr: [], near: '李子园' },
-      { zh: '上海西站', en: 'Shanghai West Railway Station', lat: 31.25800, lon: 121.36000, y: 10, tr: ['15号线'], near: '铁路上海西站' },
-      { zh: '真如', en: 'Zhenru', lat: 31.25100, lon: 121.37000, y: 10, tr: ['14号线'], near: '真如寺' },
-      { zh: '枫桥路', en: 'Fengqiao Road', lat: 31.24400, lon: 121.37900, y: 10, tr: [], near: '枫桥路' },
-      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.23902, lon: 121.40955, y: 10, tr: ['3号线', '4号线'], near: '曹杨新村' },
-      { zh: '隆德路', en: 'Longde Road', lat: 31.23800, lon: 121.38800, y: 10, tr: ['13号线'], near: '隆德路' },
-      { zh: '江苏路', en: 'Jiangsu Road', lat: 31.22430, lon: 121.42450, y: -14, tr: ['2号线'], near: '愚园路' },
-      { zh: '交通大学', en: 'Jiaotong University', lat: 31.20100, lon: 121.43050, y: -14, tr: [], near: '上海交通大学' },
-      { zh: '徐家汇', en: 'Xujiahui', lat: 31.19365, lon: 121.43632, y: -14, tr: ['1号线', '9号线'], near: '徐家汇商圈' }
+      { zh: '嘉定北', en: 'North Jiading', lat: 31.393505, lon: 121.232906, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '嘉定老城' },
+      { zh: '嘉定西', en: 'West Jiading', lat: 31.379059, lon: 121.223405, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '嘉定西' },
+      { zh: '白银路', en: 'Baiyin Road', lat: 31.347333, lon: 121.240914, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '嘉定新城' },
+      { zh: '嘉定新城', en: 'Jiading Xincheng', lat: 31.332043, lon: 121.24986, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: ['支线'], near: '嘉定新城' },
+      { zh: '马陆', en: 'Malu', lat: 31.32165, lon: 121.272459, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '马陆葡萄园' },
+      { zh: '陈翔公路', en: 'Chenxiang Highway', lat: 31.308425, lon: 121.302294, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '陈翔公路' },
+      { zh: '南翔', en: 'Nanxiang', lat: 31.298868, lon: 121.318614, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '南翔古镇' },
+      { zh: '桃浦新村', en: 'Taopu Xincun', lat: 31.283475, lon: 121.345038, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '桃浦' },
+      { zh: '武威路', en: 'Wuwei Road', lat: 31.278495, lon: 121.360063, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '武威路' },
+      { zh: '祁连山路', en: 'Qilianshan Road', lat: 31.273486, lon: 121.371403, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '祁连山路' },
+      { zh: '李子园', en: 'Liziyuan', lat: 31.270843, lon: 121.385321, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '李子园' },
+      { zh: '上海西站', en: 'Shanghai West Railway Station', lat: 31.264514, lon: 121.396272, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['15号线'], near: '铁路上海西站' },
+      { zh: '真如', en: 'Zhenru', lat: 31.252592, lon: 121.402566, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['14号线'], near: '真如寺' },
+      { zh: '枫桥路', en: 'Fengqiao Road', lat: 31.24368, lon: 121.40675, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '枫桥路' },
+      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.241135, lon: 121.413052, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['3号线', '4号线'], near: '曹杨新村' },
+      { zh: '隆德路', en: 'Longde Road', lat: 31.232349, lon: 121.418932, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['13号线'], near: '隆德路' },
+      { zh: '江苏路', en: 'Jiangsu Road', lat: 31.222262, lon: 121.426006, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['2号线'], near: '愚园路' },
+      { zh: '交通大学', en: 'Jiaotong University', lat: 31.204078, lon: 121.430625, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '上海交通大学' },
+      { zh: '徐家汇', en: 'Xujiahui', lat: 31.197384, lon: 121.431978, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['1号线', '9号线'], near: '徐家汇商圈' }
     ]
   },
   {
-    id: 'L16', badge: '16', name: '16号线', en: 'Line 16', color: '#6FC7B4', model: 'AC16', vvvf: 'PM',
-    depot: '治北车辆段', stock: 'AC-16', cars: 6, doors: 3, thirdRail: true, vmax: 120,
+    id: 'L16', lineNo: '16', badge: '16', name: '16号线', en: 'Line 16', color: '#6FC7B4',
+    model: 'AC16', vvvf: 'PM', vvvfProfile: 'CRRC_PM', noseStyle: 'bombardier_streamline', depot: '治北车辆段', stock: 'AC-16',
+    cars: 6, nominalCars: 6, consistFamily: 'Express-16A', doors: 3, thirdRail: true, vmax: 120,
     stations: [
-      { zh: '龙阳路', en: 'Longyang Road', lat: 31.20486, lon: 121.55728, y: 9.5, tr: ['2号线', '7号线', '磁浮线'], near: '磁浮龙阳路站' },
-      { zh: '华夏中路', en: 'Middle Huaxia Road', lat: 31.18650, lon: 121.56700, y: 9.5, tr: ['13号线'], near: '华夏中路' },
-      { zh: '罗山路', en: 'Luoshan Road', lat: 31.17500, lon: 121.57600, y: 9.5, tr: ['11号线'], near: '罗山路' },
-      { zh: '周浦东', en: 'East Zhoupu', lat: 31.16200, lon: 121.58100, y: 9.5, tr: [], near: '周浦' },
-      { zh: '鹤沙航城', en: 'Heshahangcheng', lat: 31.14000, lon: 121.59500, y: 9.5, tr: [], near: '航头' },
-      { zh: '航头东', en: 'East Hangtou', lat: 31.12500, lon: 121.60800, y: 9.5, tr: [], near: '航头东' },
-      { zh: '新场', en: 'Xinchang', lat: 31.06200, lon: 121.64000, y: 9.5, tr: [], near: '新场古镇' },
-      { zh: '野生动物园', en: 'Wild Animal Park', lat: 31.04700, lon: 121.66500, y: 9.5, tr: [], near: '上海野生动物园' }
+      { zh: '龙阳路', en: 'Longyang Road', lat: 31.205746, lon: 121.553376, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: ['2号线', '7号线', '磁浮线'], near: '磁浮龙阳路站' },
+      { zh: '华夏中路', en: 'Middle Huaxia Road', lat: 31.177979, lon: 121.578899, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: ['13号线'], near: '华夏中路' },
+      { zh: '罗山路', en: 'Luoshan Road', lat: 31.155497, lon: 121.588953, y: 10, elevType: 'elevated', topology: 'double_island', halfPsd: false, tr: ['11号线'], near: '罗山路' },
+      { zh: '周浦东', en: 'East Zhoupu', lat: 31.1123, lon: 121.602704, y: 10, elevType: 'elevated', topology: 'double_island', halfPsd: false, tr: [], near: '周浦' },
+      { zh: '鹤沙航城', en: 'Heshahangcheng', lat: 31.080076, lon: 121.60705, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '航头' },
+      { zh: '航头东', en: 'East Hangtou', lat: 31.057207, lon: 121.613304, y: 10, elevType: 'elevated', topology: 'double_island', halfPsd: false, tr: [], near: '航头东' },
+      { zh: '新场', en: 'Xinchang', lat: 31.047817, lon: 121.644755, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '新场古镇' },
+      { zh: '野生动物园', en: 'Wild Animal Park', lat: 31.052487, lon: 121.6949, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '上海野生动物园' }
     ]
   }
 ];
@@ -190,9 +197,9 @@ const ROUTES = [
   {
     id: 'l2e', line: 0, seg: '浦东段', segEn: 'PUDONG',
     title: '南京东路 → 张江高科',
-    sub: '过江隧道 · 陆家嘴 · 张江高科',
-    desc: '从南京路步行街下方出发，穿越黄浦江底隧道抵达陆家嘴，随后沿世纪大道东行，在世纪公园后出洞爬升至龙阳路高架，终到张江科学城。隧道与高架各半，是全网最具代表性的东西大动脉。',
-    tags: ['过江隧道', '陆家嘴天际线', '出洞爬坡', '高架区段'],
+    sub: '越江深隧 · 陆家嘴 · 世纪大道 · 张江科学城',
+    desc: '从南京路步行街下方出发，下潜穿越黄浦江底 -26m 越江隧道抵达陆家嘴，随后沿世纪大道东行经过世纪公园与龙阳路交通枢纽，终到张江高科站。过江纵坡与市区深埋衔接极具代表性。',
+    tags: ['过江隧道', '陆家嘴', '深埋纵坡', '世纪大道'],
     start: '08:12:00', dwell: 30, highlights: '黄浦江底 · 陆家嘴 · 张江'
   },
   {
@@ -214,19 +221,19 @@ const ROUTES = [
   {
     id: 'l4e', line: 3, seg: '环线东段', segEn: 'LOOP EAST',
     title: '世纪大道 → 上海火车站',
-    sub: '环线东半圈 · 全线地下 · 换乘密集',
-    desc: '4 号线环线的东半圈，从浦东世纪大道出发，沿杨浦滨江北上，穿过大连路、海伦路与宝山路，最后折向西南抵达铁路上海站。这是全网换乘最密集的一段，也是环线运行的代表性交路。',
-    tags: ['全线隧道', '环线东段', '换乘密集', '杨浦滨江'],
+    sub: '环线东半圈 · 杨浦滨江 · 宝山路高架共线',
+    desc: '4 号线环线的东半圈，从浦东世纪大道出发下穿黄浦江至杨浦滨江，经海伦路出地面坡道爬升至宝山路与上海火车站高架共线段，兼具越江深埋与高架转换特征。',
+    tags: ['过江深隧', '出洞爬坡', '环线东段', '高架共线'],
     start: '09:04:00', dwell: 28, highlights: '杨浦滨江 · 宝山路 · 上海站',
     stations: [
-      { zh: '世纪大道', en: 'Century Avenue', lat: 31.23429, lon: 121.52308, y: -14, tr: ['2号线', '6号线', '9号线'], near: '世纪大道枢纽' },
-      { zh: '浦东大道', en: 'Pudong Avenue', lat: 31.24032, lon: 121.51725, y: -13, tr: [], near: '浦东大道' },
-      { zh: '杨树浦路', en: 'Yangshupu Road', lat: 31.24864, lon: 121.51682, y: -13, tr: [], near: '杨浦滨江' },
-      { zh: '大连路', en: 'Dalian Road', lat: 31.25349, lon: 121.51734, y: -14, tr: ['12号线'], near: '大连路隧道' },
-      { zh: '临平路', en: 'Linping Road', lat: 31.25913, lon: 121.50681, y: -13, tr: [], near: '瑞虹新城' },
-      { zh: '海伦路', en: 'Hailun Road', lat: 31.26419, lon: 121.49437, y: -14, tr: ['10号线'], near: '音乐谷' },
-      { zh: '宝山路', en: 'Baoshan Road', lat: 31.25662, lon: 121.46669, y: -13, tr: ['3号线'], near: '虬江路' },
-      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.24960, lon: 121.45580, y: -12, tr: ['1号线', '3号线'], near: '铁路上海站' }
+      { zh: '世纪大道', en: 'Century Avenue', lat: 31.230768, lon: 121.522863, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['2号线', '6号线', '9号线'], near: '世纪大道枢纽' },
+      { zh: '浦东大道', en: 'Pudong Avenue', lat: 31.242366, lon: 121.514923, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '浦东大道' },
+      { zh: '杨树浦路', en: 'Yangshupu Road', lat: 31.253981, lon: 121.512823, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '杨浦滨江' },
+      { zh: '大连路', en: 'Dalian Road', lat: 31.25997, lon: 121.508686, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['12号线'], near: '大连路隧道' },
+      { zh: '临平路', en: 'Linping Road', lat: 31.262867, lon: 121.496248, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: [], near: '瑞虹新城' },
+      { zh: '海伦路', en: 'Hailun Road', lat: 31.261261, lon: 121.484207, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['10号线'], near: '音乐谷' },
+      { zh: '宝山路', en: 'Baoshan Road', lat: 31.25345, lon: 121.471767, y: 10, elevType: 'elevated', topology: 'island', halfPsd: true, tr: ['3号线'], near: '虬江路' },
+      { zh: '上海火车站', en: 'Shanghai Railway Station', lat: 31.251515, lon: 121.453354, y: 10, elevType: 'elevated', topology: 'island', halfPsd: true, tr: ['1号线', '3号线'], near: '铁路上海站' }
     ]
   },
   {
@@ -261,17 +268,17 @@ const ROUTES = [
     tags: ['支线分岔', '跨省运营', '赛车场', '安亭'],
     start: '06:58:00', dwell: 26,
     stations: [
-      { zh: '嘉定北', en: 'North Jiading', lat: 31.40190, lon: 121.24000, y: 10, tr: [], near: '嘉定老城' },
-      { zh: '嘉定西', en: 'West Jiading', lat: 31.39080, lon: 121.23300, y: 10, tr: [], near: '嘉定西' },
-      { zh: '白银路', en: 'Baiyin Road', lat: 31.38300, lon: 121.24700, y: 10, tr: [], near: '嘉定新城' },
-      { zh: '嘉定新城', en: 'Jiading Xincheng', lat: 31.37620, lon: 121.25600, y: 10, tr: ['11号线'], near: '嘉定新城' },
-      { zh: '上海赛车场', en: 'Shanghai Circuit', lat: 31.37200, lon: 121.25800, y: 10, tr: [], near: '上海国际赛车场' },
-      { zh: '昌吉东路', en: 'Changji East Road', lat: 31.36900, lon: 121.25000, y: 10, tr: [], near: '昌吉东路' },
-      { zh: '上海汽车城', en: 'Shanghai Automobile City', lat: 31.36400, lon: 121.22500, y: 10, tr: [], near: '上海汽车城' },
-      { zh: '安亭', en: 'Anting', lat: 31.35600, lon: 121.19000, y: 10, tr: [], near: '安亭镇' },
-      { zh: '兆丰路', en: 'Zhaofeng Road', lat: 31.35200, lon: 121.15500, y: 10, tr: [], near: '兆丰路' },
-      { zh: '光明路', en: 'Guangming Road', lat: 31.34950, lon: 121.13200, y: 10, tr: [], near: '光明路' },
-      { zh: '花桥', en: 'Huaqiao', lat: 31.34800, lon: 121.10800, y: 10, tr: [], near: '花桥国际商务城' }
+      { zh: '嘉定北', en: 'North Jiading', lat: 31.393505, lon: 121.232906, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '嘉定老城' },
+      { zh: '嘉定西', en: 'West Jiading', lat: 31.379059, lon: 121.223405, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '嘉定西' },
+      { zh: '白银路', en: 'Baiyin Road', lat: 31.347333, lon: 121.240914, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '嘉定新城' },
+      { zh: '嘉定新城', en: 'Jiading Xincheng', lat: 31.332043, lon: 121.24986, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: ['11号线'], near: '嘉定新城' },
+      { zh: '上海赛车场', en: 'Shanghai Circuit', lat: 31.333864, lon: 121.22165, y: -2.8, elevType: 'at_grade', topology: 'island', halfPsd: false, tr: [], near: '上海国际赛车场' },
+      { zh: '昌吉东路', en: 'Changji East Road', lat: 31.295565, lon: 121.195902, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '昌吉东路' },
+      { zh: '上海汽车城', en: 'Shanghai Automobile City', lat: 31.287316, lon: 121.176222, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '上海汽车城' },
+      { zh: '安亭', en: 'Anting', lat: 31.290367, lon: 121.157427, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '安亭镇' },
+      { zh: '兆丰路', en: 'Zhaofeng Road', lat: 31.290904, lon: 121.145735, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '兆丰路' },
+      { zh: '光明路', en: 'Guangming Road', lat: 31.298025, lon: 121.112566, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '光明路' },
+      { zh: '花桥', en: 'Huaqiao', lat: 31.3006, lon: 121.099784, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '花桥国际商务城' }
     ],
     highlights: '赛车场 · 汽车城 · 安亭'
   },
@@ -310,7 +317,12 @@ const LANDMARKS = [
   { id: 'sports_center', zh: '东方体育中心', lat: 31.15260, lon: 121.47900, h: 58, kind: 'shells' },
   { id: 'south_station', zh: '上海南站', lat: 31.15450, lon: 121.42900, h: 47, kind: 'dome_station' },
   { id: 'wujiaochang', zh: '五角场彩蛋', lat: 31.30060, lon: 121.51460, h: 32, kind: 'egg' },
-  { id: 'expo_axis', zh: '世博轴阳光谷', lat: 31.18770, lon: 121.49000, h: 41, kind: 'funnel' }
+  { id: 'expo_axis', zh: '世博轴阳光谷', lat: 31.18770, lon: 121.49000, h: 41, kind: 'funnel' },
+  /* ---- 浦江四桥：沿黄浦江跨江地标（双塔斜拉 + 卢浦钢拱） ---- */
+  { id: 'yangpu_bridge', zh: '杨浦大桥', lat: 31.26020, lon: 121.54080, h: 208, kind: 'bridge_cable', span: 602 },
+  { id: 'nanpu_bridge', zh: '南浦大桥', lat: 31.21340, lon: 121.49980, h: 154, kind: 'bridge_cable', span: 423 },
+  { id: 'lupu_bridge', zh: '卢浦大桥', lat: 31.19040, lon: 121.48020, h: 100, kind: 'bridge_arch', span: 550 },
+  { id: 'xupu_bridge', zh: '徐浦大桥', lat: 31.13250, lon: 121.46950, h: 172, kind: 'bridge_cable', span: 590 }
 ];
 
 /* 黄浦江中心线（纬度, 经度） */
@@ -352,10 +364,148 @@ const BODY = {
   brakeBias: 0.06           // 前端制动力略高 → 制动时车钩受压、后车顶上来
 };
 
-function estimateRunTime(dist, vmaxKmh = VMAX) {
+/* ---------------- 六大制式车辆工程参数谱系 ---------------- */
+const CONSIST_FAMILIES = {
+  'Metro-8A': {
+    label: 'A型 8节编组', stockType: 'A型车  定员 310',
+    cars: 8, carLen: 22.8, carW: 3.0, carGap: 0.35, doors: 4, noseStyle: 'round_modern',
+    tarePerCarKg: 36500, aw2PaxPerCar: 310, motorPattern: [0, 1, 1, 1, 1, 1, 1, 0],
+    accMax: 0.90, v1: 9.8, v2: 18.0, brkSrv: 1.05, brkEmg: 1.35, vmax: 80,
+    muDry: 0.33, blockage: 1.48, davisA: 0.015, davisB: 0.00038, davisC: 0.000058
+  },
+  'Metro-6A': {
+    label: 'A型 6节编组', stockType: 'A型车  定员 310',
+    cars: 6, carLen: 22.8, carW: 3.0, carGap: 0.35, doors: 4, noseStyle: 'round_modern',
+    tarePerCarKg: 36500, aw2PaxPerCar: 310, motorPattern: [0, 1, 1, 1, 1, 0],
+    accMax: 0.95, v1: 10.2, v2: 18.0, brkSrv: 1.10, brkEmg: 1.35, vmax: 80,
+    muDry: 0.33, blockage: 1.48, davisA: 0.016, davisB: 0.00040, davisC: 0.000062
+  },
+  'Metro-C': {
+    label: 'C型 窄体编组', stockType: 'C型车  定员 240',
+    cars: 6, carLen: 19.4, carW: 2.6, carGap: 0.35, doors: 4, noseStyle: 'alstom_arc',
+    tarePerCarKg: 31500, aw2PaxPerCar: 240, motorPattern: [0, 1, 1, 1, 1, 0],
+    accMax: 0.98, v1: 10.0, v2: 17.5, brkSrv: 1.10, brkEmg: 1.35, vmax: 80,
+    muDry: 0.33, blockage: 1.32, davisA: 0.017, davisB: 0.00042, davisC: 0.000066
+  },
+  'Express-16A': {
+    label: '16号线三开门市域A', stockType: '市域A型  定员 260',
+    cars: 6, carLen: 22.8, carW: 3.0, carGap: 0.35, doors: 3, thirdRail: true, noseStyle: 'bombardier_streamline',
+    tarePerCarKg: 38000, aw2PaxPerCar: 260, motorPattern: [0, 1, 1, 1, 1, 0],
+    accMax: 0.98, v1: 13.5, v2: 24.5, brkSrv: 1.05, brkEmg: 1.35, vmax: 120,
+    muDry: 0.33, blockage: 1.45, davisA: 0.014, davisB: 0.00032, davisC: 0.000046
+  },
+  'APM-Rubber': {
+    label: '胶轮 APM 自动捷运', stockType: '浦江 APM',
+    cars: 4, carLen: 12.6, carW: 2.5, carGap: 0.32, doors: 2, thirdRail: true, goa4: true, apm: true, noseStyle: 'apm_glass',
+    tarePerCarKg: 19500, aw2PaxPerCar: 120, motorPattern: [1, 1, 1, 1],
+    accMax: 1.25, v1: 8.8, v2: 15.5, brkSrv: 1.30, brkEmg: 1.55, vmax: 80,
+    muDry: 0.65, blockage: 1.22, davisA: 0.024, davisB: 0.00055, davisC: 0.000072
+  },
+  'Suburban-CRHC': {
+    label: 'CRHC 市域动车', stockType: '市域动车',
+    cars: 4, carLen: 24.5, carW: 3.3, carGap: 0.40, doors: 2, noseStyle: 'bullet_crhc',
+    tarePerCarKg: 48000, aw2PaxPerCar: 220, motorPattern: [0, 1, 1, 0],
+    accMax: 0.78, v1: 18.0, v2: 33.0, brkSrv: 1.00, brkEmg: 1.30, vmax: 160,
+    muDry: 0.32, blockage: 1.60, davisA: 0.011, davisB: 0.00024, davisC: 0.000032
+  },
+  'Maglev': {
+    label: '常导高速磁浮', stockType: '高速磁浮',
+    cars: 3, carLen: 24.7, carW: 3.7, carGap: 0.35, doors: 2, maglev: true, goa4: true, noseStyle: 'bullet_crhc',
+    tarePerCarKg: 54000, aw2PaxPerCar: 180, motorPattern: [1, 0, 1],
+    accMax: 1.28, v1: 42.0, v2: 95.0, brkSrv: 1.15, brkEmg: 1.50, vmax: 430,
+    muDry: 0.90, blockage: 1.55, davisA: 0.008, davisB: 0.00018, davisC: 0.000024
+  }
+};
+
+function lineConsistSpec(l) {
+  const familyKey = (l && l.consistFamily) || (l && l.apm ? 'APM-Rubber' : l && l.maglev ? 'Maglev' : 'Metro-6A');
+  const fam = CONSIST_FAMILIES[familyKey] || CONSIST_FAMILIES['Metro-6A'];
+  const cars = Math.max(1, (l && (l.cars || l.nominalCars)) || fam.cars);
+  const carLen = (l && l.carLen) || fam.carLen;
+  const carW = (l && l.carW) || fam.carW;
+  const carGap = (l && l.carGap) || fam.carGap;
+  const pitch = carLen + carGap;
+  const len = +(cars * carLen + (cars - 1) * carGap).toFixed(2);
+  const platHalf = Math.max(70, Math.ceil((len + 6) / 2));
+  const doors = (l && l.doors) || fam.doors;
+  const noseStyle = (l && l.noseStyle) || fam.noseStyle;
+  const goa4 = (l && l.goa4 != null) ? !!l.goa4 : !!fam.goa4;
+  const apm = (l && l.apm != null) ? !!l.apm : !!fam.apm;
+  const maglev = (l && l.maglev != null) ? !!l.maglev : !!fam.maglev;
+  const thirdRail = (l && l.thirdRail != null) ? !!l.thirdRail : !!fam.thirdRail;
+  const vmax = (l && l.vmax) || fam.vmax;
+  const tareKg = cars * fam.tarePerCarKg;
+  const aw2MassKg = tareKg + cars * fam.aw2PaxPerCar * 62;
+  const pat = fam.motorPattern || [0, 1, 1, 1, 1, 0];
+  const activeMask = [];
+  for (let i = 0; i < cars; i++) {
+    if (cars === 1) activeMask.push(1);
+    else if (cars <= 4 && fam.motorPattern.length === cars) activeMask.push(pat[i]);
+    else activeMask.push((i === 0 || i === cars - 1) ? pat[0] : (pat[Math.min(i, pat.length - 2)] ?? 1));
+  }
+  const motorCars = Math.max(1, activeMask.reduce((s, x) => s + (x > 0 ? 1 : 0), 0));
+  const motorRatio = motorCars / cars;
+  const motorWeights = activeMask.map(x => x > 0 ? +(cars / motorCars).toFixed(4) : 0);
+  return {
+    family: familyKey,
+    label: fam.label,
+    stockType: fam.stockType,
+    cars,
+    carLen,
+    carW,
+    carGap,
+    pitch,
+    len,
+    platHalf,
+    doors,
+    noseStyle,
+    goa4,
+    apm,
+    maglev,
+    thirdRail,
+    vmax,
+    tarePerCarKg: fam.tarePerCarKg,
+    tareKg,
+    aw2MassKg,
+    motorRatio,
+    bodyCfg: {
+      n: cars,
+      mass: fam.tarePerCarKg,
+      k: BODY.k,
+      c: BODY.c,
+      slack: BODY.slack,
+      cSlack: BODY.cSlack,
+      motor: motorWeights,
+      brakeBias: BODY.brakeBias,
+      pitch
+    },
+    dynCfg: {
+      ACC_MAX: fam.accMax,
+      POWER_V: fam.v1,
+      V1: fam.v1,
+      V2: fam.v2,
+      BRK_SRV: fam.brkSrv,
+      BRK_EMG: fam.brkEmg,
+      VMAX: vmax,
+      TARE_MASS: tareKg,
+      AW2_MASS: aw2MassKg,
+      MASS: tareKg + Math.round(cars * fam.aw2PaxPerCar * 0.45) * 62,
+      MOTOR_RATIO: motorRatio,
+      MU_DRY: fam.muDry,
+      BLOCKAGE: fam.blockage,
+      DAVIS_A: fam.davisA,
+      DAVIS_B: fam.davisB,
+      DAVIS_C: fam.davisC
+    }
+  };
+}
+
+function estimateRunTime(dist, vmaxKmh = VMAX, lineObj = null) {
+  const sp = lineObj ? lineConsistSpec(lineObj).dynCfg : { ACC_MAX: 0.95, BRK_SRV: 1.05 };
+  const acc = sp.ACC_MAX || ACC_MAX, brk = sp.BRK_SRV || BRK_SRV;
   const v = vmaxKmh * KMH;
-  const da = v * v / (2 * ACC_MAX), db = v * v / (2 * BRK_SRV);
-  if (da + db < dist) return v / ACC_MAX + v / BRK_SRV + (dist - da - db) / v;
-  const vp = Math.sqrt(2 * dist * ACC_MAX * BRK_SRV / (ACC_MAX + BRK_SRV));
-  return vp / ACC_MAX + vp / BRK_SRV;
+  const da = v * v / (2 * acc), db = v * v / (2 * brk);
+  if (da + db < dist) return v / acc + v / brk + (dist - da - db) / v;
+  const vp = Math.sqrt(2 * dist * acc * brk / (acc + brk));
+  return vp / acc + vp / brk;
 }

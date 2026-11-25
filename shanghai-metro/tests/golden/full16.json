@@ -3,42 +3,42 @@
   "results": [
     {
       "zh": "华夏中路",
-      "err": 0.1564,
+      "err": -0.0406,
       "stopScore": 100,
-      "arrT": 313.28,
-      "depDelay": -0.06
+      "arrT": 314.033,
+      "depDelay": 0.85
     },
     {
       "zh": "罗山路",
-      "err": 0.1555,
+      "err": -0.04,
       "stopScore": 100,
-      "arrT": 556.98,
-      "depDelay": 1.16
+      "arrT": 552.775,
+      "depDelay": 0.85
     },
     {
       "zh": "周浦东",
-      "err": 0.1557,
+      "err": -0.0436,
       "stopScore": 100,
-      "arrT": 967.58,
-      "depDelay": -0.06
+      "arrT": 972.558,
+      "depDelay": 0.85
     },
     {
       "zh": "鹤沙航城",
-      "err": 0.1625,
+      "err": -0.0411,
       "stopScore": 100,
-      "arrT": 1326.72,
-      "depDelay": -0.06
+      "arrT": 1331.358,
+      "depDelay": 0.85
     },
     {
       "zh": "航头东",
-      "err": 0.1532,
+      "err": -0.0418,
       "stopScore": 100,
-      "arrT": 1568.92,
+      "arrT": 1572.608,
       "depDelay": 0
     }
   ],
-  "maxErr": 0.1625,
+  "maxErr": 0.0436,
   "avgStopScore": 100,
-  "energy": 41.117,
-  "vMax": 75.31
+  "energy": 38.447,
+  "vMax": 55.76
 }

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "blender": "5.1.1",
+  "generator": "scripts/build-station-kit.py",
+  "sha256": {
+    "station-kit.blend": "33aa458b0b2c23bd682417403a4c4db11897a2750aa7c22f88c7d546f3ef2ddd",
+    "station-kit.glb": "e3614114ba55717214bb10485a6292aefe8ec59b904475bd8ab2dc0fde876511",
+    "station-kit.json": "e5a3e9580cba4c1a7398c9623d3dec54aa2a4d001c0a96e4c92b940a898f3196"
+  },
+  "generatorSha256": "541f3ac4ac13f2cb64d3b18401ec45279022d848f60651bc7f60044964d26697",
+  "triangles": {
+    "column": 108,
+    "bench_seats": 352,
+    "bench_frame": 396,
+    "ceiling_baffle": 44,
+    "column_cap": 88,
+    "arch_canopy_rib": 220,
+    "psd_beacon": 44,
+    "plat_curb": 44,
+    "psd_half_post": 132,
+    "rigid_catenary": 132,
+    "gantry_arm": 132,
+    "tvm_kiosk": 88
+  }
+}

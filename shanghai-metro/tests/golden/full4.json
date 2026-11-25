@@ -3,49 +3,49 @@
   "results": [
     {
       "zh": "浦东大道",
-      "err": 0.1449,
+      "err": -0.0646,
       "stopScore": 100,
-      "arrT": 105.02,
-      "depDelay": -0.041
+      "arrT": 136.033,
+      "depDelay": 1.061
     },
     {
       "zh": "杨树浦路",
-      "err": 0.2137,
+      "err": -0.0642,
       "stopScore": 100,
-      "arrT": 199.96,
-      "depDelay": -0.059
+      "arrT": 252.342,
+      "depDelay": 5.347
     },
     {
       "zh": "大连路",
-      "err": 0.149,
+      "err": -0.0644,
       "stopScore": 100,
-      "arrT": 275.18,
-      "depDelay": -0.049
+      "arrT": 343.15,
+      "depDelay": 7.979
     },
     {
       "zh": "临平路",
-      "err": 0.1515,
+      "err": -0.0593,
       "stopScore": 100,
-      "arrT": 384,
-      "depDelay": -0.047
+      "arrT": 458.025,
+      "depDelay": 14.298
     },
     {
       "zh": "海伦路",
-      "err": 0.1545,
+      "err": -0.0633,
       "stopScore": 100,
-      "arrT": 496.34,
-      "depDelay": -0.05
+      "arrT": 566.283,
+      "depDelay": 17.321
     },
     {
       "zh": "宝山路",
-      "err": 0.154,
+      "err": -0.0628,
       "stopScore": 100,
-      "arrT": 674.76,
+      "arrT": 695.817,
       "depDelay": 0
     }
   ],
-  "maxErr": 0.2137,
+  "maxErr": 0.0646,
   "avgStopScore": 100,
-  "energy": 42.782,
-  "vMax": 76.43
+  "energy": 63.199,
+  "vMax": 79.07
 }

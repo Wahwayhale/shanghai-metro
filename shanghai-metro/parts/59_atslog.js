@@ -55,6 +55,8 @@ function atsRows(o) {
     state: G.eb ? 'eb' : G.doorsOpen ? 'dwell' : 'run',
     hold: 0,
     delay: G.puncDelay != null ? G.puncDelay : null,
+    serviceKind: G.serviceKind || '',
+    destZh: G.destZh || '',
     ops: null            // 本务无调度按钮
   });
 
@@ -74,6 +76,8 @@ function atsRows(o) {
       hold: ai.holdT || 0,
       /* 对向通过车没有停站时刻，偏差显示「—」 */
       delay: ai.service ? (ai.delay || 0) : null,
+      serviceKind: ai.serviceKind || '',
+      destZh: ai.destZh || '',
       ops: ['hold', 'go', 'skip']   // UI 层据此生成按钮
     });
   }

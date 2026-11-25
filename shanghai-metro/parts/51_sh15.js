@@ -184,43 +184,71 @@ function sh15CarGeos(k, n, cab) {
   return res;
 }
 
-/* 在 Train 的一节车组里装配 SH15 车体。返回 { nose, leaves, dlights }。 */
+function sh15AddMesh(parent, geo, mat, carShell) {
+  if (!geo) return null;
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = false; m.receiveShadow = false;
+  m.userData.noMerge = true;     // 保留 SH15 索引几何与动态门/灯状态，避免合并失真
+  if (carShell) m.userData.carShell = true;
+  parent.add(m);
+  return m;
+}
+
+function sh15AttachInterior(g, geos, M, built) {
+  if (built.hasInterior) return;
+  built.hasInterior = true;
+  sh15AddMesh(g, geos.int, M.int, false);
+  for (const L of geos.leaves) {
+    if (!L.int) continue;
+    const m = sh15AddMesh(g, L.geo, M.int, false);
+    built.leaves.push({ mesh: m, side: L.side, dir: L.dir, slide: geos.slide });
+  }
+  for (const D of geos.dlights) {
+    if (!D.int) continue;
+    const m = sh15AddMesh(g, D.geo, D.light ? M.light : M.int, false);
+    m.visible = !D.on;
+    built.dlights.push({ mesh: m, side: D.side, on: D.on });
+  }
+}
+
+/* 在 Train 的一节车组里装配 SH15 车体。返回 { nose, leaves, dlights, hasInterior }。 */
 function sh15BuildCar(g, i, n, withInterior, cab) {
   const geos = sh15CarGeos(i + 1, n, cab);
   const M = sh15Mats();
-  const add = (geo, mat, parent) => {
-    if (!geo) return null;
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = false; m.receiveShadow = false;
-    (parent || g).add(m);
-    return m;
-  };
-  const extMesh = add(geos.ext, M.ext);
-  if (extMesh) extMesh.userData.carShell = true;   // 车壳：需要投影
-  if (withInterior) add(geos.int, M.int);
-  add(geos.light, M.light);
+  sh15AddMesh(g, geos.ext, M.ext, true);    // 车壳：需要投影
+  sh15AddMesh(g, geos.light, M.light, false);
   let nose = null;
   if (geos.nose || geos.noseLight) {
     nose = new THREE.Group();
-    const noseMesh = add(geos.nose, M.ext, nose);
-    if (noseMesh) noseMesh.userData.carShell = true;
-    add(geos.noseLight, M.light, nose);
+    nose.userData.noMerge = true;
+    sh15AddMesh(nose, geos.nose, M.ext, true);
+    sh15AddMesh(nose, geos.noseLight, M.light, false);
     g.add(nose);
   }
   const leaves = [];
   for (const L of geos.leaves) {
-    if (L.int && !withInterior) continue;
-    const m = add(L.geo, L.int ? M.int : M.ext);
+    if (L.int) continue;
+    const m = sh15AddMesh(g, L.geo, M.ext, false);
     leaves.push({ mesh: m, side: L.side, dir: L.dir, slide: geos.slide });
   }
   const dlights = [];
   for (const D of geos.dlights) {
-    if (D.int && !withInterior) continue;
-    const m = add(D.geo, D.light ? M.light : (D.int ? M.int : M.ext));
+    if (D.int) continue;
+    const m = sh15AddMesh(g, D.geo, D.light ? M.light : M.ext, false);
     m.visible = !D.on;
     dlights.push({ mesh: m, side: D.side, on: D.on });
   }
-  return { nose, leaves, dlights };
+  const built = { nose, leaves, dlights, hasInterior: false };
+  if (withInterior) sh15AttachInterior(g, geos, M, built);
+  return built;
+}
+
+/* 将轻量 AI 车补充装配 SH15 车厢内饰、内门叶与内门灯 */
+function sh15AddInterior(g, i, n, built) {
+  if (!built || built.hasInterior) return;
+  const geos = sh15CarGeos(i + 1, n, false);
+  const M = sh15Mats();
+  sh15AttachInterior(g, geos, M, built);
 }
 
 /* 车门动画：t∈[0,1]，doorSide 为站台侧（本地 +1 / -1） */

@@ -13,12 +13,65 @@ const CAB_CFG = {
   AC16: { desk: 0x1f2a2a, wall: 0xaebbb8, lever: 1, screens: 3, speedo: 1, seat: 0x1c2a28 },
   SH15: { desk: 0x212832, wall: 0xa6aeb4, lever: -1, screens: 2, speedo: 1, seat: 0x1d2432 }
 };
+/* 车内「小五金」低模盒：RoundedBoxGeometry 默认 2 段圆角 = 每个 300 三角，
+   一节车厢里吊环/卡箍/门框/脚踏等几百个小件合起来每节 17 万三角、6 节 100 万。
+   这些零件最小边 < 7 cm、观察距离 ≥ 0.5 m，圆角完全看不出来：
+     最小边 < 7 cm → 普通盒（12 三角）；其余 → 1 段圆角（108 三角）。 */
+function FBOX(w, h, d) {
+  return shapeCached(`FBOX|${w}|${h}|${d}`, () => new THREE.BoxGeometry(w, h, d));
+}
+function LRBOX(w, h, d, r = 0.01) {
+  if (![w, h, d].every(shapeNum) || w <= 0 || h <= 0 || d <= 0) return RBOX(w, h, d, r, 1);
+  return Math.min(w, h, d) < 0.07 ? FBOX(w, h, d) : RBOX(w, h, d, r, 1);
+}
 const INT_MAT = {};
 const PAX_MATS = {};
+const _PX_M4 = new THREE.Matrix4();
+const _PX_Q = new THREE.Quaternion();
+const _PX_E = new THREE.Euler();
+const _PX_P = new THREE.Vector3();
+const _PX_S = new THREE.Vector3();
+
+function pushGeo(buckets, mat, srcGeo, px, py, pz, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+  if (!srcGeo || !srcGeo.attributes || !srcGeo.attributes.uv) return;
+  let list = buckets.get(mat);
+  if (!list) { list = []; buckets.set(mat, list); }
+  const g2 = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+  _PX_E.set(rx, ry, rz);
+  _PX_Q.setFromEuler(_PX_E);
+  _PX_P.set(px, py, pz);
+  _PX_S.set(sx, sy, sz);
+  _PX_M4.compose(_PX_P, _PX_Q, _PX_S);
+  g2.applyMatrix4(_PX_M4);
+  list.push(g2);
+}
+
+function flushGeoBuckets(group, buckets, tagLite = false) {
+  buckets.forEach((geos, mat) => {
+    if (!geos.length) return;
+    let merged = null;
+    try { merged = BufferGeometryUtils.mergeGeometries(geos, false); } catch (e) { merged = null; }
+    if (merged) {
+      const m = new THREE.Mesh(merged, mat);
+      m.matrixAutoUpdate = false;
+      if (tagLite) m.userData.liteInt = true;
+      group.add(m);
+      geos.forEach(g2 => g2.dispose());
+    } else {
+      geos.forEach(g2 => {
+        const m = new THREE.Mesh(g2, mat);
+        if (tagLite) m.userData.liteInt = true;
+        group.add(m);
+      });
+    }
+  });
+  buckets.clear();
+}
+
 function paxMats() {
   if (!PAX_MATS.coats) {
-    const mk = (c, e = '#101418') => new THREE.MeshStandardMaterial({
-      color: c, roughness: 0.82, metalness: 0.04, emissive: new THREE.Color(e), emissiveIntensity: 0.10
+    const mk = (c, e = '#101418', r = 0.84) => new THREE.MeshStandardMaterial({
+      color: c, roughness: r, metalness: 0.04, emissive: new THREE.Color(e), emissiveIntensity: 0.12
     });
     PAX_MATS.coats = [
       mk(0x283c52, '#101a24'),
@@ -29,69 +82,195 @@ function paxMats() {
       mk(0x7a5638, '#24180e')
     ];
     PAX_MATS.pants = [mk(0x1f252d, '#0b0e12'), mk(0x2e343d, '#101317')];
-    PAX_MATS.skin = mk(0xdca884, '#2d1f16');
-    PAX_MATS.hair = mk(0x1b1816, '#080706');
+    PAX_MATS.skin = mk(0xdca884, '#2d1f16', 0.76);
+    PAX_MATS.hair = mk(0x1b1816, '#080706', 0.72);
+    PAX_MATS.shoes = mk(0x181b1e, '#060708', 0.65);
+    PAX_MATS.bag = mk(0x262320, '#090807', 0.78);
+    PAX_MATS.phone = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 1.05, 1.25), toneMapped: false });
+    const mkTorso = () => {
+      const pts = [
+        new THREE.Vector2(0.001, -0.31),
+        new THREE.Vector2(0.155, -0.30),
+        new THREE.Vector2(0.145, -0.14),
+        new THREE.Vector2(0.132, 0.00),
+        new THREE.Vector2(0.162, 0.14),
+        new THREE.Vector2(0.180, 0.23),
+        new THREE.Vector2(0.132, 0.28),
+        new THREE.Vector2(0.062, 0.308),
+        new THREE.Vector2(0.056, 0.388),
+        new THREE.Vector2(0.001, 0.392)
+      ];
+      const g = new THREE.LatheGeometry(pts, 12);
+      g.scale(0.76, 1.0, 1.18);
+      g.computeVertexNormals();
+      SHAPE_CACHE.set('pax_torso_v2', g);
+      return g;
+    };
+    PAX_MATS.geo = {
+      torso: mkTorso(),
+      head: (() => { const sg = new THREE.SphereGeometry(0.112, 12, 8); sg.scale(0.95, 1.06, 0.92); SHAPE_CACHE.set('pax_head', sg); return sg; })(),
+      hair: (() => { const hg = new THREE.SphereGeometry(0.117, 12, 8, 0, TAU, 0, PI * 0.56); hg.scale(0.96, 1.06, 0.94); SHAPE_CACHE.set('pax_hair', hg); return hg; })(),
+      upperArm: CAPSULE(0.044, 0.22, 3, 8),
+      foreArm: CAPSULE(0.038, 0.21, 3, 8),
+      thigh: CAPSULE(0.064, 0.26, 3, 8),
+      calf: CAPSULE(0.052, 0.28, 3, 8),
+      shoe: LRBOX(0.17, 0.068, 0.098, 0.024, 2),
+      phone: LRBOX(0.016, 0.088, 0.054, 0.005, 1),
+      bag: LRBOX(0.11, 0.28, 0.22, 0.035, 2)
+    };
   }
   return PAX_MATS;
 }
+
 function intMats(lineArg) {
   const curLine = lineArg || line;
   if (!INT_MAT.floor) {
     INT_MAT.floor = new THREE.MeshStandardMaterial({ color: 0x4a4f52, roughness: 0.92, metalness: 0.05, emissive: new THREE.Color('#22262a'), emissiveIntensity: 0.16 });
-    INT_MAT.ceil = new THREE.MeshStandardMaterial({ color: 0xd6dadb, roughness: 0.86, metalness: 0.02, emissive: new THREE.Color('#6a6f70'), emissiveIntensity: 0.14 });
-    INT_MAT.seat = new THREE.MeshStandardMaterial({ color: 0x2f4a63, roughness: 0.9, metalness: 0.03, emissive: new THREE.Color('#2a3d52'), emissiveIntensity: 0.14 });
-    INT_MAT.panel = new THREE.MeshStandardMaterial({ color: 0xb9c0c2, roughness: 0.8, metalness: 0.05, emissive: new THREE.Color('#3a3e40'), emissiveIntensity: 0.12 });
+    INT_MAT.ceil = new THREE.MeshStandardMaterial({ color: 0xf1f4f5, roughness: 0.78, metalness: 0.04, emissive: new THREE.Color('#8c9498'), emissiveIntensity: 0.24 });
+    INT_MAT.alum = new THREE.MeshStandardMaterial({ color: 0xd0d7da, roughness: 0.42, metalness: 0.52, emissive: new THREE.Color('#303638'), emissiveIntensity: 0.10 });
+    INT_MAT.chrome = new THREE.MeshStandardMaterial({ color: 0xdce2e5, roughness: 0.24, metalness: 0.80, emissive: new THREE.Color('#282e32'), emissiveIntensity: 0.08 });
+    INT_MAT.seat = new THREE.MeshStandardMaterial({ color: 0x2f4a63, roughness: 0.78, metalness: 0.04, emissive: new THREE.Color('#1f2f3f'), emissiveIntensity: 0.14 });
+    INT_MAT.seatPriority = new THREE.MeshStandardMaterial({ color: 0xd97d1e, roughness: 0.72, metalness: 0.04, emissive: new THREE.Color('#5a3008'), emissiveIntensity: 0.14 });
+    INT_MAT.panel = new THREE.MeshStandardMaterial({ color: 0xb4bcbf, roughness: 0.76, metalness: 0.08, emissive: new THREE.Color('#35393b'), emissiveIntensity: 0.10 });
+    INT_MAT.darkTrim = new THREE.MeshStandardMaterial({ color: 0x20262b, roughness: 0.62, metalness: 0.22, emissive: new THREE.Color('#0c0f12'), emissiveIntensity: 0.08 });
+    INT_MAT.strap = new THREE.MeshStandardMaterial({ color: 0x2c3237, roughness: 0.86, metalness: 0.05 });
+    INT_MAT.grip = new THREE.MeshStandardMaterial({ color: 0xe8e0cf, roughness: 0.48, metalness: 0.06, emissive: new THREE.Color('#5a5446'), emissiveIntensity: 0.18 });
+    INT_MAT.stripSoft = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.92, 0.94, 0.96), toneMapped: true });
+    INT_MAT.redAccent = new THREE.MeshStandardMaterial({ color: 0xb62b22, roughness: 0.46, metalness: 0.12, emissive: new THREE.Color('#4d0f0b'), emissiveIntensity: 0.18 });
+    INT_MAT.doorWarn = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.22, 0.16), toneMapped: true });
+    INT_MAT.acGrille = new THREE.MeshStandardMaterial({
+      map: texCarAcGrille(), roughness: 0.54, metalness: 0.26,
+      emissive: new THREE.Color('#6a7276'), emissiveIntensity: 0.18
+    });
     INT_MAT.lcd = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 1.5, 1.2), toneMapped: false });
     INT_MAT.walls = {};
+    INT_MAT.floors = {};
+    INT_MAT.lines = {};
   }
   const dl = doorOffsetsOf(curLine);
-  const wKey = dl.join('_');
+  const sp = (typeof lineConsistSpec === 'function' && curLine) ? lineConsistSpec(curLine) : { carLen: CAR_LEN, goa4: false };
+  const wKey = dl.join('_') + '_' + (curLine.color || '') + '_' + sp.carLen;
   if (!INT_MAT.walls[wKey]) {
     const mkWall = (m) => new THREE.MeshStandardMaterial({
-      map: texCarInterior(m, dl), transparent: false, alphaTest: 0.45,
-      roughness: 0.78, metalness: 0.04, side: THREE.FrontSide,
+      map: texCarInterior(m, dl, curLine.color, sp.carLen), transparent: false, alphaTest: 0.45,
+      roughness: 0.76, metalness: 0.06, side: THREE.FrontSide,
       emissive: new THREE.Color('#3c4142'), emissiveIntensity: 0.10
     });
     INT_MAT.walls[wKey] = { L: mkWall(true), R: mkWall(false) };
   }
+  const fKey = dl.join('_') + '_' + sp.carLen + '_' + (sp.goa4 ? 1 : 0);
+  if (!INT_MAT.floors[fKey]) {
+    const mkFloor = (isL) => new THREE.MeshStandardMaterial({
+      map: texCarFloor(curLine, isL), roughness: 0.84, metalness: 0.06,
+      emissive: new THREE.Color('#1f2326'), emissiveIntensity: 0.14
+    });
+    INT_MAT.floors[fKey] = { L: mkFloor(true), M: mkFloor(false) };
+  }
+  const lid = (curLine.id || '1') + '_' + (curLine.color || '') + '_' + sp.carLen;
+  if (!INT_MAT.lines[lid]) {
+    const wsTex = texWindscreenFrost(curLine);
+    const lcdTex = texCarDoorLcd(curLine);
+    const ledTex = texCarEndLed(curLine);
+    INT_MAT.lines[lid] = {
+      windscreen: new THREE.MeshPhysicalMaterial({
+        map: wsTex, transparent: true, opacity: 0.72, roughness: 0.08, metalness: 0.06,
+        envMapIntensity: 1.0, side: THREE.FrontSide, depthWrite: false
+      }),
+      doorLcd: new THREE.MeshStandardMaterial({
+        map: lcdTex, roughness: 0.32, metalness: 0.05,
+        emissive: 0xffffff, emissiveMap: lcdTex, emissiveIntensity: 0.42
+      }),
+      endLed: new THREE.MeshStandardMaterial({
+        map: ledTex, roughness: 0.35, metalness: 0.05,
+        emissive: 0xffffff, emissiveMap: ledTex, emissiveIntensity: 0.46
+      })
+    };
+  }
   INT_MAT.wallL = INT_MAT.walls[wKey].L;
   INT_MAT.wallR = INT_MAT.walls[wKey].R;
+  INT_MAT.floorLead = INT_MAT.floors[fKey].L;
+  INT_MAT.floorMid = INT_MAT.floors[fKey].M;
+  INT_MAT.windscreen = INT_MAT.lines[lid].windscreen;
+  INT_MAT.doorLcd = INT_MAT.lines[lid].doorLcd;
+  INT_MAT.endLed = INT_MAT.lines[lid].endLed;
   return INT_MAT;
 }
+function normLocalGeo(src) {
+  const g2 = src.index ? src.toNonIndexed() : src.clone();
+  for (const k of Object.keys(g2.attributes)) {
+    if (k !== 'position' && k !== 'normal' && k !== 'uv') g2.deleteAttribute(k);
+  }
+  if (!g2.attributes.normal) g2.computeVertexNormals();
+  if (!g2.attributes.uv) {
+    const n = g2.attributes.position.count;
+    g2.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+  }
+  return g2;
+}
+
 function mergeLocalBoxes(group) {
   group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
   const buckets = new Map();
   const remove = [];
-  for (const o of group.children.slice()) {
-    if (!o.isMesh || o.isInstancedMesh) continue;
-    if (o.geometry !== UNIT_BOX || !o.material || o.material.transparent) continue;
-    const g2 = UNIT_BOX.clone();
-    g2.applyMatrix4(o.matrix);
-    if (!buckets.has(o.material)) buckets.set(o.material, []);
-    buckets.get(o.material).push(g2);
+  group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    let p = o;
+    while (p && p !== group) {
+      if (p.userData && p.userData.noMerge) return;
+      p = p.parent;
+    }
+    if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+    if (o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length) return;
+    if (!o.material || Array.isArray(o.material) || o.material.transparent) return;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    if (m.determinant() < 0) return;
+    const g2 = normLocalGeo(o.geometry);
+    if (!g2.attributes.position.count) { g2.dispose(); return; }
+    g2.applyMatrix4(m);
+    const shell = o.userData && o.userData.carShell ? 1 : 0;
+    const lite = o.userData && o.userData.liteInt ? 1 : 0;
+    const key = o.material.uuid + '|' + shell + '|' + lite;
+    let bk = buckets.get(key);
+    if (!bk) buckets.set(key, bk = { mat: o.material, shell: !!shell, lite: !!lite, geos: [] });
+    bk.geos.push(g2);
     remove.push(o);
-  }
-  remove.forEach(o => group.remove(o));
-  buckets.forEach((geos, mat) => {
+  });
+  remove.forEach(o => o.parent && o.parent.remove(o));
+  buckets.forEach(bk => {
+    const { mat, shell, lite, geos } = bk;
     let merged = null;
-    try { merged = BufferGeometryUtils.mergeGeometries(geos, false); } catch (e) { merged = null; }
+    if (geos.length === 1) merged = geos[0];
+    else {
+      try { merged = BufferGeometryUtils.mergeGeometries(geos, false); } catch (e) { merged = null; }
+      if (merged) geos.forEach(g2 => g2.dispose());
+    }
     if (merged) {
+      merged.computeBoundingSphere();
       const m = new THREE.Mesh(merged, mat);
+      if (shell) m.userData.carShell = true;
+      if (lite) m.userData.liteInt = true;
       m.matrixAutoUpdate = false;
       group.add(m);
-      geos.forEach(g2 => g2.dispose());
     } else {
-      geos.forEach(g2 => group.add(new THREE.Mesh(g2, mat)));
+      geos.forEach(g2 => {
+        const m = new THREE.Mesh(g2, mat);
+        if (shell) m.userData.carShell = true;
+        if (lite) m.userData.liteInt = true;
+        group.add(m);
+      });
     }
   });
 }
 
 function carSideMats(line, open) {
-  const key = 'cs' + line.id + open;
+  const sp = (typeof lineConsistSpec === 'function' && line) ? lineConsistSpec(line) : { carLen: CAR_LEN, stockType: 'A型车  定员 310' };
+  const key = 'cs' + line.id + open + '_' + sp.carLen;
   if (!TRAIN_MATS[key]) {
+    const dOffs = doorOffsetsOf(line);
     TRAIN_MATS[key] = {
-      right: new THREE.MeshStandardMaterial({ map: texCarSide(line.color, open, false, line.badge, doorOffsetsOf(line), line.color2), roughness: 0.42, metalness: 0.12, envMapIntensity: 0.8, alphaTest: 0.45, transparent: false }),
-      left: new THREE.MeshStandardMaterial({ map: texCarSide(line.color, open, true, line.badge, doorOffsetsOf(line), line.color2), roughness: 0.42, metalness: 0.12, envMapIntensity: 0.8, alphaTest: 0.45, transparent: false })
+      right: new THREE.MeshStandardMaterial({ map: texCarSide(line.color, open, false, line.badge, dOffs, line.color2, sp.carLen, sp.stockType), roughness: 0.42, metalness: 0.12, envMapIntensity: 0.8, alphaTest: 0.45, transparent: false }),
+      left: new THREE.MeshStandardMaterial({ map: texCarSide(line.color, open, true, line.badge, dOffs, line.color2, sp.carLen, sp.stockType), roughness: 0.42, metalness: 0.12, envMapIntensity: 0.8, alphaTest: 0.45, transparent: false })
     };
   }
   return TRAIN_MATS[key];
@@ -102,103 +281,231 @@ class CabDisplay {
   constructor() {
     const [c1, x1] = cv2d(560, 350);
     const [c2, x2] = cv2d(560, 350);
-    this.c1 = c1; this.x1 = x1; this.c2 = c2; this.x2 = x2;
-    this.t1 = toTex(c1); this.t2 = toTex(c2);
-    this.t1.anisotropy = 4; this.t2.anisotropy = 4;
+    const [c3, x3] = cv2d(560, 350);
+    this.c1 = c1; this.x1 = x1; this.c2 = c2; this.x2 = x2; this.c3 = c3; this.x3 = x3;
+    this.t1 = toTex(c1); this.t2 = toTex(c2); this.t3 = toTex(c3);
+    this.t1.anisotropy = 4; this.t2.anisotropy = 4; this.t3.anisotropy = 4;
     this.speedCanvas = document.createElement('canvas');
     this.speedCanvas.width = 320; this.speedCanvas.height = 320;
     this.sx = this.speedCanvas.getContext('2d');
     this.speedTex = toTex(this.speedCanvas);
+    this.speedFaceCanvas = document.createElement('canvas');
+    this.speedFaceCanvas.width = 320; this.speedFaceCanvas.height = 320;
+    this.speedFaceCtx = this.speedFaceCanvas.getContext('2d');
     this.last = 0;
+    this.lastATP = null; this.lastHMI = null; this.lastTCMS = null; this.lastSpeed = null;
+    const curLine = (typeof line !== 'undefined' && line) ? line : { color: '#8CC63F', badge: '2', name: '上海地铁', cars: 6, vmax: 80 };
+    const curSpec = (typeof lineConsistSpec === 'function') ? lineConsistSpec(curLine) : { cars: curLine.cars || 6, vmax: curLine.vmax || 80 };
+    this.speedMaxKmh = curSpec.vmax >= 340 ? 440 : curSpec.vmax >= 200 ? 320 : curSpec.vmax >= 140 ? 180 : 120;
+    this.drawSpeedoFace();
+    const initSt = {
+      signal: 2, signalDist: 0, speedKmh: 0, limit: curSpec.vmax || 80, distToStop: 0,
+      doorOpen: true, doorT: 1, eb: false, traction: 0, brake: 0, regenOn: false,
+      fault: null, cars: curSpec.cars || 6, atpWarn: false, overSpeed: false, ato: false, sigMode: 'cbtc',
+      coupler: null, lineColor: curLine.color, lineBadge: curLine.badge, lineName: curLine.name,
+      nextZh: '始发站', nextEn: 'Origin', schArr: 0, schDep: 0, clock: 0, delay: 0,
+      depLeft: 30, progress: 0, fromZh: '起点', toZh: '终点'
+    };
+    this.drawATP(initSt);
+    this.drawHMI(initSt);
+    this.drawTCMS(initSt);
+    this.drawSpeedo(initSt, 0);
   }
-  update(dt, st) {
+  update(dt, st, force = false) {
     const now = performance.now();
-    if (now - this.last < 100) return;
+    if (!force && now - this.last < 100) return;
     this.last = now;
-    this.drawATP(st);
-    this.drawHMI(st);
-    this.drawSpeedo(st);
+
+    const speed = Math.round(st.speedKmh);
+    const limit = Math.round(st.vPermitted != null ? st.vPermitted : st.limit);
+    const signalDist = Math.round(st.signalDist);
+    const stopDist = Math.max(0, Math.round(st.distToStop));
+    const maDist = Math.max(0, Math.round(st.maDist != null ? st.maDist : stopDist));
+    const logPx = Math.round(320 * clamp(st.logTargetBar != null ? st.logTargetBar : 1, 0, 1));
+    const badge = st.cbtcBadge || (st.sigMode === 'fixed' ? (st.ato ? 'AM-I' : 'SM-I') : (st.ato ? 'AM-C' : 'SM-C'));
+    const atpKey = [badge, st.sigMode, !!st.ato, speed, limit, Math.round(st.vSbi || limit + 2),
+      !!st.overSpeed, !!st.atpSbi, !!st.atpEbi, st.signal, signalDist, stopDist, maDist, logPx,
+      !!st.doorOpen, !!st.doorEnable, !!st.respotNeeded, !!st.reverseAuth, !!st.eb, st.traction > 0.01, !!st.atpWarn].join('|');
+    if (force || atpKey !== this.lastATP) {
+      this.drawATP(st);
+      this.lastATP = atpKey;
+    }
+
+    const delay = Math.round(st.delay);
+    const delayBand = Math.abs(st.delay) > 60 ? 2 : Math.abs(st.delay) > 15 ? 1 : 0;
+    const depLeft = st.depLeft != null && st.depLeft > -120 ? Math.round(Math.max(0, st.depLeft)) : null;
+    const progressPx = Math.round(444 * st.progress);
+    const cp = st.coupler || { tension: 0, compression: 0 };
+    const cpVal = Math.abs(cp.compression) > Math.abs(cp.tension) ? cp.compression : cp.tension;
+    const cpPx = Math.round(Math.min(1, Math.abs(cpVal / 160)) * 120);
+    const cpBand = Math.abs(cpVal) > 120 ? 2 : Math.abs(cpVal) > 60 ? 1 : 0;
+    const drive = G.drive;
+    const driveKey = drive ? [drive.label ?? 0, drive.jerk ?? 0, drive.recKmh ?? 0, drive.comfort ?? 0].join('|') : 'inactive';
+    const hmiKey = [st.lineColor, st.lineBadge, st.lineName, st.nextZh, st.nextEn,
+      fmtClock(st.schArr), fmtClock(st.schDep), fmtClock(st.clock), delay, delayBand, depLeft,
+      progressPx, st.fromZh, st.toZh, cpPx, Math.sign(cpVal), cpBand,
+      Math.abs(cpVal) < 2 ? '—' : Math.round(cpVal), driveKey].join('|');
+    if (force || hmiKey !== this.lastHMI) {
+      this.drawHMI(st);
+      this.lastHMI = hmiKey;
+    }
+
+    const isoKey = Array.isArray(st.isolatedDoors) ? st.isolatedDoors.join(',') : '';
+    const faultKey = st.faultObj ? `${st.faultObj.caseId || st.fault}|${st.faultObj.step || 0}|${!!st.faultObj.reopenTried}` : (st.fault || '');
+    const tcmsKey = [st.cars || 6, !!st.doorOpen, Math.round((st.doorT || 0) * 10),
+      Math.round((st.traction || 0) * 20), Math.round((st.brake || 0) * 20),
+      !!st.eb, !!st.regenOn, faultKey, st.lineColor,
+      st.tcmsTab | 0, !!st.hscbClosed, !!st.pantoUp, Math.round(st.catenaryV ?? 1500),
+      !!st.doorBypass, isoKey, st.wiperMode | 0, !!(st.radioLog && st.radioLog.orderNo)].join('|');
+    if (force || tcmsKey !== this.lastTCMS) {
+      this.drawTCMS(st);
+      this.lastTCMS = tcmsKey;
+    }
+
+    const speedStep = Math.round(st.speedKmh * 2) / 2;
+    if (force || speedStep !== this.lastSpeed) {
+      this.drawSpeedo(st, speedStep);
+      this.lastSpeed = speedStep;
+    }
   }
   drawATP(st) {
     const x = this.x1, W = 560, H = 350;
     x.fillStyle = '#06110c'; x.fillRect(0, 0, W, H);
-    x.strokeStyle = '#1d3a2e'; x.lineWidth = 4; x.strokeRect(2, 2, W - 4, H - 4);
+    x.strokeStyle = st.atpEbi || st.eb ? '#ff5a4a' : st.atpSbi ? '#ffb020' : '#1d3a2e';
+    x.lineWidth = 4; x.strokeRect(2, 2, W - 4, H - 4);
     x.fillStyle = '#0c1f17'; x.fillRect(0, 0, W, 46);
-    x.fillStyle = '#5ef2a8'; x.font = '700 24px "Microsoft YaHei",sans-serif';
-    x.fillText('ATP  列车自动防护', 16, 31);
-    const modeTxt = st.sigMode === 'fixed' ? 'FIXED' : st.ato ? 'ATO' : 'CM';
-    x.fillStyle = st.sigMode === 'fixed' ? '#ffb020' : st.ato ? '#7dffc0' : '#2b6f52';
-    x.font = '600 16px ui-monospace,monospace';
-    x.fillText('MODE  ' + modeTxt, W - 178, 30);
-    if (st.ato) {
-      x.fillStyle = '#0f3a26'; x.fillRect(W - 150, 12, 62, 24);
-      x.fillStyle = '#5ef2a8'; x.font = '700 15px ui-monospace,monospace';
-      x.fillText('AUTO', W - 141, 30);
-    }
-    // 速度
-    x.fillStyle = '#7dffc0'; x.font = '700 96px ui-monospace,monospace';
-    x.fillText(String(Math.round(st.speedKmh)).padStart(3, '0'), 26, 152);
+    x.fillStyle = '#5ef2a8'; x.font = '700 23px "Microsoft YaHei",sans-serif';
+    x.fillText('CBTC DMI · 列车自动防护', 16, 31);
+
+    // 标准模式徽章：AM-C / AM-I / SM-C / SM-I / RM / NRM / OFF
+    const badge = st.cbtcBadge || (st.sigMode === 'fixed' ? (st.ato ? 'AM-I' : 'SM-I') : (st.ato ? 'AM-C' : 'SM-C'));
+    const badgeBg = badge === 'NRM' || badge === 'OFF' ? '#4a1816'
+      : badge.endsWith('-I') || badge === 'RM' ? '#3d2a08'
+        : badge.startsWith('AM') ? '#0f3a26' : '#13302a';
+    const badgeFg = badge === 'NRM' || badge === 'OFF' ? '#ff7c6e'
+      : badge.endsWith('-I') || badge === 'RM' ? '#ffb020' : '#7dffc0';
+    x.fillStyle = badgeBg; x.fillRect(W - 118, 9, 102, 28);
+    x.strokeStyle = badgeFg; x.lineWidth = 1.5; x.strokeRect(W - 118, 9, 102, 28);
+    x.fillStyle = badgeFg; x.font = '700 18px ui-monospace,monospace';
+    x.fillText(badge, W - 103, 29);
+
+    // 实测速度（超限/干预分级变色）
+    const vCol = st.atpEbi || st.eb ? '#ff5a4a' : st.atpSbi ? '#ff9f43' : st.atpWarn ? '#ffe083' : '#7dffc0';
+    x.fillStyle = vCol; x.font = '700 94px ui-monospace,monospace';
+    x.fillText(String(Math.round(st.speedKmh)).padStart(3, '0'), 24, 148);
     x.fillStyle = '#3f8f6c'; x.font = '600 18px "Microsoft YaHei",sans-serif';
-    x.fillText('km/h', 226, 150);
-    // 限速
-    x.fillStyle = '#0f2a1e'; x.fillRect(300, 66, 240, 90);
-    x.strokeStyle = '#2f7c58'; x.lineWidth = 2; x.strokeRect(300, 66, 240, 90);
-    x.fillStyle = '#8fa8a0'; x.font = '600 15px "Microsoft YaHei",sans-serif';
-    x.fillText('允许速度', 314, 88);
-    x.fillStyle = st.overSpeed ? '#ff6b5a' : '#ffe083';
+    x.fillText('km/h', 216, 146);
+
+    // 允许速度 V_perm（橙色游标框 + SBI 阈值）
+    const vPerm = Math.round(st.vPermitted != null ? st.vPermitted : st.limit);
+    const vSbiTxt = st.controlMode === 'NRM' ? 'NRM' : Math.round(st.vSbi != null ? st.vSbi : vPerm + 2);
+    x.fillStyle = '#0f2a1e'; x.fillRect(300, 62, 240, 92);
+    x.strokeStyle = st.atpSbi ? '#ff5a4a' : '#ff9f43'; x.lineWidth = 2; x.strokeRect(300, 62, 240, 92);
+    x.fillStyle = '#f6ad55'; x.font = '600 15px "Microsoft YaHei",sans-serif';
+    x.fillText('Vperm 允许速度', 314, 85);
+    x.fillStyle = '#9aa8a4'; x.font = '600 13px ui-monospace,monospace';
+    x.fillText('SBI ' + vSbiTxt, 456, 85);
+    x.fillStyle = st.overSpeed || st.atpSbi ? '#ff6b5a' : '#ffad42';
     x.font = '700 52px ui-monospace,monospace';
-    x.fillText(String(Math.round(st.limit)).padStart(2, '0'), 316, 140);
-    // 前方信号机
+    x.fillText(String(vPerm).padStart(2, '0'), 316, 138);
+
+    // 前方信号机 / MA 来源
     if (st.signal !== undefined) {
-      const sc = ['#ff5a4a', '#ffb020', '#3ddc97'][st.signal] || '#3ddc97';
-      x.fillStyle = '#0f2a1e'; x.fillRect(300, 162, 240, 52);
-      x.strokeStyle = '#2f7c58'; x.lineWidth = 1.5; x.strokeRect(300, 162, 240, 52);
+      const cbtcPerm = st.sigMode !== 'fixed';
+      const sc = cbtcPerm ? '#38bdf8' : (['#ff5a4a', '#ffb020', '#3ddc97'][st.signal] || '#3ddc97');
+      const sTxt = cbtcPerm ? 'CBTC 蓝' : (['红', '黄', '绿'][st.signal] || '');
+      x.fillStyle = '#0f2a1e'; x.fillRect(300, 160, 240, 50);
+      x.strokeStyle = '#2f7c58'; x.lineWidth = 1.5; x.strokeRect(300, 160, 240, 50);
       x.fillStyle = sc;
-      x.beginPath(); x.arc(320, 188, 8, 0, TAU); x.fill();
+      x.beginPath(); x.arc(320, 185, 8, 0, TAU); x.fill();
       x.fillStyle = '#8fa8a0'; x.font = '600 15px "Microsoft YaHei",sans-serif';
-      x.fillText('前方信号', 336, 194);
-      x.fillStyle = sc; x.font = '700 17px ui-monospace,monospace';
-      x.fillText(['红', '黄', '绿'][st.signal] || '', 412, 194);
+      x.fillText('信号进路', 336, 191);
+      x.fillStyle = sc; x.font = '700 16px ui-monospace,monospace';
+      x.fillText(sTxt, 404, 191);
       x.fillStyle = '#7f9a90'; x.font = '600 14px ui-monospace,monospace';
-      x.fillText(Math.round(st.signalDist) + 'm', 444, 194);
+      x.fillText(Math.round(st.signalDist) + 'm', 476, 191);
     }
-    // 停车点
-    x.fillStyle = '#8fa8a0'; x.font = '600 15px "Microsoft YaHei",sans-serif';
-    x.fillText('距停车点', 26, 200);
-    x.fillStyle = '#e8fff4'; x.font = '700 40px ui-monospace,monospace';
-    x.fillText(Math.max(0, Math.round(st.distToStop)) + ' m', 116, 204);
-    // 目标条
-    const bw = 320;
-    x.fillStyle = '#132b20'; x.fillRect(26, 222, bw, 10);
-    const p = clamp(1 - st.distToStop / 420, 0, 1);
-    x.fillStyle = '#3ddc97'; x.fillRect(26, 222, bw * p, 10);
-    x.fillStyle = '#5ef2a8'; x.fillRect(26 + bw - 3, 218, 3, 18);
-    // 状态
-    x.fillStyle = '#0c1f17'; x.fillRect(0, 250, W, 100);
+
+    // 0–1000m 标准对数目标距离光带
+    const maDist = Math.max(0, Math.round(st.maDist != null ? st.maDist : st.distToStop));
+    const logRatio = clamp(st.logTargetBar != null ? st.logTargetBar : Math.log10(1 + clamp(maDist, 0, 1000)) / Math.log10(1001), 0, 1);
+    x.fillStyle = '#8fa8a0'; x.font = '600 14px "Microsoft YaHei",sans-serif';
+    x.fillText('目标距离 (0–1000m)', 24, 182);
+    x.fillStyle = '#e8fff4'; x.font = '700 32px ui-monospace,monospace';
+    x.fillText(maDist + 'm', 176, 186);
+
+    const bw = 264, bx = 24, by = 198;
+    x.fillStyle = '#132b20'; x.fillRect(bx, by, bw, 14);
+    const barCol = maDist < 50 ? '#ff5a4a' : maDist < 220 ? '#ffb020' : '#3ddc97';
+    x.fillStyle = barCol; x.fillRect(bx, by, bw * logRatio, 14);
+    // 对数刻度线：10m / 100m / 1000m
+    x.fillStyle = '#7f9a90'; x.font = '500 11px ui-monospace,monospace';
+    for (const [mTick, lbl] of [[10, '10'], [100, '100'], [1000, '1k']]) {
+      const tx = bx + bw * (Math.log10(1 + mTick) / Math.log10(1001));
+      x.fillRect(tx - 0.5, by - 2, 1.5, 18);
+      x.fillText(lbl, tx - 8, by + 27);
+    }
+
+    // 状态栏（车门安全回路 + ATP 干预层级）
+    x.fillStyle = '#0c1f17'; x.fillRect(0, 248, W, 102);
     x.font = '600 17px "Microsoft YaHei",sans-serif';
-    x.fillStyle = st.doorOpen ? '#ffb020' : '#5ef2a8';
-    x.fillText(st.doorOpen ? '● 车门开启' : '● 车门关闭', 20, 282);
-    x.fillStyle = st.eb ? '#ff5a4a' : '#3f8f6c';
-    x.fillText(st.eb ? '● 紧急制动' : '● 制动正常', 20, 312);
+    const doorMsg = st.doorOpen ? '● 车门开启'
+      : st.doorEnable ? '● 停稳对标 · 允许开门'
+        : st.respotNeeded ? '● 欠标 · 需二次对标'
+          : st.reverseAuth ? '● 退行授权 · 限速 5'
+            : '● 门联锁封锁';
+    x.fillStyle = st.doorOpen ? '#ffb020' : st.doorEnable ? '#5ef2a8' : '#8fa8a0';
+    x.fillText(doorMsg, 20, 280);
+
+    x.fillStyle = st.eb || st.atpEbi ? '#ff5a4a' : st.atpSbi ? '#ffb020' : '#3f8f6c';
+    x.fillText(st.atpEbi ? '● ATP 紧急干预' : st.eb ? '● 紧急制动' : st.atpSbi ? '● ATP 常用干预' : '● 制动正常', 20, 310);
+
     x.fillStyle = st.traction > 0.01 ? '#5ef2a8' : '#3f8f6c';
-    x.fillText(st.traction > 0.01 ? '● 牵引输出' : '● 牵引切除', 300, 282);
-    x.fillStyle = st.atpWarn ? '#ffb020' : '#3f8f6c';
-    x.fillText(st.atpWarn ? '● ATP 警告' : '● ATP 正常', 300, 312);
+    x.fillText(st.traction > 0.01 ? '● 牵引输出' : '● 牵引切除', 300, 280);
+
+    const atpStatus = st.controlMode === 'NRM' ? '● NRM ATP切除'
+      : st.atpSbi ? '● 超速干预 (SBI)'
+        : st.atpWarn ? '● ATP 超速报警'
+          : '● ATP 监督正常';
+    x.fillStyle = st.controlMode === 'NRM' || st.atpSbi ? '#ff6b5a' : st.atpWarn ? '#ffb020' : '#3f8f6c';
+    x.fillText(atpStatus, 300, 310);
+
     x.fillStyle = '#1a3a2c'; x.fillRect(16, 330, W - 32, 2);
     x.fillStyle = '#3f8f6c'; x.font = '500 12px ui-monospace,monospace';
-    x.fillText('SHANGHAI METRO  ATP-2000', 18, 344);
+    x.fillText(`SHANGHAI METRO  CBTC-ATP  [${badge}]`, 18, 344);
     this.t1.needsUpdate = true;
   }
   drawHMI(st) {
     const x = this.x2, W = 560, H = 350;
     x.fillStyle = '#080d14'; x.fillRect(0, 0, W, H);
     x.strokeStyle = '#1a2c40'; x.lineWidth = 4; x.strokeRect(2, 2, W - 4, H - 4);
-    // 线路徽标
+    const drive = G.drive;
+    if (drive) {
+      const items = [
+        ['级位', String(drive.label ?? 0)],
+        ['冲击', (drive.jerk ?? 0).toFixed(2) + 'm/s³'],
+        ['进站', Math.round(drive.recKmh ?? 0) + 'km/h'],
+        ['舒适', Math.round(drive.comfort ?? 0)]
+      ];
+      x.save();
+      x.fillStyle = '#101c29'; x.fillRect(88, 5, 452, 20);
+      items.forEach((item, i) => {
+        const xx = 96 + i * 111;
+        x.fillStyle = '#7f95a8'; x.font = '600 11px "Microsoft YaHei",sans-serif';
+        x.fillText(item[0], xx, 19);
+        const labelW = x.measureText(item[0]).width;
+        x.fillStyle = '#dfeefb'; x.font = '700 12px ui-monospace,monospace';
+        x.fillText(item[1], xx + labelW + 5, 19);
+      });
+      x.restore();
+    }
+    // 线路徽标（按线路色亮度自适应黑/白字色）
+    const lineInk = typeof contrastInk === 'function' ? contrastInk(st.lineColor) : '#08110a';
     x.fillStyle = st.lineColor; x.fillRect(0, 0, 74, H);
-    x.fillStyle = '#08110a'; x.font = '800 52px "Microsoft YaHei",sans-serif'; x.textAlign = 'center';
+    x.fillStyle = lineInk; x.font = '800 52px "Microsoft YaHei",sans-serif'; x.textAlign = 'center';
     x.fillText(st.lineBadge, 37, 88);
     x.save(); x.translate(37, 110); x.rotate(PI / 2);
-    x.fillStyle = '#08110a'; x.font = '700 18px "Microsoft YaHei",sans-serif'; x.textAlign = 'left';
+    x.fillStyle = lineInk; x.font = '700 18px "Microsoft YaHei",sans-serif'; x.textAlign = 'left';
     x.fillText(st.lineName, 0, 0); x.restore();
     x.textAlign = 'left';
     // 下一站
@@ -283,24 +590,213 @@ class CabDisplay {
 
     this.t2.needsUpdate = true;
   }
-  drawSpeedo(st) {
-    const x = this.sx, W = 320, H = 320;
-    x.clearRect(0, 0, W, H);
+  drawTCMS(st) {
+    const x = this.x3, W = 560, H = 350;
+    const tab = st.tcmsTab | 0;
+    const catV = st.catenaryV != null ? Math.round(st.catenaryV) : 1500;
+    const hscbOk = st.hscbClosed !== false;
+    const pantoOk = st.pantoUp !== false;
+    const fObj = st.faultObj || null;
+    const iso = Array.isArray(st.isolatedDoors) ? st.isolatedDoors : [];
+
+    x.fillStyle = '#070f16'; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#1b3146'; x.lineWidth = 4; x.strokeRect(2, 2, W - 4, H - 4);
+    x.fillStyle = '#0d1b28'; x.fillRect(0, 0, W, 42);
+    x.fillStyle = '#6ec7ff'; x.font = '700 20px "Microsoft YaHei",sans-serif';
+    x.fillText('TCMS  车辆控制与诊断', 14, 28);
+    x.fillStyle = catV < 750 || !pantoOk ? '#ff6b5a' : '#5ef2a8';
+    x.font = '700 14px ui-monospace,monospace';
+    x.fillText(`DC ${catV}V`, 298, 28);
+    x.fillStyle = hscbOk ? '#5ef2a8' : '#ff5a4a';
+    x.fillText(hscbOk ? 'HSCB 闭合' : 'HSCB 跳闸', 392, 28);
+    if (st.doorBypass) {
+      x.fillStyle = '#ffb020';
+      x.fillText('旁路', 506, 28);
+    }
+
+    const n = Math.min(8, Math.max(3, st.cars || 6));
+    if (tab === 0) {
+      // Tab 0: 运行总览
+      const gap = 8, margin = 20;
+      const cw = Math.floor((W - margin * 2 - gap * (n - 1)) / n);
+      const cy = 58, ch = 92;
+      for (let i = 0; i < n; i++) {
+        const cx = margin + i * (cw + gap);
+        const isMotor = i > 0 && i < n - 1;
+        const hasIso = iso.some(d => d.startsWith((i + 1) + '-'));
+        const isJamCar = fObj && fObj.type === 'door' && ((fObj.car && fObj.car === i + 1) || (!fObj.car && i === 2));
+        x.fillStyle = '#112232'; x.fillRect(cx, cy, cw, ch);
+        x.strokeStyle = isJamCar ? '#ff5a4a' : hasIso ? '#ffb020' : st.fault ? '#ffb020' : '#2d5270';
+        x.lineWidth = 2; x.strokeRect(cx, cy, cw, ch);
+        x.fillStyle = '#cfe4f2'; x.font = '700 14px ui-monospace,monospace'; x.textAlign = 'center';
+        x.fillText((i + 1) + (isMotor ? 'M' : 'Tc'), cx + cw / 2, cy + 22);
+        for (let d = 0; d < 4; d++) {
+          const did = `${i + 1}-${d + 1}`;
+          const isIsoD = iso.includes(did);
+          const isJamD = fObj && fObj.doorId === did;
+          x.fillStyle = isJamD ? '#ff4d4f' : isIsoD ? '#7f8c8d' : (st.doorOpen ? '#ffb020' : '#3ddc97');
+          x.fillRect(cx + 8 + d * Math.floor((cw - 16) / 4), cy + 38, 9, 16);
+        }
+        x.fillStyle = isJamCar ? '#ff6b5a' : hasIso ? '#ffb020' : '#6ef0b0';
+        x.font = '600 11px "Microsoft YaHei",sans-serif';
+        x.fillText(isJamCar ? '门故障' : hasIso ? '已隔离' : (st.doorOpen ? '门开' : '闭锁'), cx + cw / 2, cy + 78);
+      }
+      x.textAlign = 'left';
+      const tr = clamp(st.traction || 0, 0, 1);
+      const br = clamp(st.brake || 0, 0, 1);
+      x.fillStyle = '#8fa8b8'; x.font = '600 14px "Microsoft YaHei",sans-serif';
+      x.fillText('牵引出力', 20, 184);
+      x.fillStyle = '#112230'; x.fillRect(114, 170, 422, 16);
+      x.fillStyle = (!hscbOk || st.fault === 'traction') ? '#ffb020' : '#3ddc97';
+      x.fillRect(114, 170, Math.round(422 * tr), 16);
+      x.fillStyle = '#8fa8b8';
+      x.fillText(st.regenOn ? '再生制动' : '空气制动', 20, 218);
+      x.fillStyle = '#112230'; x.fillRect(114, 204, 422, 16);
+      x.fillStyle = st.eb ? '#ff5a4a' : st.regenOn ? '#6ec7ff' : '#ffb020';
+      x.fillRect(114, 204, Math.round(422 * br), 16);
+
+      x.fillStyle = '#0d1b28'; x.fillRect(18, 240, W - 36, 48);
+      x.strokeStyle = st.fault || !hscbOk ? '#ff5a4a' : '#24425c'; x.lineWidth = 2; x.strokeRect(18, 240, W - 36, 48);
+      x.fillStyle = st.fault || !hscbOk ? '#ff8b8d' : '#5ef2a8';
+      x.font = '700 16px "Microsoft YaHei",sans-serif';
+      const fTxt = !hscbOk ? '⚠ HSCB 高速断路器断开 · 请确认网压后复位'
+        : st.fault ? `⚠ ${fObj?.brief || st.faultName || st.fault}（点击下方【故障诊断】处理）`
+          : '● 车辆系统全部正常 · 1500V/SIV/空压机在线';
+      x.fillText(fTxt, 30, 270);
+    } else if (tab === 1) {
+      // Tab 1: 车门与空调状态
+      x.fillStyle = '#9ac0d8'; x.font = '700 15px "Microsoft YaHei",sans-serif';
+      x.fillText('各车客室车门与空调矩阵（点击按钮可单门隔离）', 20, 68);
+      for (let i = 0; i < n; i++) {
+        const yRow = 84 + i * 21;
+        x.fillStyle = '#cfe4f2'; x.font = '700 13px ui-monospace,monospace';
+        x.fillText(`${i + 1}车`, 20, yRow + 13);
+        for (let d = 1; d <= 4; d++) {
+          const did = `${i + 1}-${d}`;
+          const isJam = fObj && fObj.doorId === did;
+          const isIso = iso.includes(did);
+          x.fillStyle = isJam ? '#52181a' : isIso ? '#3b3316' : '#0f2b22';
+          x.fillRect(66 + (d - 1) * 76, yRow, 68, 17);
+          x.strokeStyle = isJam ? '#ff5a4a' : isIso ? '#ffb020' : '#2f7c58';
+          x.lineWidth = 1; x.strokeRect(66 + (d - 1) * 76, yRow, 68, 17);
+          x.fillStyle = isJam ? '#ff8b8d' : isIso ? '#ffd166' : '#5ef2a8';
+          x.font = '600 11px ui-monospace,monospace';
+          x.fillText(`${did} ${isJam ? '卡阻' : isIso ? '隔离' : (st.doorOpen ? '开' : '关')}`, 72 + (d - 1) * 76, yRow + 12);
+        }
+        x.fillStyle = '#7fa0b5'; x.font = '500 12px ui-monospace,monospace';
+        x.fillText(`HVAC 24.${i % 3}℃`, 388, yRow + 12);
+      }
+      if (fObj && fObj.type === 'door') {
+        x.fillStyle = '#1f4b6e'; x.fillRect(336, 250, 204, 38);
+        x.strokeStyle = '#6ec7ff'; x.lineWidth = 2; x.strokeRect(336, 250, 204, 38);
+        x.fillStyle = '#ffffff'; x.font = '700 15px "Microsoft YaHei",sans-serif';
+        x.fillText(`单门手动隔离 (${fObj.doorId || '故障门'})`, 348, 275);
+      }
+    } else if (tab === 2) {
+      // Tab 2: 牵引辅助电路 (VVVF / HSCB / PANTO)
+      x.fillStyle = '#9ac0d8'; x.font = '700 15px "Microsoft YaHei",sans-serif';
+      x.fillText('高压受流 / HSCB 高速断路器 / VVVF 逆变器', 20, 68);
+      const cards = [
+        ['受电弓 / 集电靴', pantoOk ? '升弓供电' : '已降弓隔离', pantoOk ? '#5ef2a8' : '#ff6b5a'],
+        ['接触网 / 三轨网压', `DC ${catV} V`, catV >= 750 ? '#5ef2a8' : '#ff5a4a'],
+        ['高速断路器 HSCB', hscbOk ? '闭合就绪' : '跳闸断开！', hscbOk ? '#5ef2a8' : '#ff5a4a'],
+        ['辅助逆变 SIV', pantoOk && catV >= 750 ? 'AC 380V 正常' : '失压停机', pantoOk && catV >= 750 ? '#5ef2a8' : '#ffb020']
+      ];
+      cards.forEach(([k, val, col], idx) => {
+        const cx = 20 + (idx % 2) * 266, cy = 84 + Math.floor(idx / 2) * 74;
+        x.fillStyle = '#0d1d2b'; x.fillRect(cx, cy, 252, 62);
+        x.strokeStyle = '#24425c'; x.lineWidth = 1.5; x.strokeRect(cx, cy, 252, 62);
+        x.fillStyle = '#8fa8b8'; x.font = '600 13px "Microsoft YaHei",sans-serif';
+        x.fillText(k, cx + 14, cy + 24);
+        x.fillStyle = col; x.font = '700 20px ui-monospace,monospace';
+        x.fillText(val, cx + 14, cy + 50);
+      });
+      const canReset = !hscbOk && catV >= 750;
+      x.fillStyle = canReset ? '#17543a' : hscbOk ? '#132433' : '#3a2614';
+      x.fillRect(336, 250, 204, 38);
+      x.strokeStyle = canReset ? '#5ef2a8' : '#2d5270'; x.lineWidth = 2; x.strokeRect(336, 250, 204, 38);
+      x.fillStyle = canReset ? '#ffffff' : '#8fa8b8'; x.font = '700 15px "Microsoft YaHei",sans-serif';
+      x.fillText(hscbOk ? 'HSCB 状态正常' : catV >= 750 ? '点击闭合 HSCB 复位' : '等待网压恢复 1500V…', 348, 275);
+    } else {
+      // Tab 3: 故障诊断与隔离向导
+      x.fillStyle = '#9ac0d8'; x.font = '700 15px "Microsoft YaHei",sans-serif';
+      x.fillText('故障诊断与标准作业向导 (SOP)', 20, 68);
+      x.fillStyle = '#0d1b28'; x.fillRect(20, 82, W - 40, 156);
+      x.strokeStyle = fObj ? '#ff5a4a' : '#24425c'; x.lineWidth = 2; x.strokeRect(20, 82, W - 40, 156);
+      x.font = '600 15px "Microsoft YaHei",sans-serif';
+      if (!fObj) {
+        x.fillStyle = '#5ef2a8';
+        x.fillText('● 当前无活动故障 · VOBC / VVVF / 制动 / 车门均正常', 34, 128);
+        x.fillStyle = '#8fa8b8'; x.font = '500 14px "Microsoft YaHei",sans-serif';
+        x.fillText(st.radioLog ? `最新行调命令：${st.radioLog.orderNo} (${st.radioLog.authKind})` : '无线电台：热备中（点击驾驶台呼叫按钮联系行调）', 34, 168);
+      } else {
+        x.fillStyle = '#ff8b8d';
+        x.fillText(`当前故障：${fObj.brief || fObj.name}`, 34, 114);
+        x.fillStyle = '#e2edf3'; x.font = '500 14px "Microsoft YaHei",sans-serif';
+        const lines = fObj.caseId === 'door_jam'
+          ? [
+              `${fObj.reopenTried ? '[✓]' : '[→]'} 1. 点击台面【再开闭】按钮尝试弹开异物`,
+              `${iso.includes(fObj.doorId) ? '[✓]' : '[ ]'} 2. 前往【车门空调】页隔离 ${fObj.doorId || '3-2'} 车门（或掀盖旁路）`
+            ]
+          : fObj.caseId === 'hscb_trip'
+            ? [
+                `[→] 1. 主手柄拉回零位 (N)，确认网压恢复 DC 1500V (当前 ${catV}V)`,
+                `[${hscbOk ? '✓' : ' '}] 2. 按台面【HSCB 闭合】或【牵引辅助】页复位按钮`
+              ]
+            : fObj.caseId === 'vobc_freeze'
+              ? [
+                  `${!st.eb ? '[✓]' : '[→]'} 1. 停稳并缓解紧急制动 (空格/拍红钮)`,
+                  `${st.radioLog ? '[✓]' : '[ ]'} 2. 点击【无线电呼叫】领调度命令，切 RM 进站停稳后重启 VOBC`
+                ]
+              : [
+                  `[→] 处理指导：${fObj.hint || '回零位 / 停稳后在右侧或按 L 执行复位'}`
+                ];
+        lines.forEach((ln, idx) => x.fillText(ln, 34, 152 + idx * 32));
+        x.fillStyle = '#1f4b6e'; x.fillRect(336, 250, 204, 38);
+        x.strokeStyle = '#6ec7ff'; x.lineWidth = 2; x.strokeRect(336, 250, 204, 38);
+        x.fillStyle = '#ffffff'; x.font = '700 15px "Microsoft YaHei",sans-serif';
+        const actLbl = fObj.caseId === 'door_jam' ? (fObj.reopenTried ? '隔离故障车门' : '执行再开闭')
+          : fObj.caseId === 'hscb_trip' ? '复位闭合 HSCB'
+            : fObj.caseId === 'vobc_freeze' ? '重启车载 VOBC' : '执行故障复位';
+        x.fillText(actLbl, 366, 275);
+      }
+    }
+
+    // 底部 4 页签触摸栏（y = 302..344）
+    const tabs = ['运行总览', '车门空调', '牵引辅助', '故障诊断'];
+    tabs.forEach((lbl, idx) => {
+      const tx = 14 + idx * 134, tw = 128, active = tab === idx;
+      x.fillStyle = active ? '#173a56' : '#0b1620';
+      x.fillRect(tx, 302, tw, 40);
+      x.strokeStyle = active ? '#6ec7ff' : '#24425c';
+      x.lineWidth = active ? 2 : 1.5;
+      x.strokeRect(tx, 302, tw, 40);
+      x.fillStyle = active ? '#ffffff' : (idx === 3 && st.fault ? '#ff8b8d' : '#8fa8b8');
+      x.font = active ? '700 15px "Microsoft YaHei",sans-serif' : '600 14px "Microsoft YaHei",sans-serif';
+      x.textAlign = 'center';
+      x.fillText(lbl, tx + tw / 2, 327);
+    });
+    x.textAlign = 'left';
+    this.t3.needsUpdate = true;
+  }
+  drawSpeedoFace() {
+    const x = this.speedFaceCtx, a0 = PI * 0.75, a1 = PI * 2.25;
+    const vmax = this.speedMaxKmh || 120;
+    const step = vmax > 200 ? 10 : 5;
+    const bigStep = vmax > 200 ? 40 : 20;
     x.fillStyle = '#0b0f12'; x.beginPath(); x.arc(160, 160, 156, 0, TAU); x.fill();
-    const a0 = PI * 0.75, a1 = PI * 2.25;
-    for (let v = 0; v <= 120; v += 5) {
-      const a = lerp(a0, a1, v / 120);
-      const big = v % 10 === 0;
-      const r1 = big ? 118 : 128;
-      x.strokeStyle = v >= 100 ? '#ff6b5a' : '#8fa8a0';
+    for (let v = 0; v <= vmax; v += step) {
+      const a = lerp(a0, a1, v / vmax);
+      const big = v % bigStep === 0 || (vmax <= 120 && v % 10 === 0), r1 = big ? 118 : 128;
+      x.strokeStyle = v >= vmax * 0.82 ? '#ff6b5a' : '#8fa8a0';
       x.lineWidth = big ? 3 : 1.5;
       x.beginPath();
       x.moveTo(160 + Math.cos(a) * r1, 160 + Math.sin(a) * r1);
       x.lineTo(160 + Math.cos(a) * 140, 160 + Math.sin(a) * 140);
       x.stroke();
-      if (big) {
-        x.fillStyle = v >= 100 ? '#ff8f80' : '#cfe6dd';
-        x.font = '600 20px ui-monospace,monospace';
+      if (v % bigStep === 0 || (vmax <= 120 && v % 10 === 0)) {
+        x.fillStyle = v >= vmax * 0.82 ? '#ff8f80' : '#cfe6dd';
+        x.font = '600 18px ui-monospace,monospace';
         x.textAlign = 'center'; x.textBaseline = 'middle';
         x.fillText(String(v), 160 + Math.cos(a) * 96, 160 + Math.sin(a) * 96);
       }
@@ -308,7 +804,14 @@ class CabDisplay {
     x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = '#5c7386'; x.font = '600 13px "Segoe UI",sans-serif';
     x.fillText('km/h', 160, 220);
-    const a = lerp(a0, a1, clamp(st.speedKmh / 120, 0, 1));
+  }
+  drawSpeedo(st, speedKmh) {
+    const x = this.sx, W = 320, H = 320;
+    const vmax = this.speedMaxKmh || 120;
+    x.clearRect(0, 0, W, H);
+    x.drawImage(this.speedFaceCanvas, 0, 0);
+    const a0 = PI * 0.75, a1 = PI * 2.25;
+    const a = lerp(a0, a1, clamp(speedKmh / vmax, 0, 1));
     x.strokeStyle = '#6ef0b0'; x.lineWidth = 5; x.lineCap = 'round';
     x.beginPath(); x.moveTo(160, 160);
     x.lineTo(160 + Math.cos(a) * 112, 160 + Math.sin(a) * 112); x.stroke();
@@ -339,7 +842,9 @@ function texButtonPanel() {
 }
 
 function texClipboard(st) {
-  const key = 'clip' + st.zh;
+  const curL = typeof line !== 'undefined' && line ? line : null;
+  const sp = typeof lineConsistSpec === 'function' && curL ? lineConsistSpec(curL) : { cars: 6, label: 'A 型车' };
+  const key = 'clip' + st.zh + '_' + sp.cars + '_' + sp.label;
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const [c, x] = cv2d(256, 340);
   x.fillStyle = '#e8e4d8'; x.fillRect(0, 0, 256, 340);
@@ -349,18 +854,54 @@ function texClipboard(st) {
   for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(16, 56 + i * 30); x.lineTo(240, 56 + i * 30); x.stroke(); }
   x.fillStyle = '#3b444a'; x.font = '500 13px ui-monospace,monospace';
   x.fillText(st.zh, 18, 76);
-  x.fillText('6 辆编组  A 型车', 18, 106);
+  x.fillText(`${sp.cars} 辆编组  ${sp.label}`, 18, 106);
   const t = toTex(c);
   TEX_CACHE.set(key, t);
   return t;
+}
+
+function carLoadProfile(clockSec, surgeBoost = false) {
+  const sec = Number.isFinite(clockSec) ? ((clockSec % 86400) + 86400) % 86400 : 8 * 3600;
+  const hour = sec / 3600;
+  const peak = (hour >= 7 && hour < 9) || (hour >= 17 && hour < 19);
+  const daytime = (hour >= 9 && hour < 17) || (hour >= 19 && hour < 21.5);
+  let seatRate = peak ? 0.85 : daytime ? 0.50 : 0.25;
+  let standRate = peak ? 0.88 : daytime ? 0.42 : 0.16;
+  if (surgeBoost) {
+    seatRate = Math.min(0.92, seatRate + 0.18);
+    standRate = 1.0;
+  }
+  return { seatRate, standRate };
+}
+
+function refreshTrainPassengerLoads(surgeBoost = false) {
+  const opts = { clock: G.clock, surge: !!surgeBoost };
+  if (train && typeof train.refreshCarPassengers === 'function') {
+    train.refreshCarPassengers(opts);
+  }
+  if (typeof aiTrains !== 'undefined') {
+    for (const ai of aiTrains) {
+      if (ai && !ai.dead && ai.train && ai.train._fullInterior && typeof ai.train.refreshCarPassengers === 'function') {
+        ai.train.refreshCarPassengers(opts);
+      }
+    }
+  }
 }
 
 class Train {
   constructor(line, route, opts = {}) {
     this.line = line;
     this.route = route;
+    this.spec = typeof lineConsistSpec === 'function'
+      ? lineConsistSpec(line)
+      : {
+          family: 'Metro-6A', cars: 6, carLen: CAR_LEN, carW: CAR_W, carGap: CAR_GAP,
+          pitch: CAR_PITCH, len: 6 * CAR_LEN + 5 * CAR_GAP, noseStyle: 'round_modern',
+          goa4: false, apm: false, maglev: false, bodyCfg: BODY, dynCfg: {}
+        };
     this.cars = [];
-    this.carCount = opts.cars || 6;
+    this.carCount = opts.cars || this.spec.cars;
+    this.bogieHalf = Math.min(7.4, this.spec.carLen * 0.324);
     this.isPlayer = !!opts.player;
     this.group = new THREE.Group();
     this.doorOpen = false;
@@ -372,11 +913,12 @@ class Train {
     this.doorSets = [];
     this.doorT = 0;
     this.doorSide = 1;          // 岛式站台在本地 +X 侧，即司机视角左侧
+    this.usesPassingLoop = !!opts.usesPassingLoop;
     this.carLag = new Array(this.carCount).fill(0);  // 车钩间隙视觉量（旧的正弦近似）
     this._lastV = 0;
     /* 多质点车链：玩家列车才跑真实车钩动力学，AI 车仍用轻量视觉近似 */
     this.chain = (this.isPlayer && typeof BodyChain === 'function')
-      ? new BodyChain(Object.assign({}, BODY, { n: this.carCount }))
+      ? new BodyChain(Object.assign({}, this.spec.bodyCfg || BODY, { n: this.carCount }))
       : null;
     this.chainOffsets = null;
 
@@ -385,53 +927,103 @@ class Train {
       this.cars.push(car);
       this.group.add(car.group);
     }
-    if (this.isPlayer) {
+    this.buildBellowBridge();
+    if (this.isPlayer) this.promoteToPlayer();
+  }
+
+  /* 计算实时载客总人数与总重（kg）：M = M_tare + N_pax × 62 kg */
+  totalPaxCount() {
+    let total = 0, hasReal = false;
+    for (const c of this.cars) {
+      if (c && c.passengerCount && c.passengerCount.total > 0) { total += c.passengerCount.total; hasReal = true; }
+    }
+    if (hasReal) return total;
+    const prof = typeof carLoadProfile === 'function' ? carLoadProfile(typeof G !== 'undefined' ? G.clock : 8 * 3600, false) : { seatRate: 0.45, standRate: 0.25 };
+    return Math.round(this.carCount * (prof.seatRate * 48 + prof.standRate * 110));
+  }
+  totalMassKg(extraPax = 0) {
+    const tare = this.spec ? (this.spec.tarePerCarKg * this.carCount) : (BODY.mass * this.carCount);
+    const pax = Math.max(0, this.totalPaxCount() + extraPax);
+    return tare + pax * 62;
+  }
+
+  /* 原车体与编组始终留在场景中，只有驾驶室设备和车链随控制权启停。 */
+  promoteToPlayer() {
+    this.isPlayer = true;
+    if (!this.cab) {
       this.cabDisplay = new CabDisplay();
       this.cab = this.buildCab(this.cars[0]);
       this.cars[0].group.add(this.cab.group);
       this.headlight = this.buildHeadlight(this.cars[0]);
     }
+    this.headlight.visible = true;
+    if (!this.chain) this.chain = new BodyChain(Object.assign({}, this.spec.bodyCfg || BODY, { n: this.carCount }));
   }
+
+  releasePlayerControl() {
+    this.isPlayer = false;
+    if (this.chainOffsets) this.carLag = this.chainOffsets.slice();
+    this.chain = null;
+    this.chainOffsets = null;
+    if (this.headlight) this.headlight.visible = false;
+    if (this.noseGlass) this.noseGlass.visible = true;
+    if (this.noseCabMasks) for (const m of this.noseCabMasks) m.visible = true;
+  }
+
+  setDestination(station) {
+    if (this.destinationMat && station) {
+      this.destinationMat.map = texDestination(this.line, station, true);
+      this.destinationMat.needsUpdate = true;
+    }
+  }
+
   /* 15 号线：整节车体来自移植的 sh15_pth 模型（parts/51_sh15.js） */
-  buildCarSH15(i, isLead) {
+  buildCarSH15(i, isLead, opts) {
     const g = new THREE.Group();
-    const built = sh15BuildCar(g, i, this.carCount, true, isLead && this.isPlayer);
-    this.doorSets.push({ sh15: built });
+    const lite = !!(opts && opts.liteInterior);
+    const built = sh15BuildCar(g, i, this.carCount, !lite, isLead && this.isPlayer);
+    const set = { sh15: built };
+    this.doorSets.push(set);
     if (isLead && built.nose) this.noseGlass = built.nose;
-    this.updateDoorSet(this.doorSets[this.doorSets.length - 1], 0);
-    const pax = this.buildCarPassengers(g, isLead, i);
-    return { group: g, right: null, left: null, index: i, length: CAR_LEN, seatSpots: pax.seatSpots, passengerCount: pax.count };
+    if (lite) this.buildLiteInterior(g, isLead, true);
+    this.updateDoorSet(set, 0);
+    const pax = lite
+      ? { seatSpots: [], count: { seated: 0, standing: 0, total: 0 }, paxGroup: null }
+      : this.buildCarPassengers(g, isLead, i);
+    mergeLocalBoxes(g);
+    return { group: g, right: null, left: null, index: i, length: CAR_LEN, seatSpots: pax.seatSpots, passengerCount: pax.count, paxGroup: pax.paxGroup };
   }
   buildCar(i, isLead, opts) {
-    if (this.line && this.line.model === 'SH15') return this.buildCarSH15(i, isLead);
+    if (this.line && this.line.model === 'SH15') return this.buildCarSH15(i, isLead, opts);
     const g = new THREE.Group();
     const line = this.line;
+    const sp = this.spec || { carLen: CAR_LEN, carW: CAR_W, bogieHalf: 7.4, thirdRail: !!line.thirdRail, apm: !!line.apm, maglev: !!line.maglev };
+    const L = sp.carLen || CAR_LEN;
+    const W = sp.carW || CAR_W;
+    const halfL = L * 0.5, halfW = W * 0.5;
+    const bHalf = this.bogieHalf || Math.min(7.4, L * 0.324);
     const mats = this.sideMats;
     // 侧墙：鼓形断面（不再是平板）
     /* 真实地铁车体是「中间最宽、上下收窄」的鼓形。原来两片 PlaneGeometry
        完全平直，从 3/4 视角看侧面像一块板。
        这里用网格重建曲面，但 **保持 UV 与原来完全一致**：
-       右侧 u=0 对应 z=+CAR_LEN/2（原 PlaneGeometry 绕 Y 转 +90° 的结果），
+       右侧 u=0 对应 z=+L/2（原 PlaneGeometry 绕 Y 转 +90° 的结果），
        左侧相反。否则车门的贴图会左右镜像。 */
     const sideMesh = (sign) => {
       const NX = 24, NY = 12;                 // 沿车长 / 沿高度分段
-      /* 侧壁只做到车顶「赤道」高度 3.72：RoundedBoxGeometry 的车顶在 y=3.72
-         处最宽（x=±CAR_W/2），再往上开始收圆。如果侧壁继续延伸到 3.85，
-         就会在接缝处比车顶更外侧，形成一圈外翻的小檐。 */
       const H = 2.72, Y0 = 1.0;
       const pos = [], uv = [], idx = [];
       for (let iz = 0; iz <= NX; iz++) {
         const zt = iz / NX;                   // 0..1
         /* 右侧 u=0 在 z=+len/2；左侧 u=0 在 z=-len/2 */
-        const z = (sign > 0 ? 0.5 - zt : zt - 0.5) * CAR_LEN;
+        const z = (sign > 0 ? 0.5 - zt : zt - 0.5) * L;
         for (let iy = 0; iy <= NY; iy++) {
           const v = iy / NY;
           const y = Y0 + v * H;
-          /* 鼓形：中段最宽，上下各收 0.055 / 0.075 */
+          /* 鼓形：中段最宽，上下各收 */
           const k = Math.abs(2 * v - 1);
-          /* 上段不再内收（0），让侧壁与车顶赤道相切；下段保留裙边收分 */
           const inset = v < 0.5 ? 0.055 * Math.pow(k, 1.7) : 0;
-          pos.push(sign * (CAR_W / 2 - inset), y, z);
+          pos.push(sign * (halfW - inset), y, z);
           uv.push(zt, v);
         }
       }
@@ -439,7 +1031,6 @@ class Train {
         for (let iy = 0; iy < NY; iy++) {
           const a = iz * (NY + 1) + iy;
           const b = a + NY + 1;
-          /* 左右两侧绕序相反，保证法线都朝外 */
           if (sign > 0) idx.push(a, b, a + 1, a + 1, b, b + 1);
           else idx.push(a, a + 1, b, a + 1, b + 1, b);
         }
@@ -457,75 +1048,203 @@ class Train {
     right.userData.carShell = true; left.userData.carShell = true;
     g.add(right, left);
 
-    // 车顶
-    const roof = new THREE.Mesh(new RoundedBoxGeometry(CAR_W, 0.42, CAR_LEN, 3, 0.14), new THREE.MeshStandardMaterial({ color: 0xb9bfc1, roughness: 0.62, metalness: 0.3 }));
-    roof.position.y = 3.72;
+    // 车顶（底缘 y=3.55 留足净空给客室 3.52 拱形天花与通风带）
+    const roofMat = sharedMat('train_roof', () => new THREE.MeshStandardMaterial({ color: 0xb9bfc1, roughness: 0.62, metalness: 0.3 }));
+    const roof = new THREE.Mesh(new RoundedBoxGeometry(W, 0.40, L, 3, 0.14), roofMat);
+    roof.position.y = 3.75;
     roof.userData.carShell = true;
     g.add(roof);
-    // 车顶设备
-    const ac = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.34, 5.6), new THREE.MeshStandardMaterial({ color: 0x8f979a, roughness: 0.7, metalness: 0.2 }));
-    ac.position.set(0, 3.98, i % 2 ? 3.4 : -3.4);
+    // 车顶空调机组与冷凝风机罩（圆角导流罩 + 格栅 + 双风口环）
+    const acZ = (i % 2 ? 1 : -1) * Math.min(3.4, L * 0.15);
+    const acW = Math.min(1.94, W * 0.64), acL = Math.min(5.6, L * 0.28);
+    const acMat = sharedMat('train_ac_body', () => new THREE.MeshStandardMaterial({ color: 0x9aa2a6, roughness: 0.58, metalness: 0.25 }));
+    const ac = new THREE.Mesh(RBOX(acW, 0.34, acL, 0.11, 3), acMat);
+    ac.position.set(0, 3.98, acZ);
     g.add(ac);
-    // 端部与车厢贯通道（镂空可自由通行，不再用实心面封死）
-    const endMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e2, roughness: 0.5, metalness: 0.1 });
-    const bellowMat = new THREE.MeshStandardMaterial({ color: 0x2e3438, roughness: 0.85 });
-    const endZs = isLead ? [-CAR_LEN / 2] : [-CAR_LEN / 2, CAR_LEN / 2];
+    const acTrimParts = [];
+    const ni = g2 => (g2.index ? g2.toNonIndexed() : g2);
+    const louver = new RoundedBoxGeometry(acW * 0.76, 0.06, acL * 0.78, 2, 0.02);
+    louver.translate(0, 4.14, acZ);
+    acTrimParts.push(ni(louver));
+    for (const fz of [-acL * 0.26, acL * 0.26]) {
+      const fanRing = new THREE.TorusGeometry(Math.min(0.36, acW * 0.18), 0.04, 8, 18);
+      fanRing.rotateX(PI / 2); fanRing.translate(0, 4.16, acZ + fz);
+      acTrimParts.push(ni(fanRing));
+      const fanHub = new THREE.CylinderGeometry(Math.min(0.32, acW * 0.16), Math.min(0.32, acW * 0.16), 0.04, 16);
+      fanHub.translate(0, 4.14, acZ + fz);
+      acTrimParts.push(ni(fanHub));
+    }
+    const acTrimMesh = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(acTrimParts, false), MAT.darkMetal);
+    g.add(acTrimMesh);
+    acTrimParts.forEach(p => p.dispose());
+    // 端部与车厢贯通道（镂空可自由通行，配波纹折棚褶皱、防滑金属渡板与端墙 LED 屏）
+    const endMat = sharedMat('train_end_wall', () => new THREE.MeshStandardMaterial({ color: 0xdfe3e2, roughness: 0.5, metalness: 0.1 }));
+    const bellowMat = sharedMat('train_bellow', () => new THREE.MeshStandardMaterial({ color: 0x2a3034, roughness: 0.85 }));
+    const M = intMats(this.line);
+    const endBuckets = new Map();
+    const wScale = W / 3.0;
+    const passHalf = 0.72 * Math.min(1, wScale);
+    const endPostW = Math.max(0.38, halfW - passHalf - 0.06);
+    const endPostX = passHalf + endPostW * 0.5;
+    const endZs = isLead ? [-halfL] : [-halfL, halfL];
     for (const ez of endZs) {
       const sgn = Math.sign(ez);
       for (const sx of [-1, 1]) {
-        pbox(g, 0.72, 2.58, 0.08, endMat, sx * 1.06, 2.38, ez);
-        pbox(g, 0.16, 2.36, 0.46, bellowMat, sx * 0.78, 2.28, ez + sgn * 0.16);
+        pbox(g, endPostW, 2.58, 0.08, endMat, sx * endPostX, 2.38, ez);
+        pbox(g, 0.16, 2.36, 0.18, bellowMat, sx * (passHalf + 0.06), 2.28, ez + sgn * 0.05);
+        pushGeo(endBuckets, M.alum, LRBOX(0.06, 2.28, 0.10, 0.02), sx * passHalf, 2.28, ez - sgn * 0.02);
+        pushGeo(endBuckets, M.chrome, CYL(0.016, 1.35, 8), sx * (passHalf + 0.12), 2.02, ez - sgn * 0.08);
       }
-      pbox(g, 1.44, 0.38, 0.08, endMat, 0, 3.48, ez);
-      pbox(g, 1.72, 0.14, 0.46, bellowMat, 0, 3.42, ez + sgn * 0.16);
-      pbox(g, 1.44, 0.06, 0.56, INT_MAT.floor || MAT.darkMetal, 0, 1.15, ez + sgn * 0.18);
+      pbox(g, passHalf * 2, 0.38, 0.08, endMat, 0, 3.48, ez);
+      pbox(g, (passHalf + 0.14) * 2, 0.14, 0.18, bellowMat, 0, 3.42, ez + sgn * 0.05);
+      for (const bf of [0.04, 0.11]) {
+        const bz = ez + sgn * bf;
+        for (const sx of [-1, 1]) pushGeo(endBuckets, bellowMat, LRBOX(0.09, 2.34, 0.045, 0.015), sx * (passHalf + 0.02), 2.28, bz);
+        pushGeo(endBuckets, bellowMat, LRBOX((passHalf + 0.11) * 2, 0.09, 0.045, 0.015), 0, 3.38, bz);
+      }
+      pushGeo(endBuckets, M.alum, LRBOX(passHalf * 1.94, 0.032, 0.30, 0.01), 0, 1.172, ez + sgn * 0.08);
+      for (let rz = -0.10; rz <= 0.10; rz += 0.10) {
+        pushGeo(endBuckets, M.darkTrim, LRBOX(passHalf * 1.80, 0.012, 0.024, 0.004), 0, 1.190, ez + sgn * (0.08 + rz));
+      }
+      if (!(opts && opts.liteInterior)) {
+        pushGeo(endBuckets, M.darkTrim, LRBOX(1.18 * Math.min(1, wScale), 0.24, 0.055, 0.02), 0, 3.24, ez - sgn * 0.05);
+        pplane(g, 1.08 * Math.min(1, wScale), 0.18, M.endLed, 0, 3.24, ez - sgn * 0.082, sgn > 0 ? PI : 0);
+        pushGeo(endBuckets, M.redAccent, LRBOX(0.24, 0.42, 0.055, 0.018), -(passHalf + 0.30), 2.04, ez - sgn * 0.06);
+        pushGeo(endBuckets, M.darkTrim, LRBOX(0.22, 0.28, 0.045, 0.015), (passHalf + 0.30), 2.18, ez - sgn * 0.055);
+      }
     }
-    // 底部
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.12, 0.55, CAR_LEN - 0.3), new THREE.MeshStandardMaterial({ color: 0x33393d, roughness: 0.8, metalness: 0.2 }));
+    flushGeoBuckets(g, endBuckets);
+    // 底部裙板与车底设备舱
+    const skirtMat = sharedMat('train_skirt', () => new THREE.MeshStandardMaterial({ color: 0x33393d, roughness: 0.76, metalness: 0.24 }));
+    const skirt = new THREE.Mesh(RBOX(W - 0.08, 0.52, L - 0.28, 0.08, 2), skirtMat);
     skirt.position.y = 0.92; skirt.userData.carShell = true; g.add(skirt);
-    const under = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.5, 0.5, CAR_LEN - 1.4), new THREE.MeshStandardMaterial({ color: 0x1c2124, roughness: 0.9 }));
-    under.position.y = 0.55; g.add(under);
-    // 转向架
-    for (const z of [-7.4, 7.4]) {
-      const bogie = new THREE.Group();
-      bogie.position.set(0, 0, z);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.42, 3.0), new THREE.MeshStandardMaterial({ color: 0x23282b, roughness: 0.8, metalness: 0.4 }));
-      frame.position.y = 0.62; bogie.add(frame);
-      const wg = [];
-      for (const wx of [-0.78, 0.78]) for (const wz of [-0.95, 0.95]) {
-        const g = new THREE.CylinderGeometry(0.43, 0.43, 0.14, 16);
-        g.rotateZ(PI / 2); g.translate(wx, 0.43, wz);
-        wg.push(g);
-      }
-      const wm = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(wg, false), MAT.rail);
-      bogie.add(wm);
-      wg.forEach(g => g.dispose());
-      g.add(bogie);
+    const underMat = sharedMat('train_under', () => new THREE.MeshStandardMaterial({ color: 0x1c2124, roughness: 0.9 }));
+    pbox(g, W - 0.54, 0.44, Math.max(2.0, L - 1.6), underMat, 0, 0.56, 0);
+    const uSpan = Math.min(3.4, L * 0.15);
+    for (const uz of [-uSpan, 0, uSpan]) {
+      pbox(g, W - 0.22, 0.46, Math.min(2.1, L * 0.11), MAT.darkMetal, 0, 0.58, uz);
     }
-    // 受电弓 / 第三轨集电靴
-    if (i === 1 || i === 3) {
-      if (line.thirdRail) {
+    // 转向架 / 浦江线胶轮转向架 / 磁浮抱轨转向架
+    const bogieMat = sharedMat('train_bogie', () => new THREE.MeshStandardMaterial({ color: 0x252b2f, roughness: 0.72, metalness: 0.48 }));
+    if (sp.maglev) {
+      // 磁浮长定子包络裙板与悬浮电磁铁模块
+      for (const sx of [-1, 1]) {
+        pbox(g, 0.28, 0.62, L - 0.4, bogieMat, sx * (halfW - 0.14), 0.48, 0);
+      }
+      for (const bz of [-bHalf, 0, bHalf]) {
+        pbox(g, W + 0.12, 0.26, 2.2, MAT.darkMetal, 0, 0.34, bz);
+      }
+    } else if (sp.apm) {
+      // 浦江 APM 胶轮转向架：双充气胶轮走行轮 + 中央垂直导向轮
+      const tireMat = sharedMat('apm_tire', () => new THREE.MeshStandardMaterial({ color: 0x181b1e, roughness: 0.92, metalness: 0.05 }));
+      for (const z of [-bHalf, bHalf]) {
+        const bogie = new THREE.Group();
+        bogie.position.set(0, 0, z);
+        pbox(bogie, 1.56, 0.24, 1.68, bogieMat, 0, 0.64, 0);
+        for (const wx of [-0.74, 0.74]) {
+          const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 16), tireMat);
+          tire.rotation.z = PI / 2; tire.position.set(wx, 0.42, 0);
+          bogie.add(tire);
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.30, 12), MAT.metal);
+          hub.rotation.z = PI / 2; hub.position.set(wx, 0.42, 0);
+          bogie.add(hub);
+        }
+        for (const gz of [-0.62, 0.62]) {
+          const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.10, 12), tireMat);
+          gr.position.set(0, 0.30, gz); bogie.add(gr);
+        }
+        g.add(bogie);
+      }
+    } else {
+      for (const z of [-bHalf, bHalf]) {
+        const bogie = new THREE.Group();
+        bogie.position.set(0, 0, z);
+        const bParts = [];
+        const addB = (geo, tx, ty, tz) => { geo.translate(tx, ty, tz); bParts.push(ni(geo)); };
+        addB(new RoundedBoxGeometry(1.96, 0.26, 0.72, 2, 0.05), 0, 0.66, 0);
+        for (const bx of [-0.98, 0.98]) {
+          addB(new RoundedBoxGeometry(0.18, 0.34, 2.86, 2, 0.04), bx, 0.60, 0);
+          addB(new THREE.CylinderGeometry(0.28, 0.28, 0.20, 12), bx * 0.70, 0.84, 0);
+          for (const bz of [-0.95, 0.95]) {
+            const ax = new THREE.CylinderGeometry(0.11, 0.11, 0.28, 10);
+            ax.rotateZ(PI / 2); addB(ax, bx * 1.02, 0.43, bz);
+            addB(new THREE.CylinderGeometry(0.08, 0.08, 0.20, 8), bx, 0.54, bz);
+          }
+        }
+        const bMesh = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(bParts, false), bogieMat);
+        bogie.add(bMesh); bParts.forEach(p => p.dispose());
+        const wg = [];
+        const dg = [];
+        for (const wx of [-0.78, 0.78]) for (const wz of [-0.95, 0.95]) {
+          const w = new THREE.CylinderGeometry(0.43, 0.43, 0.14, 18);
+          w.rotateZ(PI / 2); w.translate(wx, 0.43, wz);
+          wg.push(ni(w));
+          const disc = new THREE.CylinderGeometry(0.29, 0.29, 0.17, 14);
+          disc.rotateZ(PI / 2); disc.translate(wx * 0.94, 0.43, wz);
+          dg.push(ni(disc));
+        }
+        for (const wz of [-0.95, 0.95]) {
+          const axle = new THREE.CylinderGeometry(0.075, 0.075, 1.88, 10);
+          axle.rotateZ(PI / 2); axle.translate(0, 0.43, wz);
+          wg.push(ni(axle));
+        }
+        const wm = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(wg, false), MAT.rail);
+        bogie.add(wm);
+        wg.forEach(g2 => g2.dispose());
+        if (this.isPlayer) {
+          if (!this.discMat) {
+            this.discMat = new THREE.MeshStandardMaterial({
+              color: 0x8a8f94, roughness: 0.35, metalness: 0.85,
+              emissive: new THREE.Color(0xff4210), emissiveIntensity: 0
+            });
+          }
+          const dm = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(dg, false), this.discMat);
+          dm.userData.noMerge = true;
+          bogie.add(dm);
+        } else {
+          const dm = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(dg, false), MAT.rail);
+          bogie.add(dm);
+        }
+        dg.forEach(g2 => g2.dispose());
+        if (!this._bogies) this._bogies = [];
+        this._bogies.push({ group: bogie, carIdx: i, offsetZ: z });
+        g.add(bogie);
+      }
+    }
+    // 受电弓 / 第三轨集电靴（按车节位置自适应，磁浮车顶无受电弓）
+    const pantoB = Math.max(1, this.carCount - 2);
+    if (!sp.maglev && (i === 1 || (this.carCount > 3 && i === pantoB))) {
+      if (line.thirdRail || sp.thirdRail) {
+        const shoeX = halfW + 0.42;
         for (const sx of [-1, 1]) {
-          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.07, 0.16), MAT.darkMetal);
-          arm.position.set(sx * 1.95, 0.55, 0);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.07, 0.16), MAT.darkMetal);
+          arm.position.set(sx * (shoeX - 0.22), 0.55, 0);
           g.add(arm);
           const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.55), MAT.metal);
-          shoe.position.set(sx * 2.4, 0.46, 0);
+          shoe.position.set(sx * shoeX, 0.46, 0);
           g.add(shoe);
         }
       } else {
         const p = new THREE.Group();
-        p.position.set(0, 4.05, 0);
-        const armMat = MAT.darkMetal;
-        const baseBar = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.1), armMat); p.add(baseBar);
-        const a1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.5, 0.07), armMat);
-        a1.position.set(0.3, 0.75, 0.25); a1.rotation.x = 0.42; p.add(a1);
-        const a2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.5, 0.07), armMat);
-        a2.position.set(-0.25, 1.45, -0.15); a2.rotation.x = -0.4; p.add(a2);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.16), new THREE.MeshStandardMaterial({ color: 0x2a2f31, roughness: 0.5, metalness: 0.8 }));
-        head.position.y = 2.2; p.add(head);
-        const horn = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.04, 0.2), MAT.metal);
-        horn.position.y = 2.26; p.add(horn);
+        p.position.set(0, 3.98, 0);
+        const insMat = sharedMat('train_ins', () => new THREE.MeshStandardMaterial({ color: 0xe6ebec, roughness: 0.35, metalness: 0.1 }));
+        const insGeos = [];
+        for (const ix of [-0.62, 0.62]) for (const iz of [-0.28, 0.28]) {
+          const ins = new THREE.CylinderGeometry(0.055, 0.085, 0.20, 10);
+          ins.translate(ix, 0.08, iz); insGeos.push(ni(ins));
+        }
+        p.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(insGeos, false), insMat));
+        insGeos.forEach(ig => ig.dispose());
+        const armParts = [];
+        const baseFrame = new RoundedBoxGeometry(1.56, 0.08, 0.72, 2, 0.025); baseFrame.translate(0, 0.20, 0); armParts.push(ni(baseFrame));
+        const a1 = new THREE.CylinderGeometry(0.036, 0.044, 1.48, 10); a1.rotateX(0.42); a1.translate(0.28, 0.88, 0.26); armParts.push(ni(a1));
+        const a2 = new THREE.CylinderGeometry(0.030, 0.036, 1.46, 10); a2.rotateX(-0.40); a2.translate(-0.22, 1.62, -0.14); armParts.push(ni(a2));
+        const elbow = new THREE.CylinderGeometry(0.055, 0.055, 0.38, 10); elbow.rotateZ(PI / 2); elbow.translate(0.04, 1.24, 0.52); armParts.push(ni(elbow));
+        const pHead = new RoundedBoxGeometry(1.48, 0.06, 0.18, 2, 0.02); pHead.translate(0, 2.26, 0); armParts.push(ni(pHead));
+        p.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(armParts, false), MAT.darkMetal));
+        armParts.forEach(ap => ap.dispose());
+        const horn = new THREE.Mesh(RBOX(1.66, 0.04, 0.24, 0.015), MAT.metal);
+        horn.position.y = 2.31; p.add(horn);
         g.add(p);
       }
     }
@@ -538,118 +1257,152 @@ class Train {
       this.buildInterior(g, isLead);
     }
     const pax = (opts && opts.liteInterior)
-      ? { seatSpots: [], count: { seated: 0, standing: 0, total: 0 } }
-      : this.buildCarPassengers(g, isLead, i);
+      ? { seatSpots: [], count: { seated: 0, standing: 0, total: 0 }, paxGroup: null }
+      : this.buildCarPassengers(g, isLead, i, opts);
     this.buildDoors(g);
     mergeLocalBoxes(g);
-    const car = { group: g, right, left, index: i, length: CAR_LEN, seatSpots: pax.seatSpots, passengerCount: pax.count };
+    const car = { group: g, right, left, index: i, length: L, seatSpots: pax.seatSpots, passengerCount: pax.count, paxGroup: pax.paxGroup };
     return car;
   }
   buildNose(g, line, opts) {
-    const model = line.model || 'AC02';
-    const sq = model === 'AC04';        // 方正车头（1 号线）
-    const mid = model === 'AC03';       // 3 号线
-    const noseMat = new THREE.MeshStandardMaterial({ color: 0xf1f3f2, roughness: sq ? 0.32 : 0.38, metalness: 0.18, envMapIntensity: 0.9 });
-    const zF = CAR_LEN / 2;
-    // 车型参数：下半脸高 / 上半脸高 / 玻璃宽高
-    const loH = sq ? 0.56 : 0.62;
-    const upH = sq ? 0.54 : 0.75;
-    const upY = sq ? 3.52 : 3.425;
-    const gw = sq ? 2.52 : 2.34;
-    const gh = sq ? 1.58 : 1.4;
-    // 前脸：下部 / 顶部 / 两侧立柱，中间为挡风玻璃开口
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.06, loH, 0.22), noseMat);
-    lower.position.set(0, 1.05 + loH / 2, zF - 0.06);
+    const sp = this.spec || { carLen: CAR_LEN, carW: CAR_W, noseStyle: 'round_modern', goa4: false, apm: false, maglev: false };
+    const style = (opts && opts.noseStyle) || sp.noseStyle || (line.model === 'AC04' ? 'square_classic' : 'round_modern');
+    const sq = style === 'square_classic';
+    const isStream = style === 'bombardier_streamline';
+    const isBullet = style === 'bullet_crhc';
+    const isApm = style === 'apm_glass';
+    const mid = line.model === 'AC03' || style === 'alstom_arc';
+    const L = sp.carLen || CAR_LEN, W = sp.carW || CAR_W;
+    const wScale = W / 3.0;
+    const zF = L * 0.5;
+    const noseMat = sharedMat(`train_nose_${style}_${line.color}`, () => new THREE.MeshStandardMaterial({
+      color: isBullet ? 0xf6f8f9 : 0xf1f3f2, roughness: sq ? 0.32 : isBullet ? 0.24 : 0.36, metalness: isBullet ? 0.26 : 0.18, envMapIntensity: 0.95
+    }));
+    // 车型参数：四种标志性前脸轮廓 + GoA4 观景风挡
+    const noseProj = isBullet ? 1.55 : isStream ? 0.68 : isApm ? 0.32 : sq ? 0.0 : 0.18;
+    const loH = isApm ? 0.42 : sq ? 0.56 : isBullet ? 0.58 : 0.62;
+    const upH = sq ? 0.54 : 0.72;
+    const gw = (sq ? 2.52 : isApm ? 2.18 : 2.34) * wScale;
+    const gh = isApm ? 1.72 : sq ? 1.58 : isBullet ? 1.28 : 1.40;
+    const glassCtrY = isApm ? 2.36 : 2.32;
+    const rakeAngle = isBullet ? 0.46 : isStream ? 0.34 : isApm ? 0.12 : sq ? 0.015 : 0.08;
+
+    this.noseCabMasks = this.noseCabMasks || [];
+    const lower = new THREE.Mesh(RBOX(W - 0.06, loH, 0.26 + noseProj * 0.45, 0.08, 2), noseMat);
+    lower.position.set(0, 1.05 + loH / 2, zF - 0.06 + noseProj * 0.22);
     g.add(lower);
-    /* 上脸板：方正车型保持垂直；圆润车型改为向后上方倾斜的斜面，
-       这样侧视轮廓是一条曲线而不是一堵直墙。
-       关键：这一块只覆盖挡风玻璃「上方」，玻璃开口完全不受影响。 */
-    const RAKE = sq ? 0 : 0.58;            // 后掠角（弧度）
+    this.noseCabMasks.push(lower);
+
+    if (isBullet) {
+      // 子弹头流线鼻锥：多截面渐缩圆角椎体
+      for (let s = 0; s < 4; s++) {
+        const t = (s + 1) / 4;
+        const sw = Math.max(0.75, (W - 0.08) * (1 - 0.58 * t * t));
+        const sh = Math.max(0.32, 0.92 * (1 - 0.55 * t));
+        const tip = new THREE.Mesh(RBOX(sw, sh, 0.52, 0.14, 2), noseMat);
+        tip.position.set(0, 1.38 - t * 0.28, zF + s * 0.38);
+        tip.rotation.x = 0.22;
+        g.add(tip);
+        this.noseCabMasks.push(tip);
+      }
+    } else if (isStream) {
+      // 庞巴迪/16号线双曲流线楔形前围
+      const wedge = new THREE.Mesh(RBOX(W - 0.16, 0.68, 0.66, 0.18, 3), noseMat);
+      wedge.position.set(0, 1.22, zF + 0.24);
+      wedge.rotation.x = 0.18;
+      g.add(wedge);
+      this.noseCabMasks.push(wedge);
+    }
+
     if (sq) {
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.06, upH, 0.22), noseMat);
-      upper.position.set(0, upY, zF - 0.06);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, upH, 0.22), noseMat);
+      upper.position.set(0, 3.52, zF - 0.06);
       g.add(upper);
+      this.noseCabMasks.push(upper);
     } else {
-      const plateLen = 1.02;               // 斜面板长度
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.06, plateLen, 0.20), noseMat);
-      /* 斜面板下沿对齐玻璃上沿（约 y=3.02, z=zF-0.02），
-         上沿后掠到 (y≈3.87, z≈zF-0.56) */
-      upper.position.set(0, 3.45, zF - 0.29);
-      upper.rotation.x = -RAKE;
+      const plateLen = isBullet ? 1.48 : 1.02;
+      const upper = new THREE.Mesh(RBOX(W - 0.06, plateLen, 0.22, 0.06, 2), noseMat);
+      upper.position.set(0, isBullet ? 3.36 : 3.45, zF - 0.29 + noseProj * 0.18);
+      upper.rotation.x = -(isBullet ? 0.82 : isStream ? 0.68 : 0.58);
       g.add(upper);
+      this.noseCabMasks.push(upper);
     }
     for (const sx of [-1, 1]) {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(sq ? 0.26 : 0.34, 1.48, 0.22), noseMat);
-      pillar.position.set(sx * (sq ? 1.37 : 1.33), 2.32, zF - 0.06);
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry((sq ? 0.26 : 0.34) * wScale, 1.48, 0.22), noseMat);
+      pillar.position.set(sx * (W * 0.5 - (sq ? 0.13 : 0.17) * wScale), 2.32, zF - 0.06 + noseProj * 0.16);
       g.add(pillar);
+      this.noseCabMasks.push(pillar);
     }
-    // 黑色窗框面
-    const mask = new THREE.Mesh(new THREE.PlaneGeometry(sq ? 2.76 : 2.62, 1.66), new THREE.MeshStandardMaterial({ color: 0x0a0d0f, roughness: 0.5, metalness: 0.4 }));
-    mask.position.set(0, 2.32, zF + 0.005);
+    const mask = new THREE.Mesh(new THREE.PlaneGeometry((sq ? 2.76 : 2.62) * wScale, gh + 0.18), new THREE.MeshStandardMaterial({ color: 0x0a0d0f, roughness: 0.5, metalness: 0.4 }));
+    mask.position.set(0, glassCtrY, zF + 0.002 + noseProj * 0.22);
+    mask.rotation.x = -rakeAngle;
     g.add(mask);
-    // 挡风玻璃
-    /* 挡风玻璃：与屏蔽门玻璃同源做法 —— 清漆层 + 微弱波纹法线。
-       注意：司机视角下这块玻璃会被隐藏（noseGlass.visible=false），
-       所以只影响外部/追车视角观感，不影响驾驶视野。 */
+    this.noseCabMasks.push(mask);
+
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), new THREE.MeshPhysicalMaterial({
-      color: 0x0d1a22, roughness: 0.045, metalness: 0.86, transparent: true, opacity: 0.60,
+      color: 0x0d1a22, roughness: 0.045, metalness: sp.goa4 ? 0.35 : 0.86, transparent: true, opacity: sp.goa4 ? 0.32 : 0.60,
       envMapIntensity: 2.3, clearcoat: 1.0, clearcoatRoughness: 0.035, reflectivity: 0.6
     }));
     if (typeof MAT !== 'undefined' && MAT.psdGlass && MAT.psdGlass.normalMap) {
       glass.material.normalMap = MAT.psdGlass.normalMap;
       glass.material.normalScale = new THREE.Vector2(0.5, 0.5);
     }
-    glass.position.set(0, 2.32, zF + 0.02);
-    glass.rotation.x = sq ? -0.015 : -0.04;
+    glass.position.set(0, glassCtrY, zF + 0.042 + noseProj * 0.24);
+    glass.rotation.x = -rakeAngle;
     g.add(glass);
     this.noseGlass = glass;
-    // 方正车头：顶部一整条黑色面罩（LED 目的地屏嵌在里面）
+
     if (sq) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.10, 0.46, 0.16), new THREE.MeshStandardMaterial({ color: 0x0d0f11, roughness: 0.55, metalness: 0.35 }));
+      const band = new THREE.Mesh(new THREE.BoxGeometry(W - 0.10, 0.46, 0.16), new THREE.MeshStandardMaterial({ color: 0x0d0f11, roughness: 0.55, metalness: 0.35 }));
       band.position.set(0, 3.52, zF + 0.02);
       g.add(band);
     }
-    // 3 号线：眉线装饰
     if (mid) {
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.14, 0.1, 0.06), new THREE.MeshStandardMaterial({ color: 0x20262a, roughness: 0.5 }));
-      brow.position.set(0, 3.08, zF + 0.1);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(W - 0.14, 0.1, 0.06), new THREE.MeshStandardMaterial({ color: 0x20262a, roughness: 0.5 }));
+      brow.position.set(0, 3.08, zF + 0.1 + noseProj * 0.12);
       g.add(brow);
+      this.noseCabMasks.push(brow);
     }
     // 前脸色带
     const stripeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(line.color), roughness: 0.45, metalness: 0.2, emissive: new THREE.Color(line.color), emissiveIntensity: 0.15 });
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.08, mid ? 0.26 : 0.17, 0.02), stripeMat);
-    stripe.position.set(0, sq ? 1.02 : 1.16, zF + 0.02);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(W - 0.08, mid ? 0.26 : 0.17, 0.02), stripeMat);
+    stripe.position.set(0, sq ? 1.02 : 1.16, zF + 0.03 + noseProj * 0.46);
     g.add(stripe);
     if (line.color2) {
-      const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(CAR_W - 0.08, 0.06, 0.02),
+      const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(W - 0.08, 0.06, 0.02),
         new THREE.MeshStandardMaterial({ color: new THREE.Color(line.color2), roughness: 0.45, metalness: 0.2, emissive: new THREE.Color(line.color2), emissiveIntensity: 0.15 }));
-      stripe2.position.set(0, (sq ? 1.02 : 1.16) - 0.12, zF + 0.021);
+      stripe2.position.set(0, (sq ? 1.02 : 1.16) - 0.12, zF + 0.032 + noseProj * 0.46);
       g.add(stripe2);
     }
-    // 雨刷
+    // 雨刷（水平贴窗台停放）
     this.noseWipers = this.noseWipers || [];
-    for (const x of [-0.62, 0.62]) {
-      const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.78, 0.04), MAT.darkMetal);
-      wiper.position.set(x, 2.24, zF + 0.1); wiper.rotation.z = x > 0 ? -0.55 : 0.55;
+    for (const wx of [-0.76 * wScale, 0.76 * wScale]) {
+      const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.62, 0.036), MAT.darkMetal);
+      wiper.position.set(wx, 1.78, zF + 0.10 + noseProj * 0.26); wiper.rotation.z = wx > 0 ? 1.50 : -1.50;
+      wiper.userData.noMerge = true;
       g.add(wiper);
       this.noseWipers.push(wiper);
     }
     // 头灯
-    const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 3.0, 2.4), toneMapped: false });
-    const lampY = sq ? 1.6 : 1.32;
-    for (const x of [-0.98, 0.98]) {
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(sq ? 0.74 : 0.62, sq ? 0.2 : 0.34, 0.14), new THREE.MeshStandardMaterial({ color: 0x1d2326, roughness: 0.4, metalness: 0.6 }));
-      housing.position.set(x, lampY, zF + 0.04); g.add(housing);
-      if (sq) {
-        const lamp = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.13), lampMat);
-        lamp.position.set(x, lampY, zF + 0.12);
+    const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.35, 1.15), toneMapped: true });
+    const housingMat = sharedMat('train_lamp_housing', () => new THREE.MeshStandardMaterial({ color: 0x1d2326, roughness: 0.36, metalness: 0.64 }));
+    const lampY = sq ? 1.6 : isBullet ? 1.18 : 1.32;
+    for (const lx of [-0.94 * wScale, 0.94 * wScale]) {
+      const housing = new THREE.Mesh(RBOX((sq ? 0.76 : 0.64) * wScale, sq ? 0.22 : 0.34, 0.16, 0.055), housingMat);
+      housing.position.set(lx, lampY, zF + 0.05 + noseProj * 0.48);
+      if (isStream || isBullet) housing.rotation.y = Math.sign(lx) * -0.18;
+      g.add(housing);
+      if (sq || isStream || isBullet) {
+        const lamp = new THREE.Mesh(new THREE.PlaneGeometry(0.54 * wScale, 0.13), lampMat);
+        lamp.position.set(lx, lampY, zF + 0.14 + noseProj * 0.48);
+        if (isStream || isBullet) lamp.rotation.y = Math.sign(lx) * -0.18;
         g.add(lamp);
         this.headLamps = this.headLamps || [];
         this.headLamps.push(lamp);
       } else {
         for (const dx of [-0.13, 0.13]) {
-          const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.075, 12), lampMat);
-          lamp.position.set(x + dx, lampY, zF + 0.12);
+          const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.075, 14), lampMat);
+          lamp.position.set(lx + dx * wScale, lampY, zF + 0.14 + noseProj * 0.48);
           g.add(lamp);
           this.headLamps = this.headLamps || [];
           this.headLamps.push(lamp);
@@ -658,122 +1411,199 @@ class Train {
     }
     // 目的地屏
     const destMat = new THREE.MeshBasicMaterial({ map: texDestination(line, opts.dest || line.stations[line.stations.length - 1], true), toneMapped: false });
-    const dest = new THREE.Mesh(new THREE.PlaneGeometry(sq ? 2.05 : 1.55, sq ? 0.34 : 0.39), destMat);
-    /* 贴在斜面板表面上：y=3.42 处斜面 z ≈ zF-0.25，再沿法线外推一点 */
-    dest.position.set(0, sq ? 3.52 : 3.42, sq ? zF + 0.11 : zF - 0.21);
-    if (!sq) dest.rotation.x = -0.58;
+    this.destinationMat = destMat;
+    const dest = new THREE.Mesh(new THREE.PlaneGeometry((sq ? 2.05 : 1.55) * wScale, sq ? 0.34 : 0.39), destMat);
+    dest.position.set(0, sq ? 3.52 : 3.42, sq ? zF + 0.11 : zF - 0.21 + noseProj * 0.14);
+    if (!sq) dest.rotation.x = -(isBullet ? 0.76 : 0.58);
     g.add(dest);
     // 线路号
     const bc = document.createElement('canvas'); bc.width = 128; bc.height = 128;
     const bx = bc.getContext('2d');
     bx.fillStyle = line.color; bx.fillRect(0, 0, 128, 128);
-    bx.fillStyle = '#0a1206'; bx.font = '800 84px "Microsoft YaHei",sans-serif'; bx.textAlign = 'center'; bx.textBaseline = 'middle';
+    bx.fillStyle = '#0a1206'; bx.font = '800 72px "Microsoft YaHei",sans-serif'; bx.textAlign = 'center'; bx.textBaseline = 'middle';
     bx.fillText(line.badge, 64, 68);
     const badgeTex = toTex(bc);
     const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), new THREE.MeshBasicMaterial({ map: badgeTex, transparent: false }));
-    badge.position.set(-1.2, sq ? 3.4 : 3.40, sq ? zF + 0.12 : zF - 0.19);
-    if (!sq) badge.rotation.x = -0.58;
+    badge.position.set(-1.12 * wScale, sq ? 3.4 : 3.40, sq ? zF + 0.12 : zF - 0.19 + noseProj * 0.14);
+    if (!sq) badge.rotation.x = -(isBullet ? 0.76 : 0.58);
     g.add(badge);
-    // 车钩
-    const coupler = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.7), new THREE.MeshStandardMaterial({ color: 0x363c40, roughness: 0.7, metalness: 0.6 }));
-    coupler.position.set(0, 0.86, zF + 0.28); g.add(coupler);
-    // 排障器
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0x2c3235, roughness: 0.8 }));
-    skirt.position.set(0, 0.5, zF + 0.12); g.add(skirt);
-    // 侧面过渡
-    /* 前脸两侧竖棱：原来是两块带旋转的方盒（近看是斜切面），
-       改成圆角盒，让前脸到车侧的过渡是一条圆弧。 */
-    for (const s of [-1, 1]) {
-      const corner = new THREE.Mesh(new RoundedBoxGeometry(0.30, 2.62, 0.46, 3, 0.13), noseMat);
-      corner.position.set(s * (CAR_W / 2 - 0.15), 2.36, zF - 0.20);
-      g.add(corner);
+    // 全自动密接式车钩 + 下围裙 + 楔形排障器
+    const apron = new THREE.Mesh(RBOX(W - 0.10, 0.44, 0.42, 0.10, 3), noseMat);
+    apron.position.set(0, 0.90, zF - 0.06 + noseProj * 0.35); g.add(apron);
+    const couplerMat = sharedMat('train_coupler', () => new THREE.MeshStandardMaterial({ color: 0x363c40, roughness: 0.58, metalness: 0.65 }));
+    const couplerZ = zF + (isBullet ? noseProj * 0.85 : 0.20);
+    const draftBar = new THREE.Mesh(CYL(0.085, 0.56, 12), couplerMat);
+    draftBar.rotation.x = PI / 2; draftBar.position.set(0, 0.84, couplerZ); g.add(draftBar);
+    const couplerHead = new THREE.Mesh(RBOX(0.38, 0.26, 0.26, 0.055), couplerMat);
+    couplerHead.position.set(0, 0.85, couplerZ + 0.28); g.add(couplerHead);
+    const elecBox = new THREE.Mesh(RBOX(0.28, 0.12, 0.16, 0.03), MAT.darkMetal);
+    elecBox.position.set(0, 0.68, couplerZ + 0.25); g.add(elecBox);
+    const pilotMat = sharedMat('train_pilot', () => new THREE.MeshStandardMaterial({ color: 0x262c30, roughness: 0.78, metalness: 0.25 }));
+    for (const sx of [-1, 1]) {
+      const plow = new THREE.Mesh(RBOX(1.18 * wScale, 0.42, 0.22, 0.04), pilotMat);
+      plow.position.set(sx * 0.72 * wScale, 0.48, zF + 0.06 + noseProj * 0.35);
+      plow.rotation.y = -sx * 0.22;
+      g.add(plow);
     }
+    for (const s of [-1, 1]) {
+      const corner = new THREE.Mesh(new RoundedBoxGeometry(0.30 * wScale, 2.62, 0.46 + noseProj * 0.22, 3, 0.13), noseMat);
+      corner.position.set(s * (W / 2 - 0.15 * wScale), 2.36, zF - 0.20 + noseProj * 0.12);
+      g.add(corner);
+      this.noseCabMasks.push(corner);
+    }
+    for (const m of this.noseCabMasks) m.userData.noMerge = true;
   }
   buildHeadlight(car) {
-    const spot = new THREE.SpotLight(0xfff2d8, 950, 160, 0.38, 0.55, 1.1);
-    spot.position.set(0, 1.7, CAR_LEN / 2 + 0.2);
-    const target = new THREE.Object3D();
-    target.position.set(0, 0.4, 60);
-    car.group.add(spot, target);
-    spot.target = target;
-    return spot;
+    const sp = this.spec || { carLen: CAR_LEN, carW: CAR_W };
+    const L = sp.carLen || CAR_LEN;
+    const W = sp.carW || CAR_W;
+    const rig = new THREE.Group();
+    const lowBeam = new THREE.SpotLight(0xfff1d2, 24, 95, 0.34, 0.85, 2.0);
+    lowBeam.position.set(0, 1.65, L / 2 + 0.36);
+    const lowTarget = new THREE.Object3D();
+    lowTarget.position.set(0, 0.55, L / 2 + 48);
+    lowBeam.target = lowTarget;
+
+    const highBeam = new THREE.SpotLight(0xf2f8ff, 48, 175, 0.16, 0.72, 2.0);
+    highBeam.position.set(0, 1.72, L / 2 + 0.38);
+    const highTarget = new THREE.Object3D();
+    highTarget.position.set(0, 1.35, L / 2 + 130);
+    highBeam.target = highTarget;
+
+    const beamGeo = new THREE.ConeGeometry(1.45, 11, 18, 1, true);
+    beamGeo.rotateX(-PI / 2);
+    beamGeo.translate(0, 0, 5.8);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xf4f9ff, transparent: true, opacity: 0.022,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const beams = [];
+    for (const sx of [-1, 1]) {
+      const cone = new THREE.Mesh(beamGeo, beamMat);
+      cone.position.set(sx * (W * 0.34), 1.54, L / 2 + 0.30);
+      cone.visible = false;
+      rig.add(cone);
+      beams.push(cone);
+    }
+    rig.add(lowBeam, lowTarget, highBeam, highTarget);
+    car.group.add(rig);
+    this.headSpot = lowBeam;
+    this.headSpotHigh = highBeam;
+    this.headBeamMat = beamMat;
+    this.headBeams = beams;
+    return rig;
   }
   buildCab(car) {
     const g = new THREE.Group();
     const model = (this.line && this.line.model) || 'AC02';
     const cfg = CAB_CFG[model] || CAB_CFG.AC02;
     this.cabCfg = cfg;
+    const sp = this.spec || { carLen: CAR_LEN, carW: CAR_W, goa4: false, apm: false };
+    const L = sp.carLen || CAR_LEN, W = sp.carW || CAR_W;
+    const wScale = Math.min(1.0, (W - 0.14) / 2.86);
+    const cabW = Math.min(2.86, W - 0.14), hw = cabW * 0.5;
+    const dz = L * 0.5 - 11.4;
+    const goa4 = !!sp.goa4;
     const wallMat = new THREE.MeshStandardMaterial({ color: cfg.wall, roughness: 0.74, metalness: 0.04 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x2c3438, roughness: 0.62, metalness: 0.15 });
     const deskMat = new THREE.MeshStandardMaterial({ color: cfg.desk, roughness: 0.55, metalness: 0.1 });
-    const zBack = 7.05, zFront = 10.36;
+    const zBack = (goa4 ? 9.55 : 7.05) + dz, zFront = 10.36 + dz;
+    const zMid = (zBack + zFront) * 0.5, cabDepth = zFront - zBack + 0.4;
     // 地板 / 顶板
-    pbox(g, 2.86, 0.1, 3.7, new THREE.MeshStandardMaterial({ color: 0x3a4145, roughness: 0.9 }), 0, 1.17, (zBack + zFront) / 2);
-    pbox(g, 2.86, 0.08, 3.7, wallMat, 0, 3.52, (zBack + zFront) / 2);
-    // 侧墙（司机身侧的侧窗）
-    pplane(g, 3.4, 0.9, wallMat, -1.43, 1.63, 8.7, PI / 2);
-    pplane(g, 3.4, 0.56, wallMat, -1.43, 3.26, 8.7, PI / 2);
-    pplane(g, 0.24, 0.98, wallMat, -1.43, 2.44, 7.17, PI / 2);
-    pplane(g, 1.56, 0.98, wallMat, -1.43, 2.44, 9.58, PI / 2);
-    const sideGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.86), new THREE.MeshPhysicalMaterial({
-      color: 0x8fb4c4, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.10,
-      envMapIntensity: 1.2, side: THREE.DoubleSide
-    }));
-    sideGlass.position.set(-1.435, 2.47, 8.0);
-    sideGlass.rotation.y = PI / 2;
-    g.add(sideGlass);
-    pbox(g, 0.07, 0.07, 1.6, MAT.darkMetal, -1.44, 2.92, 8.0);
-    pbox(g, 0.07, 0.07, 1.6, MAT.darkMetal, -1.44, 2.03, 8.0);
-    // 右侧墙
-    pplane(g, 3.7, 2.36, wallMat, 1.43, 2.36, (zBack + zFront) / 2, -PI / 2);
+    pbox(g, cabW, 0.1, cabDepth, new THREE.MeshStandardMaterial({ color: 0x3a4145, roughness: 0.9 }), 0, 1.17, zMid);
+    pbox(g, cabW, 0.08, cabDepth, wallMat, 0, 3.52, zMid);
+    if (!goa4) {
+      // 传统封闭司机室：左右双侧均设对齐外车体开窗位的透明观察侧窗（方便司机左右探头瞭望站台与屏蔽门）
+      const sideGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x8fb4c4, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.10,
+        envMapIntensity: 1.2, side: THREE.DoubleSide
+      });
+      for (const sgn of [-1, 1]) {
+        const wx = sgn * hw;
+        const ry = sgn < 0 ? PI / 2 : -PI / 2;
+        pplane(g, 3.4, 0.84, wallMat, wx, 1.58, 8.70 + dz, ry);
+        pplane(g, 3.4, 0.58, wallMat, wx, 3.23, 8.70 + dz, ry);
+        pplane(g, 1.53, 0.94, wallMat, wx, 2.47, 7.815 + dz, ry);
+        pplane(g, 0.68, 0.94, wallMat, wx, 2.47, 10.04 + dz, ry);
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.94), sideGlassMat);
+        sg.position.set(wx + sgn * 0.005, 2.47, 9.14 + dz);
+        sg.rotation.y = ry;
+        g.add(sg);
+        pbox(g, 0.07, 0.06, 1.18, MAT.darkMetal, wx + sgn * 0.01, 2.95, 9.14 + dz);
+        pbox(g, 0.07, 0.06, 1.18, MAT.darkMetal, wx + sgn * 0.01, 1.99, 9.14 + dz);
+        pbox(g, 0.07, 0.98, 0.06, MAT.darkMetal, wx + sgn * 0.01, 2.47, 8.56 + dz);
+        pbox(g, 0.07, 0.98, 0.06, MAT.darkMetal, wx + sgn * 0.01, 2.47, 9.72 + dz);
+      }
+    } else {
+      // GoA4 无人驾驶开放式车头客室：低剖面齐台面不锈钢扶手与下玻璃围裙（与操纵台前缘平齐，低头看屏与按键零遮挡）
+      const railMat = MAT.metal;
+      const railZ = zBack - 0.08;
+      pbox(g, cabW - 0.16, 0.038, 0.038, railMat, 0, 1.74, railZ);
+      pbox(g, cabW - 0.16, 0.54, 0.02, MAT.psdGlass, 0, 1.45, railZ);
+      for (const px of [-(hw - 0.14), -0.94 * wScale, 0.94 * wScale, (hw - 0.14)]) {
+        pbox(g, 0.038, 0.58, 0.038, railMat, px, 1.46, railZ);
+      }
+    }
     // 封住前脸与司机室之间的侧向缝隙
-    pbox(g, 0.06, 2.42, 1.04, wallMat, -1.43, 2.36, 10.88);
-    pbox(g, 0.06, 2.42, 1.04, wallMat, 1.43, 2.36, 10.88);
-    // 后墙 + 门洞
-    pbox(g, 0.55, 2.36, 0.14, wallMat, -1.14, 2.36, zBack);
-    pbox(g, 0.55, 2.36, 0.14, wallMat, 1.14, 2.36, zBack);
-    pbox(g, 2.86, 0.45, 0.14, wallMat, 0, 3.3, zBack);
-    const cabDoor = pbox(g, 1.72, 1.9, 0.08, new THREE.MeshStandardMaterial({ color: 0x9aa5a9, roughness: 0.6, metalness: 0.2 }), 0, 2.22, zBack + 0.02);
-    pbox(g, 0.6, 0.72, 0.04, new THREE.MeshPhysicalMaterial({ color: 0x223038, roughness: 0.1, metalness: 0.6, transparent: true, opacity: 0.5 }), 0, 2.62, zBack + 0.07);
-    // 前墙（挡风窗框）
-    pbox(g, 2.86, 0.62, 0.14, wallMat, 0, 1.46, zFront);
-    pbox(g, 2.86, 0.72, 0.14, wallMat, 0, 3.2, zFront);
-    pbox(g, 0.2, 2.3, 0.14, wallMat, -1.33, 2.35, zFront);
-    pbox(g, 0.2, 2.3, 0.14, wallMat, 1.33, 2.35, zFront);
+    pbox(g, 0.06, 2.42, 1.04, wallMat, -hw, 2.36, 10.88 + dz);
+    pbox(g, 0.06, 2.42, 1.04, wallMat, hw, 2.36, 10.88 + dz);
+    const MI = intMats(this.line);
+    const cabBuckets = new Map();
+    if (!goa4) {
+      pbox(g, 0.55 * wScale, 2.36, 0.14, wallMat, -(hw - 0.29 * wScale), 2.36, zBack);
+      pbox(g, 0.55 * wScale, 2.36, 0.14, wallMat, (hw - 0.29 * wScale), 2.36, zBack);
+      pbox(g, cabW, 0.45, 0.14, wallMat, 0, 3.3, zBack);
+      pbox(g, 1.72 * wScale, 1.9, 0.08, new THREE.MeshStandardMaterial({ color: 0xa4afb3, roughness: 0.56, metalness: 0.18 }), 0, 2.22, zBack + 0.02);
+      pbox(g, 0.6 * wScale, 0.72, 0.04, new THREE.MeshPhysicalMaterial({ color: 0x223038, roughness: 0.1, metalness: 0.6, transparent: true, opacity: 0.5 }), 0, 2.62, zBack + 0.07);
+      for (const sx of [-1, 1]) pushGeo(cabBuckets, MI.alum, LRBOX(0.06, 1.96, 0.16, 0.018), sx * 0.86 * wScale, 2.16, zBack);
+      pushGeo(cabBuckets, MI.alum, LRBOX(1.78 * wScale, 0.07, 0.16, 0.018), 0, 3.12, zBack);
+      pushGeo(cabBuckets, MI.darkTrim, LRBOX(0.56 * wScale, 0.66, 0.032, 0.014), 0, 2.54, zBack - 0.030);
+      pplane(g, 0.46 * wScale, 0.54, new THREE.MeshPhysicalMaterial({ color: 0x162229, roughness: 0.08, metalness: 0.42, transparent: true, opacity: 0.86 }), 0, 2.54, zBack - 0.048, PI);
+      pushGeo(cabBuckets, MI.alum, LRBOX(1.66 * wScale, 0.24, 0.024, 0.008), 0, 1.32, zBack - 0.028);
+      pushGeo(cabBuckets, MI.chrome, LRBOX(0.04, 0.20, 0.06, 0.01), 0.40 * wScale, 2.12, zBack - 0.05);
+      pushGeo(cabBuckets, MI.redAccent, LRBOX(0.24, 0.56, 0.09, 0.02), -(hw - 0.31), 1.72, zBack - 0.08);
+      pushGeo(cabBuckets, MI.darkTrim, LRBOX(1.18 * wScale, 0.24, 0.055, 0.02), 0, 3.29, zBack - 0.08);
+      pplane(g, 1.08 * wScale, 0.18, MI.endLed, 0, 3.29, zBack - 0.112, PI);
+    }
+    // 前墙（深色消光挡风窗框，放大透视视野）
+    pbox(g, cabW, 0.50, 0.14, darkMat, 0, 1.40, zFront);
+    pbox(g, cabW, 0.42, 0.14, darkMat, 0, 3.36, zFront);
+    pbox(g, 0.09, 2.3, 0.14, darkMat, -(hw - 0.045), 2.35, zFront);
+    pbox(g, 0.09, 2.3, 0.14, darkMat, (hw - 0.045), 2.35, zFront);
     // 玻璃
-    const wglass = new THREE.Mesh(new THREE.PlaneGeometry(2.46, 1.26), new THREE.MeshPhysicalMaterial({
+    const wglass = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(2.1, cabW - 0.18), 1.48), new THREE.MeshPhysicalMaterial({
       color: 0x8fb4c4, roughness: 0.03, metalness: 0.2, transparent: true, opacity: 0.075, envMapIntensity: 1.1, side: THREE.DoubleSide
     }));
-    wglass.position.set(0, 2.33, zFront + 0.08);
+    wglass.position.set(0, 2.39, zFront + 0.08);
     wglass.rotation.x = -0.04;
     g.add(wglass);
     // 遮阳板
-    pbox(g, 2.4, 0.12, 0.05, new THREE.MeshStandardMaterial({ color: 0x1f2629, roughness: 0.8 }), 0, 3.06, zFront - 0.06);
-    // 雨刷（可摆动）
+    pbox(g, Math.max(2.0, cabW - 0.24), 0.08, 0.05, new THREE.MeshStandardMaterial({ color: 0x1a2024, roughness: 0.8 }), 0, 3.16, zFront - 0.06);
+    // 雨刷（静止时水平贴合下窗台，仅雨天向上摆动）
     this.wipers = [];
-    for (const x of [-0.62, 0.62]) {
+    for (const x of [-0.88 * wScale, 0.88 * wScale]) {
       const pivot = new THREE.Group();
-      pivot.position.set(x, 1.76, zFront - 0.03);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.74, 0.026), MAT.darkMetal);
-      arm.position.y = 0.37; pivot.add(arm);
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.6, 0.05), new THREE.MeshStandardMaterial({ color: 0x14181a, roughness: 0.8 }));
-      blade.position.y = 0.42; pivot.add(blade);
-      const base = x > 0 ? -0.66 : 0.66;
+      pivot.position.set(x, 1.71, zFront - 0.03);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.64, 0.024), MAT.darkMetal);
+      arm.position.y = 0.32; pivot.add(arm);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.52, 0.042), new THREE.MeshStandardMaterial({ color: 0x14181a, roughness: 0.8 }));
+      blade.position.y = 0.36; pivot.add(blade);
+      const base = x > 0 ? 1.51 : -1.51;
       pivot.rotation.z = base;
       g.add(pivot);
-      this.wipers.push({ pivot, base, sign: x > 0 ? 1 : -1 });
+      this.wipers.push({ pivot, base, sign: x > 0 ? -1 : 1 });
     }
     // 挡风玻璃雨滴层
     const rainTex = texRainGlass();
     this.rainTex = rainTex;
-    this.rainGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.2), new THREE.MeshBasicMaterial({
+    this.rainGlass = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1.8, cabW - 0.44), 1.2), new THREE.MeshBasicMaterial({
       map: rainTex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide
     }));
     this.rainGlass.position.set(0, 2.33, zFront + 0.055);
     this.rainGlass.rotation.x = -0.04;
     this.rainGlass.visible = false;
     g.add(this.rainGlass);
-    // 动态水珠层：重力下坠 + 雨刷扫除
+    // 动态水珠层
     const [dc, dx] = cv2d(256, 128);
     this.rainDropCtx = dx;
     this.rainDropTex = toTex(dc);
@@ -781,50 +1611,72 @@ class Train {
     for (let i = 0; i < 42; i++) {
       this.rainDrops.push({
         x: Math.random() * 256, y: Math.random() * 128,
-        r: 0.8 + Math.random() * 2.4, v: 0.5 + Math.random(),
+        r: 0.55 + Math.random() * 0.95, v: 0.5 + Math.random(),
         drift: (Math.random() - 0.5) * 3
       });
     }
-    this.rainDropPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.2), new THREE.MeshBasicMaterial({
+    this.rainDropPlane = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1.8, cabW - 0.44), 1.2), new THREE.MeshBasicMaterial({
       map: this.rainDropTex, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide
     }));
     this.rainDropPlane.position.set(0, 2.33, zFront + 0.06);
     this.rainDropPlane.rotation.x = -0.04;
     this.rainDropPlane.visible = false;
     g.add(this.rainDropPlane);
-    // 驾驶台
-    const desk = pbox(g, 2.58, 0.16, 0.82, deskMat, 0, 1.68, 9.62);
+    // 驾驶台（GoA4 为紧凑隐藏式应急操纵台）
+    const deskW = Math.max(1.9, cabW - 0.28);
+    const deskZ = (goa4 ? 9.90 : 9.72) + dz;
+    const desk = pbox(g, deskW, 0.14, 0.78, deskMat, 0, 1.66, deskZ);
     desk.rotation.x = -0.08;
-    pbox(g, 2.58, 0.5, 0.12, deskMat, 0, 1.4, 9.24);
-    // 台面装饰条
-    pbox(g, 2.5, 0.02, 0.03, MAT.metal, 0, 1.77, 9.2);
-    // 屏幕 1 / 2
+    pbox(g, deskW, 0.5, 0.12, deskMat, 0, 1.39, deskZ - 0.36);
+    pbox(g, deskW - 0.08, 0.02, 0.03, MAT.metal, 0, 1.75, deskZ - 0.40);
+    // 屏幕 1 / 2 / 3（ATP / HMI / TCMS）— 所有屏幕、边框与仪表面板共用同一倾斜坐标系，消除交叉穿模
     const scrMat1 = new THREE.MeshBasicMaterial({ map: this.cabDisplay.t1, toneMapped: false });
     const scrMat2 = new THREE.MeshBasicMaterial({ map: this.cabDisplay.t2, toneMapped: false });
-    // 屏幕组：AC-04 三屏，其余两屏
-    const scrXs = cfg.screens === 3 ? [-0.78, -0.24, 0.3] : [-0.62, 0.02];
-    const scrW = cfg.screens === 3 ? 0.46 : 0.55;
-    const scrH = cfg.screens === 3 ? 0.3 : 0.35;
-    const binW = cfg.screens === 3 ? 1.9 : 1.34;
-    const bin = pbox(g, binW, 0.5, 0.16, darkMat, cfg.screens === 3 ? -0.24 : -0.3, 2.0, 9.63);
-    bin.rotation.x = 0.5;
+    const scrMat3 = new THREE.MeshBasicMaterial({ map: this.cabDisplay.t3, toneMapped: false });
+    const scrXs = (cfg.screens === 3 ? [-0.74, -0.22, 0.30] : [-0.58, 0.02]).map(sx => sx * wScale);
+    const scrW = (cfg.screens === 3 ? 0.44 : 0.52) * wScale;
+    const scrH = cfg.screens === 3 ? 0.27 : 0.31;
+    const binW = (cfg.screens === 3 ? 1.78 : 1.26) * wScale;
+    const podGroup = new THREE.Group();
+    podGroup.position.set(0, 1.92, deskZ - 0.03);
+    podGroup.rotation.x = 0.38;
+    g.add(podGroup);
+    pbox(podGroup, binW, 0.36, 0.10, darkMat, (cfg.screens === 3 ? -0.22 : -0.28) * wScale, 0, 0.04);
     const bezel = new THREE.MeshStandardMaterial({ color: 0x11161a, roughness: 0.6 });
-    const scrMats = [scrMat1, scrMat2, scrMat2];
+    this.cabControls = [];
+    this._cabCtrlMap = Object.create(null);
+    const registerCtrl = (id, label, mesh, baseEmissive = 0.25) => {
+      mesh.userData.cabCtrlId = id;
+      mesh.userData.cabCtrlLabel = label;
+      const entry = { id, label, mesh, baseEmissive };
+      this.cabControls.push(entry);
+      this._cabCtrlMap[id] = entry;
+      return entry;
+    };
+
+    const scrMats = [scrMat1, scrMat2, scrMat3];
     scrXs.forEach((bx, i) => {
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(scrW, scrH), scrMats[i] || scrMat2);
-      scr.position.set(bx, 2.04 - (cfg.screens === 3 ? 0.005 : 0), 9.52);
-      scr.rotation.set(0.5, PI, 0); g.add(scr);
-      pbox(g, scrW + 0.05, scrH + 0.05, 0.02, bezel, bx, 2.045, 9.54).rotation.x = 0.5;
+      scr.position.set(bx, 0, -0.022);
+      scr.rotation.set(0, PI, 0); podGroup.add(scr);
+      pbox(podGroup, scrW + 0.035, scrH + 0.035, 0.014, bezel, bx, 0, -0.012);
+      if (i === scrXs.length - 1) {
+        this.tcmsScreenMesh = scr;
+        registerCtrl('TCMS_SCREEN', 'TCMS 触摸屏（点击切换页签 / 隔离故障）', scr, 0);
+      }
     });
-    // 速度表
+    // 速度表（与仪表面板共面嵌入）
     const speedoMat = new THREE.MeshBasicMaterial({ map: this.cabDisplay.speedTex, toneMapped: false });
-    const speedo = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), speedoMat);
-    speedo.position.set(cfg.speedo * 1.13, 1.9, 9.46); speedo.rotation.set(-PI / 2 + 0.62, 0, 0);
-    g.add(speedo);
+    const speedo = new THREE.Mesh(new THREE.CircleGeometry(0.145 * wScale, 32), speedoMat);
+    speedo.position.set(cfg.speedo * 1.05 * wScale, 0, -0.022);
+    speedo.rotation.set(0, PI, 0);
+    podGroup.add(speedo);
+    pbox(podGroup, 0.32 * wScale, 0.32 * wScale, 0.014, bezel, cfg.speedo * 1.05 * wScale, 0, -0.012);
     // 主控手柄
-    const leverBase = pbox(g, 0.26, 0.12, 0.44, darkMat, cfg.lever * 1.12, 1.78, 9.3);
+    const leverX = cfg.lever * 1.12 * wScale;
+    pbox(g, 0.26, 0.12, 0.44, darkMat, leverX, 1.78, deskZ - 0.32);
     const leverPivot = new THREE.Group();
-    leverPivot.position.set(cfg.lever * 1.12, 1.84, 9.3);
+    leverPivot.position.set(leverX, 1.84, deskZ - 0.32);
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.3, 8), MAT.metal);
     shaft.position.y = 0.15; leverPivot.add(shaft);
     const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.24, 14), new THREE.MeshStandardMaterial({ color: 0x15191c, roughness: 0.55, metalness: 0.25 }));
@@ -835,36 +1687,155 @@ class Train {
     this.leverPivot = leverPivot;
     // 按钮面板
     const bpMat = new THREE.MeshBasicMaterial({ map: texButtonPanel(), toneMapped: false });
-    const bp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), bpMat);
-    bp.position.set(0.86, 1.78, 9.3); bp.rotation.x = -PI / 2 + 0.18;
+    const bp = new THREE.Mesh(new THREE.PlaneGeometry(0.5 * wScale, 0.25), bpMat);
+    bp.position.set(0.86 * wScale, 1.78, deskZ - 0.32); bp.rotation.x = -PI / 2 + 0.18;
     g.add(bp);
+
+    /* ---- 3D 可点击驾驶台实体控件（方向 / 模式 / 双ATO / 车门 / HSCB / 受电弓 / 旁路铅封盖 / 雨刷 / 灯光 / 无线电 / 指差） ---- */
+    const mkBtn = (id, label, px, pz, col, w = 0.068, h = 0.032, shape = 'cyl') => {
+      const geo = shape === 'box' ? new THREE.BoxGeometry(w, h, w) : new THREE.CylinderGeometry(w * 0.5, w * 0.54, h, 14);
+      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.38, metalness: 0.22, emissive: col, emissiveIntensity: 0.35 });
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(px, 1.795, pz);
+      m.rotation.x = -0.08;
+      g.add(m);
+      registerCtrl(id, label, m, 0.35);
+      return m;
+    };
+    const mkKnob = (id, label, px, pz, col) => {
+      const grp = new THREE.Group();
+      grp.position.set(px, 1.79, pz);
+      grp.rotation.x = -0.08;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.02, 14), darkMat);
+      const ptrMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.3, emissive: col, emissiveIntensity: 0.28 });
+      const ptr = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.042, 0.072), ptrMat);
+      ptr.position.y = 0.022;
+      grp.add(base, ptr);
+      g.add(grp);
+      registerCtrl(id, label, ptr, 0.28).pivot = grp;
+      return grp;
+    };
+
+    this._cabReverserKnob = mkKnob('REVERSER', '方向手柄 (前/零/后)', -0.34 * wScale, deskZ - 0.16, 0x90a4ae);
+    this._cabModeKnob = mkKnob('MODE_KNOB', '驾驶模式开关 (OFF/RM/SM/AM/NRM)', -0.52 * wScale, deskZ - 0.16, 0x4fc3f7);
+    this._cabPantoBtn = mkBtn('PANTO_BTN', '升弓 / 降弓高压供电', -0.70 * wScale, deskZ - 0.16, 0xffb020, 0.056);
+    this._cabHscbBtn = mkBtn('HSCB_BTN', 'HSCB 高速断路器复位闭合', -0.84 * wScale, deskZ - 0.16, 0x26c6da, 0.060);
+    this._cabWiperKnob = mkKnob('WIPER_KNOB', '雨刷三档旋钮 (关/间歇/高速)', -0.98 * wScale, deskZ - 0.28, 0xcfd8dc);
+
+    this._cabAtoBtnL = mkBtn('ATO_BTN_L', 'ATO 自动运行启动按钮 (左)', 0.36 * wScale, deskZ - 0.16, 0x2ecc71, 0.060);
+    this._cabAtoBtnR = mkBtn('ATO_BTN_R', 'ATO 自动运行启动按钮 (右)', 0.48 * wScale, deskZ - 0.16, 0x2ecc71, 0.060);
+    this._cabConfirmBtn = mkBtn('DISPATCH_CONFIRM', '发车前指差确认（信号·车门·空隙）', 0.10 * wScale, deskZ - 0.16, 0xa3e635, 0.068, 0.030, 'box');
+    this._cabRadioBtn = mkBtn('RADIO_CALL', '车载无线电呼叫行调台', 0.22 * wScale, deskZ - 0.34, 0x38bdf8, 0.062, 0.032, 'box');
+
+    this._cabDoorOpenL = mkBtn('DOOR_OPEN_L', '开启左侧车门', 0.62 * wScale, deskZ - 0.16, 0x22c55e, 0.056);
+    this._cabDoorOpenR = mkBtn('DOOR_OPEN_R', '开启右侧车门', 0.72 * wScale, deskZ - 0.16, 0x22c55e, 0.056);
+    this._cabDoorClose = mkBtn('DOOR_CLOSE', '关闭客室车门', 0.83 * wScale, deskZ - 0.16, 0xf59e0b, 0.056);
+    this._cabDoorReopen = mkBtn('DOOR_REOPEN', '车门再开闭防夹解锁', 0.94 * wScale, deskZ - 0.16, 0x06b6d4, 0.056);
+
+    this._cabHeadSw = mkBtn('HEADLIGHT_SW', '列车头灯远近光开关', 0.62 * wScale, deskZ - 0.36, 0xfef08a, 0.050, 0.026, 'box');
+    this._cabLampSw = mkBtn('CABLAMP_SW', '司机室顶灯开关', 0.74 * wScale, deskZ - 0.36, 0xfde68a, 0.050, 0.026, 'box');
+
+    // 车门关好旁路旋钮 + 可掀开透明铅封保护盖
+    const bypX = 1.00 * wScale, bypZ = deskZ - 0.34;
+    this._cabDoorBypassKnob = mkKnob('DOOR_BYPASS', '车门关好旁路旋钮（紧急带门动车）', bypX, bypZ, 0xff5a4a);
+    const covPivot = new THREE.Group();
+    covPivot.position.set(bypX, 1.825, bypZ + 0.045);
+    const covMat = new THREE.MeshPhysicalMaterial({ color: 0xffe082, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+    const covMesh = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.012, 0.098), covMat);
+    covMesh.position.set(0, 0.015, -0.045);
+    covPivot.add(covMesh);
+    g.add(covPivot);
+    this._cabBypassCoverPivot = covPivot;
+    registerCtrl('BYPASS_COVER', '车门旁路透明铅封盖（点击掀开/合上）', covMesh, 0.15);
+
     // 紧急制动按钮
+    const ebX = 1.14 * wScale;
     const ebBase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 16), new THREE.MeshStandardMaterial({ color: 0x14181a, roughness: 0.7 }));
-    ebBase.position.set(1.14, 1.8, 9.55); ebBase.rotation.x = -PI / 2 + 0.2; g.add(ebBase);
+    ebBase.position.set(ebX, 1.8, deskZ - 0.07); ebBase.rotation.x = -PI / 2 + 0.2; g.add(ebBase);
     this.ebButton = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.062, 0.05, 16), new THREE.MeshStandardMaterial({ color: 0xc4231f, roughness: 0.35, metalness: 0.2, emissive: 0x5a0d0b, emissiveIntensity: 0.7 }));
-    this.ebButton.position.set(1.14, 1.83, 9.55); this.ebButton.rotation.x = -PI / 2 + 0.2; g.add(this.ebButton);
-    // 对讲机
-    const radio = pbox(g, 0.1, 0.3, 0.18, MAT.darkMetal, 1.4, 2.5, 8.4);
-    const handset = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.26, 0.06), new THREE.MeshStandardMaterial({ color: 0x1b2024, roughness: 0.8 }));
-    handset.position.set(1.33, 2.32, 8.4); handset.rotation.z = 0.16; g.add(handset);
-    // 司机椅
-    const seatMat = new THREE.MeshStandardMaterial({ color: cfg.seat, roughness: 0.9 });
-    pbox(g, 0.58, 0.14, 0.56, seatMat, -0.55, 1.6, 8.02);
-    pbox(g, 0.58, 0.72, 0.12, seatMat, -0.55, 1.98, 7.76);
-    pbox(g, 0.1, 0.4, 0.1, MAT.darkMetal, -0.55, 1.35, 8.02);
-    // 顶灯
-    pbox(g, 0.7, 0.03, 0.18, MAT.lampWarm, 0, 3.46, 8.6);
-    // 时刻表夹板
+    this.ebButton.position.set(ebX, 1.83, deskZ - 0.07); this.ebButton.rotation.x = -PI / 2 + 0.2; g.add(this.ebButton);
+    this._cabEbRestY = 1.83;
+    registerCtrl('EB_BTN', '紧急制动蘑菇自锁按钮', this.ebButton, 0.7);
+    if (!goa4) {
+      // 对讲机 + 司机椅（GoA4 开放式前端不设固定司机座椅）
+      pbox(g, 0.1, 0.3, 0.18, MAT.darkMetal, hw - 0.03, 2.5, 8.15 + dz);
+      const handset = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.26, 0.06), new THREE.MeshStandardMaterial({ color: 0x1b2024, roughness: 0.8, emissive: 0x183042, emissiveIntensity: 0.2 }));
+      handset.position.set(hw - 0.10, 2.32, 8.15 + dz); handset.rotation.z = 0.16; g.add(handset);
+      registerCtrl('RADIO_CALL', '车载无线电台手柄（呼叫行调）', handset, 0.2);
+      const seatMat = new THREE.MeshStandardMaterial({ color: cfg.seat, roughness: 0.85, metalness: 0.05 });
+      const sx = -0.55 * wScale;
+      pushGeo(cabBuckets, seatMat, LRBOX(0.56 * wScale, 0.12, 0.52, 0.035), sx, 1.60, 8.02 + dz);
+      pushGeo(cabBuckets, seatMat, LRBOX(0.52 * wScale, 0.58, 0.11, 0.035), sx, 1.94, 7.77 + dz, -0.06, 0, 0);
+      pushGeo(cabBuckets, seatMat, LRBOX(0.28 * wScale, 0.19, 0.08, 0.03), sx, 2.30, 7.75 + dz);
+      for (const ax of [sx - 0.27 * wScale, sx + 0.27 * wScale]) pushGeo(cabBuckets, darkMat, LRBOX(0.06, 0.05, 0.34, 0.015), ax, 1.76, 7.98 + dz);
+      pushGeo(cabBuckets, MAT.darkMetal, CYL(0.055, 0.36, 12), sx, 1.38, 8.02 + dz);
+      pushGeo(cabBuckets, MAT.darkMetal, CYL(0.18, 0.03, 14), sx, 1.22, 8.02 + dz);
+    }
+    flushGeoBuckets(g, cabBuckets);
+    // 顶灯 + 时刻表夹板 + 内部补光
+    pbox(g, 0.7 * wScale, 0.03, 0.18, MAT.lampWarm, 0, 3.46, 8.6 + dz);
     const clip = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3), new THREE.MeshBasicMaterial({ map: texClipboard(this.line.stations[0]) }));
-    clip.position.set(0.62, 1.78, 9.02); clip.rotation.x = -PI / 2 + 0.1;
+    clip.position.set(0.62 * wScale, 1.78, deskZ - 0.60); clip.rotation.x = -PI / 2 + 0.1;
     g.add(clip);
-    // 内部补光
     const lamp = new THREE.PointLight(0xffe6c8, 12, 4.6, 2);
-    lamp.position.set(-0.2, 3.3, 8.7);
+    lamp.position.set(-0.2, 3.3, zMid);
     g.add(lamp);
-    // 相机安装点
-    this.eyePos = new THREE.Vector3(-0.55, 2.36, 8.42);
+    this.cabLampLight = lamp;
+    // 相机安装点（有司机室车退回真实司机座椅眼位，可直视前窗并自然看到车载屏幕与操纵台；GoA4 位于客室前端安全观景位且避开首排乘客与 SH15 车壳）
+    this.eyePos = new THREE.Vector3(goa4 ? 0 : -0.38 * wScale, goa4 ? 2.34 : 2.32, (goa4 ? 8.96 : 8.54) + dz);
     return { group: g };
+  }
+  syncCabControls(state, hoverId) {
+    if (!state) return;
+    this._wiperMode = state.wiperMode | 0;
+    if (this._cabReverserKnob) {
+      const r = state.reverser != null ? state.reverser : 1;
+      this._cabReverserKnob.rotation.y = r > 0 ? -0.45 : r < 0 ? 0.45 : 0;
+    }
+    if (this._cabModeKnob) {
+      const idx = ['OFF', 'RM', 'SM', 'AM', 'NRM'].indexOf(state.controlMode || (state.ato ? 'AM' : 'SM'));
+      this._cabModeKnob.rotation.y = (idx >= 0 ? idx - 2 : 0) * 0.42;
+    }
+    if (this._cabWiperKnob) {
+      this._cabWiperKnob.rotation.y = ((state.wiperMode | 0) - 1) * 0.55;
+    }
+    if (this._cabBypassCoverPivot) {
+      this._cabBypassCoverPivot.rotation.x = state.doorBypassCoverOpen ? -1.72 : 0;
+    }
+    if (this._cabDoorBypassKnob) {
+      this._cabDoorBypassKnob.rotation.y = state.doorBypass ? 0.55 : -0.45;
+    }
+    if (this.ebButton && this._cabEbRestY != null) {
+      this.ebButton.position.y = state.eb ? this._cabEbRestY - 0.022 : this._cabEbRestY;
+    }
+    if (this.cabLampLight) {
+      this.cabLampLight.intensity = state.cabLampOn ? 24 : 12;
+    }
+    if (this.headSpot) {
+      const on = state.headlightOn !== false;
+      if (!on) {
+        this.headSpot.intensity = 0;
+        if (this.headSpotHigh) this.headSpotHigh.intensity = 0;
+        if (this.headBeamMat) this.headBeamMat.opacity = 0;
+      } else if (this.headBeamMat) {
+        const dayDim = (typeof theme !== 'undefined' && theme && theme.night === false) ? 0.45 : 1;
+        this.headBeamMat.opacity = dayDim < 1 ? 0.012 : 0.042;
+      }
+    }
+    if (this.cabControls) {
+      for (const ctrl of this.cabControls) {
+        const mat = ctrl.mesh && ctrl.mesh.material;
+        if (!mat || !('emissiveIntensity' in mat)) continue;
+        let inten = ctrl.baseEmissive;
+        if (ctrl.id === 'ATO_BTN_L' || ctrl.id === 'ATO_BTN_R') inten = state.ato ? 1.4 : 0.25;
+        else if (ctrl.id === 'HSCB_BTN') inten = state.hscbClosed === false ? 1.6 : 0.35;
+        else if (ctrl.id === 'PANTO_BTN') inten = state.pantoUp === false ? 1.3 : 0.35;
+        else if (ctrl.id === 'EB_BTN') inten = state.eb ? 1.7 : 0.55;
+        else if (ctrl.id === 'DISPATCH_CONFIRM') inten = state.cabCheckConfirmed ? 0.25 : 1.35;
+        if (hoverId && ctrl.id === hoverId) inten += 0.65;
+        mat.emissiveIntensity = inten;
+      }
+    }
   }
   setDoorT(t) {
     t = clamp(t, 0, 1);
@@ -874,84 +1845,135 @@ class Train {
   }
   updateDoorSet(set, t) {
     if (set.sh15) { sh15UpdateDoors(set.sh15, t, this.doorSide); return; }
+    const halfW = ((this.spec && this.spec.carW) || CAR_W) * 0.5;
     const d = this._doorDummy || (this._doorDummy = new THREE.Object3D());
     for (let i = 0; i < set.list.length; i++) {
       const L = set.list[i];
       const openT = L.side === this.doorSide ? t : 0;
       const z = L.off + L.k * (0.36 + 0.705 * openT);
-      d.position.set(L.side * 1.518, 2.105, z);
+      d.position.set(L.side * (halfW + 0.018), 2.105, z);
       d.rotation.set(0, 0, 0);
       d.scale.set(1, 1, 1);
       d.updateMatrix();
       set.mesh.setMatrixAt(i, d.matrix);
-      d.position.set(L.side * 1.489, 2.105, z);
+      d.position.set(L.side * (halfW - 0.011), 2.105, z);
       d.updateMatrix();
       set.panel.setMatrixAt(i, d.matrix);
+      if (set.glass) {
+        d.position.set(L.side * (halfW + 0.003), 2.198, z);
+        d.updateMatrix();
+        set.glass.setMatrixAt(i, d.matrix);
+      }
     }
     set.mesh.instanceMatrix.needsUpdate = true;
     set.panel.instanceMatrix.needsUpdate = true;
+    if (set.glass) set.glass.instanceMatrix.needsUpdate = true;
   }
   buildDoors(g) {
+    const sp = this.spec || { carLen: CAR_LEN };
     const list = [];
     for (const side of [-1, 1]) for (const off of doorOffsetsOf(this.line)) for (const k of [-1, 1]) list.push({ side, off, k });
-    const mat = new THREE.MeshStandardMaterial({ map: texDoorLeaf(), roughness: 0.42, metalness: 0.16, envMapIntensity: 0.9 });
+    const hollow = !!this.isPlayer;
+    const doorBound = new THREE.Sphere(new THREE.Vector3(0, 2.15, 0), sp.carLen * 0.5 + 1.0);
+    const mat = sharedMat('door_leaf_' + (hollow ? 1 : 0), () => new THREE.MeshStandardMaterial({
+      map: texDoorLeaf(hollow), roughness: 0.42, metalness: 0.16, envMapIntensity: 0.9,
+      transparent: false, alphaTest: hollow ? 0.45 : 0
+    }));
     const geo = new THREE.BoxGeometry(0.048, 1.91, 0.715);
     const mesh = new THREE.InstancedMesh(geo, mat, list.length);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.frustumCulled = false;
+    mesh.boundingSphere = doorBound;
+    mesh.frustumCulled = true;
     g.add(mesh);
-    // 内侧饰板（避免车内侧看到外部门贴）
-    const panelMat = new THREE.MeshStandardMaterial({ color: 0xd8dddd, roughness: 0.72, metalness: 0.05, emissive: new THREE.Color('#3a3f40'), emissiveIntensity: 0.10 });
+    // 内侧车门饰板（带镂空观察窗、橡胶防夹条与禁止倚靠标志）+ 中间透明玻璃层
+    const panelMat = sharedMat('door_inner_panel', () => new THREE.MeshStandardMaterial({
+      map: texDoorInnerLeaf(), roughness: 0.68, metalness: 0.08,
+      emissive: new THREE.Color('#34393b'), emissiveIntensity: 0.10,
+      transparent: false, alphaTest: 0.45
+    }));
     const panel = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 1.89, 0.7), panelMat, list.length);
     panel.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    panel.frustumCulled = false;
+    panel.boundingSphere = doorBound;
+    panel.frustumCulled = true;
     g.add(panel);
-    const set = { mesh, list, panel };
+    let glass = null;
+    if (hollow) {
+      const glassMat = MAT.psdGlass || sharedMat('door_win_glass', () => new THREE.MeshPhysicalMaterial({
+        color: 0xaad3e2, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false
+      }));
+      glass = new THREE.InstancedMesh(new THREE.BoxGeometry(0.01, 0.83, 0.46), glassMat, list.length);
+      glass.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      glass.boundingSphere = doorBound;
+      glass.frustumCulled = true;
+      g.add(glass);
+    }
+    const set = { mesh, list, panel, glass };
     this.doorSets.push(set);
     this.updateDoorSet(set, 0);
   }
   /* 轻量内饰：只有地板、顶板、两条灯带与内壁。目的是「从外面看进来不是空壳」，
      同时把每节车的网格数压到个位数。 */
-  buildLiteInterior(g, isLead) {
+  buildLiteInterior(g, isLead, trimEnds) {
     const M = intMats(this.line);
-    const z0 = -11.15, z1 = isLead ? 6.85 : 11.15;
+    const sp = this.spec || { carLen: CAR_LEN, carW: CAR_W, goa4: false };
+    const L = sp.carLen || CAR_LEN, W = sp.carW || CAR_W;
+    const halfL = L * 0.5, halfW = W * 0.5, innerW = W - 0.30;
+    const z0 = trimEnds ? -(halfL - 2.3) : -(halfL - 0.25);
+    const leadMaxZ1 = isLead ? (sp.goa4 ? (halfL - 2.65) : (halfL - 4.55)) : (halfL - 0.85);
+    const z1 = trimEnds ? Math.min(halfL - 2.3, leadMaxZ1) : leadMaxZ1;
     const len = z1 - z0, zc = (z0 + z1) / 2;
+    const wallW = trimEnds ? len : L;
+    const wallX = trimEnds ? (halfW - 0.06) : (halfW - 0.032);
     const yF = 1.15;
     for (const side of [-1, 1]) {
       const wmat = side < 0 ? M.wallL : M.wallR;
-      const wg = new THREE.Mesh(new THREE.PlaneGeometry(CAR_LEN, 2.85), wmat);
-      wg.position.set(side * 1.468, 2.42, 0);
+      const wg = new THREE.Mesh(new THREE.PlaneGeometry(wallW, 2.85), wmat);
+      wg.position.set(side * wallX, 2.42, 0);
       wg.rotation.y = side > 0 ? -PI / 2 : PI / 2;
+      wg.userData.liteInt = true;
       g.add(wg);
     }
-    pbox(g, 2.7, 0.06, len, M.floor, 0, yF, zc);
-    pbox(g, 2.7, 0.05, len, M.ceil, 0, 3.44, zc);
-    pbox(g, 0.16, 0.035, len - 0.8, MAT.strip, -0.62, 3.405, zc);
-    pbox(g, 0.16, 0.035, len - 0.8, MAT.strip, 0.62, 3.405, zc);
+    const stripX = Math.min(0.62, innerW * 0.23);
+    const mkL = (w, h, d, m, x, y, z) => { const bx = pbox(g, w, h, d, m, x, y, z); bx.userData.liteInt = true; };
+    mkL(innerW, 0.06, len, M.floor, 0, yF, zc);
+    mkL(innerW, 0.05, len, M.ceil, 0, 3.44, zc);
+    mkL(0.16, 0.035, Math.max(1, len - 0.8), M.stripSoft, -stripX, 3.405, zc);
+    mkL(0.16, 0.035, Math.max(1, len - 0.8), M.stripSoft, stripX, 3.405, zc);
     this._liteInterior = true;
   }
 
   /* 把轻量内饰升级为完整内饰（座椅 + 乘客）。只对「玩家可能看得到」的 AI 车调用。 */
-  ensureFullInterior() {
+  ensureFullInterior(opts = {}) {
     if (!this._liteInterior || this._fullInterior) return false;
     this._fullInterior = true;
     this._liteInterior = false;
+    const isSH15 = !!(this.line && this.line.model === 'SH15');
+    const L = (this.spec && this.spec.carLen) || CAR_LEN;
     this.cars.forEach((car, i) => {
       const g = car.group;
       /* 清掉轻量内饰留下的内壁/地板/顶板/灯带（靠标记识别） */
       const kill = [];
       g.traverse(o => { if (o.userData && o.userData.liteInt) kill.push(o); });
-      /* 旧版本没有标记，用几何特征兜底：内壁 Plane(22.8×2.85) 且贴图为车内贴图 */
+      /* 旧版本没有标记，用几何特征兜底：内壁 Plane 且贴图为车内贴图 */
       g.traverse(o => {
         if (!o.isMesh || !o.geometry) return;
         const p = o.geometry.parameters;
-        if (o.geometry.type === 'PlaneGeometry' && p && Math.abs(p.width - CAR_LEN) < 0.01 && Math.abs(p.height - 2.85) < 0.01) kill.push(o);
+        if (o.geometry.type === 'PlaneGeometry' && p && Math.abs(p.width - L) < 0.05 && Math.abs(p.height - 2.85) < 0.05) kill.push(o);
       });
       kill.forEach(o => { if (o.parent) o.parent.remove(o); });
-      this.buildInterior(g, i === 0);
-      const pax = this.buildCarPassengers(g, i === 0, i);
+      if (isSH15) {
+        const ds = this.doorSets[i];
+        if (ds && ds.sh15) {
+          sh15AddInterior(g, i, this.carCount, ds.sh15);
+          this.updateDoorSet(ds, this.doorT || 0);
+        }
+      } else {
+        this.buildInterior(g, i === 0);
+      }
+      const pax = this.buildCarPassengers(g, i === 0, i, opts);
       car.seatSpots = pax.seatSpots;
       car.passengerCount = pax.count;
+      car.paxGroup = pax.paxGroup;
       mergeLocalBoxes(g);
     });
     return true;
@@ -959,85 +1981,214 @@ class Train {
 
   buildInterior(g, isLead) {
     const M = intMats(this.line);
-    const z0 = -11.15, z1 = isLead ? 6.85 : 11.15;
-    const len = z1 - z0, zc = (z0 + z1) / 2;
+    const sp = this.spec || { carLen: CAR_LEN, carW: CAR_W, goa4: false };
+    const L = sp.carLen || CAR_LEN, W = sp.carW || CAR_W;
+    const halfL = L * 0.5, halfW = W * 0.5, wScale = W / 3.0;
+    const floorW = W - 0.26;
+    const z0 = -(halfL - 0.25), z1 = isLead ? (sp.goa4 ? (halfL - 2.65) : (halfL - 4.55)) : (halfL - 0.85);
+    const len = Math.max(4.0, z1 - z0), zc = (z0 + z1) / 2;
     const yF = 1.15;
-    // 内壁（带窗洞）
+    const buckets = new Map();
+
+    // 内壁（带窗洞与线路细装饰腰带）
     for (const side of [-1, 1]) {
       const wmat = side < 0 ? M.wallL : M.wallR;
-      const wg = new THREE.Mesh(new THREE.PlaneGeometry(CAR_LEN, 2.85), wmat);
-      wg.position.set(side * 1.468, 2.42, 0);
+      const wg = new THREE.Mesh(new THREE.PlaneGeometry(L, 2.85), wmat);
+      wg.position.set(side * (halfW - 0.032), 2.42, 0);
       wg.rotation.y = side > 0 ? -PI / 2 : PI / 2;
       g.add(wg);
     }
-    // 地板 / 顶板
-    pbox(g, 2.7, 0.06, len, M.floor, 0, yF, zc);
-    pbox(g, 2.7, 0.05, len, M.ceil, 0, 3.44, zc);
-    // 顶灯带
-    pbox(g, 0.16, 0.035, len - 0.8, MAT.strip, -0.62, 3.405, zc);
-    pbox(g, 0.16, 0.035, len - 0.8, MAT.strip, 0.62, 3.405, zc);
-    // 长条座椅（两侧，门区断开）
-    /* 长条座椅：原来只是两块平板（坐面 + 靠背），没有任何分格与结构，
-       远看像悬空的黑色板。真实地铁纵向长椅是：
-         不锈钢骨架 + 玻璃钢坐垫（每 0.62 m 一格，格间有缝）+ 靠背带弧度 + 底部支腿。
-       这里补齐：坐垫分格、靠背上沿收边、座椅下的不锈钢支腿与横梁、坐面下的裙板。 */
+
+    // 地板底板 + 防滑安全地胶
+    pbox(g, floorW, 0.056, len, M.floor, 0, yF - 0.002, zc);
+    const floorSkin = new THREE.Mesh(new THREE.PlaneGeometry(floorW, len), isLead ? M.floorLead : M.floorMid);
+    floorSkin.position.set(0, yF + 0.028, zc);
+    floorSkin.rotation.x = -PI / 2;
+    g.add(floorSkin);
+
+    // 三段式现代地铁拱顶天花板 + 中央空调微孔送风带 + 两侧漫反射灯槽
+    pushGeo(buckets, M.ceil, LRBOX(1.10 * wScale, 0.032, len, 0.01), 0, 3.516, zc);
+    const acStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.62 * wScale, len - 0.6), M.acGrille);
+    acStrip.position.set(0, 3.496, zc);
+    acStrip.rotation.x = PI / 2;
+    g.add(acStrip);
+    for (const side of [-1, 1]) {
+      pushGeo(buckets, M.ceil, LRBOX(0.68 * wScale, 0.028, len, 0.01), side * 0.82 * wScale, 3.428, zc, 0, 0, -side * 0.28);
+      pushGeo(buckets, M.stripSoft, LRBOX(0.16 * wScale, 0.022, len - 0.7, 0.006), side * 0.76 * wScale, 3.408, zc, 0, 0, -side * 0.28);
+      pushGeo(buckets, M.darkTrim, LRBOX(0.035, 0.028, len - 0.5, 0.006), side * 0.65 * wScale, 3.438, zc, 0, 0, -side * 0.28);
+      pushGeo(buckets, M.alum, LRBOX(0.42 * wScale, 0.035, len, 0.01), side * (halfW - 0.23), 3.31, zc, 0, 0, -side * 0.14);
+    }
+    const ceilRibGeo = VAULT_RIB(Math.max(1.8, W - 0.36), 0.23, 0.034, 0.036, 14);
+    const downBezelGeo = CYL(0.115, 0.024, 14);
+    const downGlowGeo = CYL(0.085, 0.018, 14);
+    for (let rz = z0 + 1.4; rz <= z1 - 0.8; rz += 2.2) {
+      pushGeo(buckets, M.alum, ceilRibGeo, 0, 3.285, rz);
+      if (Math.abs((rz - z0) % 4.4 - 1.4) < 1.1) {
+        pushGeo(buckets, M.darkTrim, downBezelGeo, 0, 3.495, rz);
+        pushGeo(buckets, M.stripSoft, downGlowGeo, 0, 3.489, rz);
+      }
+    }
+
+    // 立体车门区：门内框护柱 + 铝防滑门槛 + 门眉斜罩 + LCD 动态路线图显示屏
+    const doorJambGeo = LRBOX(0.055, 1.94, 0.065, 0.014);
+    const doorSillGeo = LRBOX(0.09, 0.022, 1.42, 0.006);
+    const hoodGeo = LRBOX(0.13, 0.27, 1.46, 0.024);
+    const lcdFrameGeo = LRBOX(0.038, 0.215, 1.22, 0.014);
+    const lcdLightGeo = LRBOX(0.045, 0.036, 0.12, 0.01);
+    const lcdScreenPs = [];
+    for (const dz of doorOffsetsOf(this.line)) {
+      if (dz > z1 - 0.5 || dz < z0 + 0.5) continue;
+      for (const side of [-1, 1]) {
+        for (const ks of [-1, 1]) {
+          pushGeo(buckets, M.alum, doorJambGeo, side * (halfW - 0.055), yF + 0.98, dz + ks * 0.725);
+        }
+        pushGeo(buckets, M.alum, doorSillGeo, side * (halfW - 0.10), yF + 0.032, dz);
+        pushGeo(buckets, M.darkTrim, hoodGeo, side * (halfW - 0.10), 3.165, dz, 0, 0, side * 0.12);
+        pushGeo(buckets, M.darkTrim, lcdFrameGeo, side * (halfW - 0.145), 3.16, dz);
+        pushGeo(buckets, M.doorWarn, lcdLightGeo, side * (halfW - 0.15), 3.29, dz);
+        lcdScreenPs.push({ x: side * (halfW - 0.167), y: 3.16, z: dz, ry: side > 0 ? -PI / 2 : PI / 2 });
+      }
+    }
+    lcdScreenPs.forEach(p => pplane(g, 1.14, 0.17, M.doorLcd, p.x, p.y, p.z, p.ry));
+
+    // 长条座椅（按车型门间距自动计算不挡门的座椅区段，窄体 C/APM 自动缩放宽度）
     const SEAT_PITCH = 0.62;
-    const seats = [[3.45, 6.85], [-6.85, -3.45], [8.3, 10.95], [-10.95, -8.3]];
+    const doorsSorted = doorOffsetsOf(this.line).slice().sort((a, b) => a - b);
+    const seats = [];
+    let seatCur = z0 + 0.15;
+    for (const dd of doorsSorted) {
+      const segEnd = Math.min(z1 - 0.10, dd - 0.88);
+      if (segEnd - seatCur >= 1.1) seats.push([seatCur, segEnd]);
+      seatCur = Math.max(seatCur, dd + 0.88);
+    }
+    if ((z1 - 0.15) - seatCur >= 1.1) seats.push([seatCur, z1 - 0.15]);
+
+    const seatX = Math.max(0.76, halfW - 0.38);
+    const backX = halfW - 0.18;
+    const poleX = Math.max(0.56, halfW - 0.59);
+    const railX = Math.max(0.42, poleX - 0.27);
+    const legGeo = CYL(0.022, 0.36, 10);
+    const legBaseGeo = CYL(0.042, 0.022, 10);
+    const poleGeo = CYL(0.020, 2.22, 10);
+    const poleCollarGeo = CYL(0.042, 0.024, 10);
+    const windArmGeo = CYL(0.018, 0.42 * wScale, 8);
+    const elbowGeo = new THREE.TorusGeometry(0.075, 0.018, 6, 8, PI / 2);
+    const windscreenPs = [];
     for (const side of [-1, 1]) {
       for (const [a, b] of seats) {
         if (b > z1 - 0.1 || a < z0 + 0.1) continue;
-        const L = b - a, c = (a + b) / 2;
-        /* 座椅骨架横梁（不锈钢） */
-        pbox(g, 0.46, 0.05, L, MAT.metal, side * 1.12, yF + 0.36, c);
-        /* 坐垫：按 0.62 m 分格，格间留 3 cm 缝 */
-        const nSeat = Math.max(1, Math.round(L / SEAT_PITCH));
-        const pitch = L / nSeat;
+        const SL = b - a, c = (a + b) / 2;
+        pushGeo(buckets, M.chrome, LRBOX(0.36 * wScale, 0.045, SL - 0.04, 0.015), side * seatX, yF + 0.36, c);
+        const nSeat = Math.max(1, Math.round(SL / SEAT_PITCH));
+        const pitch = SL / nSeat;
+        const seatPadGeo = LRBOX(0.42 * wScale, 0.095, pitch - 0.028, 0.032, 2);
+        const backPadGeo = LRBOX(0.095, 0.48, pitch - 0.028, 0.03, 2);
+        const priIdx = a > 0 ? 0 : nSeat - 1;
         for (let k = 0; k < nSeat; k++) {
           const sz = a + (k + 0.5) * pitch;
-          pbox(g, 0.42, 0.10, pitch - 0.03, M.seat, side * 1.12, yF + 0.44, sz);
+          const smat = k === priIdx ? M.seatPriority : M.seat;
+          pushGeo(buckets, smat, seatPadGeo, side * seatX, yF + 0.44, sz);
+          pushGeo(buckets, smat, backPadGeo, side * backX, yF + 0.72, sz, 0, 0, side * 0.06);
         }
-        /* 靠背：下段竖直 + 上段微前倾，上沿有不锈钢收边 */
-        pbox(g, 0.10, 0.46, L, M.seat, side * 1.31, yF + 0.72, c);
-        const backTop = pbox(g, 0.09, 0.12, L, M.seat, side * 1.285, yF + 0.99, c);
-        backTop.rotation.z = side * 0.18;
-        pbox(g, 0.06, 0.035, L, MAT.metal, side * 1.255, yF + 1.05, c);
-        /* 座椅下的不锈钢支腿（每 2 m 一根）与裙板 */
-        const nLeg = Math.max(2, Math.round(L / 2));
+        pushGeo(buckets, M.alum, LRBOX(0.075, 0.042, SL - 0.02, 0.016), side * (backX - 0.04), yF + 1.00, c);
+        const nLeg = Math.max(2, Math.round(SL / 1.7));
         for (let k = 0; k <= nLeg; k++) {
-          const sz = a + (k / nLeg) * L;
-          pbox(g, 0.055, 0.36, 0.055, MAT.metal, side * 1.16, yF + 0.18, sz);
-          pbox(g, 0.30, 0.035, 0.05, MAT.metal, side * 1.24, yF + 0.02, sz);
+          const sz = a + 0.12 + (k / nLeg) * (SL - 0.24);
+          pushGeo(buckets, M.chrome, legGeo, side * (seatX + 0.02), yF + 0.20, sz);
+          pushGeo(buckets, M.chrome, legBaseGeo, side * (seatX + 0.02), yF + 0.03, sz);
+        }
+        const clampGeo = LRBOX(0.042, 0.056, 0.036, 0.01);
+        for (const ezSeat of [a + 0.03, b - 0.03]) {
+          pushGeo(buckets, M.chrome, poleGeo, side * poleX, yF + 1.15, ezSeat);
+          pushGeo(buckets, M.chrome, poleCollarGeo, side * poleX, yF + 0.036, ezSeat);
+          pushGeo(buckets, M.chrome, poleCollarGeo, side * poleX, 3.28, ezSeat);
+          pushGeo(buckets, M.chrome, windArmGeo, side * seatX, yF + 1.34, ezSeat, 0, 0, PI / 2);
+          pushGeo(buckets, M.chrome, elbowGeo, side * (poleX + 0.075), yF + 1.265, ezSeat, 0, side > 0 ? 0 : PI, 0);
+          pushGeo(buckets, M.chrome, clampGeo, side * (poleX + 0.03), yF + 0.56, ezSeat);
+          pushGeo(buckets, M.chrome, clampGeo, side * (poleX + 0.03), yF + 1.10, ezSeat);
+          windscreenPs.push({ x: side * seatX, y: yF + 0.86, z: ezSeat });
         }
       }
-      // 座椅下部裙板（车门区断开，这里用整段即可，被座椅挡住看不见）
-      pbox(g, 0.1, 0.30, len - 3.6, M.panel, side * 1.36, yF + 0.15, zc);
-      // 扶手（顶棚纵向）+ 竖直扶手立柱
-      pbox(g, 0.035, 0.035, len - 2.2, MAT.metal, side * 0.52, 2.86, zc);
-    }
-    // 立柱
-    for (const z of [-4.9, 4.9, -9.7, 9.7]) {
-      if (z > z1 - 0.5 || z < z0 + 0.5) continue;
-      for (const side of [-1, 1]) {
-        pbox(g, 0.05, 2.28, 0.05, MAT.metal, side * 0.92, yF + 1.14, z);
+      pushGeo(buckets, M.panel, LRBOX(0.08, 0.29, Math.max(1, len - 3.6), 0.015), side * (halfW - 0.13), yF + 0.16, zc);
+      pushGeo(buckets, M.chrome, CYL(0.018, Math.max(1, len - 1.8), 10), side * railX, 3.165, zc, PI / 2, 0, 0);
+      for (let hz = z0 + 1.3; hz <= z1 - 1.3; hz += 2.3) {
+        pushGeo(buckets, M.chrome, CYL(0.015, 0.34, 8), side * (railX + 0.06), 3.30, hz, 0, 0, -side * 0.36);
+        pushGeo(buckets, M.alum, poleCollarGeo, side * (railX + 0.12), 3.43, hz, 0, 0, -side * 0.28);
       }
     }
-    // 车门上方到站显示屏
-    for (const z of doorOffsetsOf(this.line)) {
-      if (z > z1 - 0.6 || z < z0 + 0.6) continue;
-      pbox(g, 0.9, 0.22, 0.03, M.lcd, 0, 3.05, z);
+    elbowGeo.dispose();
+
+    const wsGeos = [];
+    const wsTpl = new THREE.BoxGeometry(0.36 * wScale, 0.90, 0.010);
+    for (const wp of windscreenPs) {
+      const wg2 = wsTpl.clone();
+      wg2.translate(wp.x, wp.y, wp.z);
+      wsGeos.push(wg2);
     }
+    wsTpl.dispose();
+    if (wsGeos.length) {
+      const wsMerged = BufferGeometryUtils.mergeGeometries(wsGeos, false);
+      if (wsMerged) {
+        const wm = new THREE.Mesh(wsMerged, M.windscreen);
+        wm.matrixAutoUpdate = false;
+        g.add(wm);
+        wsGeos.forEach(gg => gg.dispose());
+      }
+    }
+
+    const clipGeo = LRBOX(0.040, 0.048, 0.048, 0.01);
+    const strapGeo = LRBOX(0.012, 0.175, 0.028, 0.004);
+    const gripBarGeo = LRBOX(0.018, 0.020, 0.120, 0.009);
+    const gripSideGeo = LRBOX(0.016, 0.112, 0.016, 0.006);
+    for (const side of [-1, 1]) {
+      for (const [a, b] of seats) {
+        if (b > z1 - 0.1 || a < z0 + 0.1) continue;
+        for (let hz = a + 0.38; hz <= b - 0.38; hz += 0.62) {
+          pushGeo(buckets, M.alum, clipGeo, side * railX, 3.165, hz);
+          pushGeo(buckets, M.strap, strapGeo, side * railX, 3.072, hz);
+          pushGeo(buckets, M.grip, gripBarGeo, side * railX, 2.895, hz);
+          pushGeo(buckets, M.grip, gripSideGeo, side * railX, 2.948, hz - 0.027, 0.48, 0, 0);
+          pushGeo(buckets, M.grip, gripSideGeo, side * railX, 2.948, hz + 0.027, -0.48, 0, 0);
+        }
+      }
+    }
+
+    flushGeoBuckets(g, buckets);
   }
-  /* 车厢内乘客：纵向长椅坐姿乘客 + 立柱旁站姿乘客 + 空余可就座座位点 */
-  buildCarPassengers(g, isLead, carIdx) {
+  buildCarPassengers(g, isLead, carIdx, opts) {
     const PM = paxMats();
+    const PG = PM.geo;
+    const sp = this.spec || { carLen: CAR_LEN, carW: CAR_W, goa4: false };
+    const L = sp.carLen || CAR_LEN, W = sp.carW || CAR_W;
+    const halfL = L * 0.5, halfW = W * 0.5, wScale = W / 3.0;
     const isSh15 = !!(this.line && this.line.model === 'SH15');
     const yF = 1.15;
-    const z1 = isLead ? 6.85 : 11.15;
-    const benchSegs = isSh15
-      ? [[-7.6, -6.1], [-3.0, -1.5], [1.5, 3.0], [6.1, 7.6]]
-      : [[-10.4, -8.5], [-6.5, -3.7], [3.7, 6.5], [8.5, 10.4]];
+    const z0 = -(halfL - 0.25);
+    const z1 = isSh15 ? (isLead ? 6.85 : 11.15) : (isLead ? (sp.goa4 ? (halfL - 2.65) : (halfL - 4.55)) : (halfL - 0.85));
+    const doorsSorted = doorOffsetsOf(this.line).slice().sort((a, b) => a - b);
+    const benchSegs = [];
+    if (isSh15) {
+      benchSegs.push([-7.6, -6.1], [-3.0, -1.5], [1.5, 3.0], [6.1, 7.6]);
+    } else {
+      let cur = z0 + 0.35;
+      for (const dd of doorsSorted) {
+        const segEnd = Math.min(z1 - 0.25, dd - 0.95);
+        if (segEnd - cur >= 1.1) benchSegs.push([cur, segEnd]);
+        cur = Math.max(cur, dd + 0.95);
+      }
+      if ((z1 - 0.25) - cur >= 1.1) benchSegs.push([cur, z1 - 0.25]);
+    }
+    const prof = carLoadProfile(opts && opts.clock != null ? opts.clock : (typeof G !== 'undefined' ? G.clock : 8 * 3600), !!(opts && opts.surge));
     const seatSpots = [];
+    const buckets = new Map();
+    const paxGroup = new THREE.Group();
+    paxGroup.name = 'car-pax';
+    paxGroup.userData.noMerge = true;
+    g.add(paxGroup);
     let seated = 0, standing = 0, slotIdx = 0;
+    const seatBodyX = Math.max(0.72, halfW - 0.32);
+    const seatFrontX = Math.max(0.76, halfW - 0.38) - 0.21 * wScale;
+    const calfAbsX = Math.min(seatBodyX - 0.34, seatFrontX - 0.065);
 
     for (const side of [-1, 1]) {
       for (const [za, zb] of benchSegs) {
@@ -1047,55 +2198,110 @@ class Train {
         for (let s = 0; s < nSlots; s++) {
           const sz = za + (s + 0.5) * step;
           slotIdx++;
-          const occupy = ((carIdx * 13 + slotIdx * 7 + (side > 0 ? 3 : 0)) % 10) < 5;
+          const hash = ((carIdx * 13 + slotIdx * 7 + (side > 0 ? 3 : 0)) % 20) / 20;
+          const occupy = hash < prof.seatRate;
           if (!occupy) {
-            seatSpots.push({ x: side * 1.02, z: +sz.toFixed(2), side });
+            seatSpots.push({ x: side * (seatBodyX - 0.16), z: +sz.toFixed(2), side });
             continue;
           }
           seated++;
           const coat = PM.coats[(carIdx + slotIdx) % PM.coats.length];
           const pants = PM.pants[(carIdx + slotIdx) % PM.pants.length];
-          // 坐姿：上身靠背、大腿平置座面、小腿垂至车厢地板、双手置于膝上/看手机
-          pbox(g, 0.22, 0.48, 0.36, coat, side * 1.18, yF + 0.80, sz);
-          pbox(g, 0.14, 0.34, 0.10, coat, side * 1.15, yF + 0.78, sz - 0.20);
-          pbox(g, 0.14, 0.34, 0.10, coat, side * 1.15, yF + 0.78, sz + 0.20);
-          pbox(g, 0.24, 0.09, 0.09, coat, side * 0.99, yF + 0.60, sz - 0.14);
-          pbox(g, 0.24, 0.09, 0.09, coat, side * 0.99, yF + 0.60, sz + 0.14);
-          pbox(g, 0.38, 0.13, 0.33, pants, side * 1.03, yF + 0.49, sz);
-          pbox(g, 0.13, 0.44, 0.13, pants, side * 0.86, yF + 0.24, sz - 0.09);
-          pbox(g, 0.13, 0.44, 0.13, pants, side * 0.86, yF + 0.24, sz + 0.09);
-          pbox(g, 0.19, 0.07, 0.13, MAT.darkMetal, side * 0.81, yF + 0.04, sz - 0.09);
-          pbox(g, 0.19, 0.07, 0.13, MAT.darkMetal, side * 0.81, yF + 0.04, sz + 0.09);
-          pbox(g, 0.20, 0.22, 0.20, PM.skin, side * 1.15, yF + 1.16, sz);
-          pbox(g, 0.21, 0.10, 0.21, PM.hair, side * 1.16, yF + 1.24, sz);
-          if ((slotIdx + carIdx) % 3 === 0) {
-            pbox(g, 0.03, 0.10, 0.07, MAT.strip, side * 0.88, yF + 0.69, sz);
+          const hasPhone = (slotIdx + carIdx) % 3 === 0;
+          const hasBag = (slotIdx + carIdx) % 4 === 1;
+          pushGeo(buckets, coat, PG.torso, side * seatBodyX, yF + 0.835, sz, 0, 0, -side * 0.10);
+          pushGeo(buckets, PM.skin, PG.head, side * (seatBodyX - 0.025), yF + 1.225, sz, 0, 0, hasPhone ? side * 0.22 : 0);
+          pushGeo(buckets, PM.hair, PG.hair, side * (seatBodyX - 0.02), yF + 1.235, sz, 0, 0, hasPhone ? side * 0.22 : -side * 0.08);
+          for (const zs of [-1, 1]) {
+            pushGeo(buckets, coat, PG.upperArm, side * (seatBodyX - 0.04), yF + 0.855, sz + zs * 0.185, 0, 0, side * 0.28);
+            pushGeo(buckets, coat, PG.foreArm, side * (seatBodyX - 0.19), yF + 0.715, sz + zs * 0.125, 0, 0, PI / 2 - side * 0.22);
+            // 大腿底面 yF+0.491 贴合座垫顶面 yF+0.4875，小腿位于座垫前缘外侧 6.5cm，避免穿模
+            pushGeo(buckets, pants, PG.thigh, side * (seatBodyX - 0.20), yF + 0.555, sz + zs * 0.095, 0, 0, PI / 2);
+            pushGeo(buckets, pants, PG.calf, side * calfAbsX, yF + 0.295, sz + zs * 0.095);
+            pushGeo(buckets, PM.shoes, PG.shoe, side * (calfAbsX - 0.03), yF + 0.055, sz + zs * 0.095);
+          }
+          if (hasPhone) {
+            pushGeo(buckets, PM.phone, PG.phone, side * (seatBodyX - 0.29), yF + 0.765, sz, 0, 0, side * 0.42);
+          } else if (hasBag) {
+            pushGeo(buckets, PM.bag, PG.bag, side * (seatBodyX - 0.22), yF + 0.705, sz, 0, 0, side * 0.12);
           }
         }
       }
     }
 
-    // 站姿乘客（靠侧扶手立柱站立，留出中央过道 x∈[-0.36,0.36] 供玩家穿行）
-    const standSpots = [
-      { x: -0.48, z: -4.85 },
-      { x: 0.48, z: -0.35 },
-      { x: -0.48, z: 4.65 }
-    ];
+    // 站姿乘客（缩放横向/纵向站位适配 C 型窄体与 APM 短车厢）
+    const dOffsets = doorOffsetsOf(this.line);
+    const lScale = L / 22.8;
+    const rawStands = isSh15
+      ? [
+          { x: -0.68, z: -6.16 }, { x: 0.68, z: -2.94 }, { x: -0.68, z: 2.94 }, { x: 0.68, z: 6.16 },
+          { x: 0.56, z: -7.1 }, { x: -0.54, z: -4.8 }, { x: 0.52, z: -1.6 }, { x: -0.56, z: 1.6 },
+          { x: 0.56, z: 4.8 }, { x: -0.52, z: 7.0 }, { x: 0.16, z: -5.4 }, { x: -0.18, z: 0.0 }, { x: 0.18, z: 5.4 }
+        ]
+      : [
+          { x: -0.68 * wScale, z: -6.78 * lScale }, { x: 0.68 * wScale, z: -3.52 * lScale }, { x: -0.68 * wScale, z: 3.52 * lScale }, { x: 0.68 * wScale, z: 6.78 * lScale },
+          { x: 0.56 * wScale, z: -9.6 * lScale }, { x: -0.54 * wScale, z: -5.2 * lScale }, { x: 0.52 * wScale, z: -0.4 * lScale }, { x: -0.54 * wScale, z: 0.8 * lScale },
+          { x: 0.56 * wScale, z: 5.2 * lScale }, { x: -0.52 * wScale, z: 9.4 * lScale }, { x: 0.18 * wScale, z: -6.1 * lScale }, { x: -0.20 * wScale, z: -2.1 * lScale },
+          { x: 0.20 * wScale, z: 2.1 * lScale }, { x: -0.18 * wScale, z: 6.1 * lScale }
+        ];
+    const standSpots = rawStands.filter((sp, k) => {
+      if (sp.z > z1 - 0.8) return false;
+      if (!dOffsets.every(dz => Math.abs(sp.z - dz) > 0.92)) return false;
+      const hash = ((carIdx * 7 + k * 11 + 5) % 20) / 20;
+      return hash < prof.standRate;
+    });
     standSpots.forEach((sp, k) => {
-      if (sp.z > z1 - 0.8) return;
       standing++;
+      const s = Math.sign(sp.x) || 1;
       const coat = PM.coats[(carIdx * 3 + k + 2) % PM.coats.length];
       const pants = PM.pants[(carIdx + k) % PM.pants.length];
-      pbox(g, 0.24, 0.56, 0.34, coat, sp.x, yF + 1.08, sp.z);
-      pbox(g, 0.11, 0.46, 0.11, coat, sp.x, yF + 1.04, sp.z - 0.21);
-      pbox(g, 0.11, 0.46, 0.11, coat, sp.x, yF + 1.04, sp.z + 0.21);
-      pbox(g, 0.14, 0.74, 0.14, pants, sp.x, yF + 0.41, sp.z - 0.09);
-      pbox(g, 0.14, 0.74, 0.14, pants, sp.x, yF + 0.41, sp.z + 0.09);
-      pbox(g, 0.20, 0.22, 0.20, PM.skin, sp.x, yF + 1.49, sp.z);
-      pbox(g, 0.21, 0.10, 0.21, PM.hair, sp.x, yF + 1.57, sp.z);
+      const phonePose = (carIdx + k) % 2 === 1;
+      pushGeo(buckets, coat, PG.torso, sp.x, yF + 1.09, sp.z);
+      pushGeo(buckets, PM.skin, PG.head, sp.x, yF + 1.505, sp.z, 0, 0, phonePose ? s * 0.20 : 0);
+      pushGeo(buckets, PM.hair, PG.hair, sp.x, yF + 1.515, sp.z, 0, 0, phonePose ? s * 0.20 : -s * 0.05);
+      if (phonePose) {
+        // 姿态 B：双手持手机微低头阅读（面向通道中心）
+        for (const zs of [-1, 1]) {
+          pushGeo(buckets, coat, PG.upperArm, sp.x - s * 0.04, yF + 1.15, sp.z + zs * 0.19, 0, 0, -s * 0.30);
+          pushGeo(buckets, coat, PG.foreArm, sp.x - s * 0.16, yF + 1.08, sp.z + zs * 0.11, 0, 0, PI / 2 - s * 0.25);
+        }
+        pushGeo(buckets, PM.phone, PG.phone, sp.x - s * 0.25, yF + 1.14, sp.z, 0, 0, -s * 0.45);
+      } else {
+        // 姿态 A：一手自然垂落，另一手于胸肩高度侧伸握持座椅端头竖向立柱（不遮挡头部轮廓）
+        pushGeo(buckets, coat, PG.upperArm, sp.x, yF + 1.13, sp.z - 0.20);
+        pushGeo(buckets, coat, PG.foreArm, sp.x, yF + 0.92, sp.z - 0.20);
+        pushGeo(buckets, coat, PG.upperArm, sp.x + s * 0.08, yF + 1.24, sp.z + 0.16, 0, 0, -s * 0.85);
+        pushGeo(buckets, coat, PG.foreArm, sp.x + s * 0.20, yF + 1.32, sp.z + 0.08, 0, 0, -s * 0.35);
+      }
+      for (const ls of [-1, 1]) {
+        pushGeo(buckets, pants, PG.thigh, sp.x, yF + 0.62, sp.z + ls * 0.095);
+        pushGeo(buckets, pants, PG.calf, sp.x, yF + 0.28, sp.z + ls * 0.095);
+        pushGeo(buckets, PM.shoes, PG.shoe, sp.x - s * 0.03, yF + 0.055, sp.z + ls * 0.095);
+      }
+      if ((carIdx + k) % 2 === 0) {
+        pushGeo(buckets, PM.bag, PG.bag, sp.x - s * 0.18, yF + 1.10, sp.z);
+      }
     });
 
-    return { seatSpots, count: { seated, standing, total: seated + standing } };
+    flushGeoBuckets(paxGroup, buckets);
+    return { seatSpots, count: { seated, standing, total: seated + standing }, paxGroup };
+  }
+  refreshCarPassengers(opts) {
+    if (this._liteInterior) return;
+    this.cars.forEach((car, i) => {
+      if (!car || !car.group) return;
+      if (typeof G !== 'undefined' && G.walk?.inTrain?.trainRef === this && G.walk.inTrain.carIdx === i && G.walk.inTrain.seated) {
+        return; // 玩家正在本车厢就座时不动本节乘客，防穿模
+      }
+      if (car.paxGroup) {
+        car.paxGroup.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+        car.paxGroup.removeFromParent();
+      }
+      const pax = this.buildCarPassengers(car.group, i === 0, i, opts);
+      car.seatSpots = pax.seatSpots;
+      car.passengerCount = pax.count;
+      car.paxGroup = pax.paxGroup;
+    });
   }
   updateRainDrops(dt, tw, rainAmt) {
     if (!this.rainDropCtx) return;
@@ -1113,29 +2319,31 @@ class Train {
       for (const d of this.rainDrops) {
         if (Math.abs(d.x - tipX) < 14 && d.y > 4) {
           d.y = -4; d.x = Math.random() * W;
-          d.r = 0.8 + Math.random() * 2.4;
+          d.r = 0.55 + Math.random() * 0.95;
         }
       }
     }
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = 'source-over';
     for (const d of this.rainDrops) {
-      d.y += (10 + d.r * 5) * step * d.v;
+      d.y += (12 + d.r * 7) * step * d.v;
       d.x += d.drift * step;
       if (d.x < 0) d.x += W; else if (d.x > W) d.x -= W;
       if (d.y > H + 6) {
         d.y = -4; d.x = Math.random() * W;
-        d.r = 0.8 + Math.random() * 2.4;
+        d.r = 0.55 + Math.random() * 0.95;
       }
-      const trail = ctx.createLinearGradient(d.x, d.y - 12, d.x, d.y + 2);
-      trail.addColorStop(0, 'rgba(190,225,245,0)');
-      trail.addColorStop(0.7, `rgba(190,225,245,${0.16 * rainAmt})`);
-      trail.addColorStop(1, `rgba(220,245,255,${0.4 * rainAmt})`);
-      ctx.strokeStyle = trail; ctx.lineWidth = Math.max(0.6, d.r * 0.8);
-      ctx.beginPath(); ctx.moveTo(d.x, d.y - 12); ctx.lineTo(d.x, d.y); ctx.stroke();
-      ctx.fillStyle = `rgba(220,245,255,${0.5 * rainAmt})`;
-      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TAU); ctx.fill();
+      const rx = Math.max(0.45, Math.min(1.15, d.r * 0.65));
+      const ry = rx * 1.9;
+      const trailLen = 10 + rx * 11;
+      const trail = ctx.createLinearGradient(d.x, d.y - trailLen, d.x, d.y + 1);
+      trail.addColorStop(0, 'rgba(185,220,242,0)');
+      trail.addColorStop(0.7, `rgba(185,220,242,${0.14 * rainAmt})`);
+      trail.addColorStop(1, `rgba(215,240,255,${0.32 * rainAmt})`);
+      ctx.strokeStyle = trail; ctx.lineWidth = Math.max(0.5, rx * 0.85);
+      ctx.beginPath(); ctx.moveTo(d.x, d.y - trailLen); ctx.lineTo(d.x, d.y); ctx.stroke();
+      ctx.fillStyle = `rgba(210,238,255,${0.34 * rainAmt})`;
+      ctx.beginPath(); ctx.ellipse(d.x, d.y, rx, ry, 0, 0, TAU); ctx.fill();
     }
-    ctx.globalCompositeOperation = 'source-over';
     this.rainDropTex.needsUpdate = true;
   }
   buildSimpleInterior(g) {
@@ -1155,15 +2363,17 @@ class Train {
     const wcfg = (typeof WEATHER !== 'undefined' && typeof weatherNow !== 'undefined') ? (WEATHER[weatherNow] || WEATHER.clear) : null;
     const rainAmt = (!underground && wcfg) ? wcfg.rain : 0;
     const tw = performance.now() * 0.001;
+    const wSpeed = this._wiperMode === 2 ? 5.8 : this._wiperMode === 1 ? 2.6 : (rainAmt > 0 ? 3.1 : 0);
     if (this.wipers) {
       for (const wp of this.wipers) {
-        wp.pivot.rotation.z = rainAmt > 0 ? wp.base + Math.sin(tw * 3.1) * wp.sign * 0.62 : wp.base;
+        const sweep = wSpeed > 0 ? 0.5 * (1 - Math.cos(tw * wSpeed)) * 1.15 : 0;
+        wp.pivot.rotation.z = wp.base + sweep * wp.sign;
       }
       if (this.rainGlass) {
         const on = rainAmt > 0;
         if (this.rainGlass.visible !== on) this.rainGlass.visible = on;
         if (on) {
-          this.rainGlass.material.opacity = rainAmt * 0.9;
+          this.rainGlass.material.opacity = rainAmt * 0.62;
           if (this.rainTex) {
             this.rainTex.offset.y = (this.rainTex.offset.y - dt * 0.06) % 1;
             this.rainTex.offset.x = (this.rainTex.offset.x + dt * 0.004) % 1;
@@ -1173,7 +2383,10 @@ class Train {
     }
     if (this.noseWipers) {
       this.noseWipers.forEach((mesh, i) => {
-        mesh.rotation.z = (i ? -0.55 : 0.55) + (rainAmt > 0 ? Math.sin(tw * 2.7 + i * PI) * 0.5 : 0);
+        const base = i ? 1.50 : -1.50;
+        const sign = i ? -1 : 1;
+        const sweep = rainAmt > 0 ? 0.5 * (1 - Math.cos(tw * 2.7 + i * PI)) * 1.0 : 0;
+        mesh.rotation.z = base + sweep * sign;
       });
     }
     if (this.rainDropPlane) {
@@ -1181,8 +2394,10 @@ class Train {
       if (this.rainDropPlane.visible !== on) this.rainDropPlane.visible = on;
       if (on) this.updateRainDrops(dt, tw, rainAmt);
     }
+    let curAcc = 0;
     if (dt > 0) {
       const acc = (v - this._lastV) / dt;
+      curAcc = acc;
       this._lastV = v;
       /* 有真实车链时不再用正弦近似；偏移由 BodyChain 解出 */
       if (!this.chain) {
@@ -1194,32 +2409,199 @@ class Train {
     } else {
       this._lastV = v;
     }
-    const offs = this.chainOffsets;
-    for (let i = 0; i < this.cars.length; i++) {
-      const dir = this.dir;
-      /* 车链偏移（m）折算成里程差；无车链时退回旧的正弦 carLag */
-      const lag = offs && offs[i] != null ? offs[i] : (this.carLag[i] || 0);
-      const cs = dir > 0
-        ? s - 11.4 - i * CAR_PITCH - lag
-        : s + 11.4 + i * CAR_PITCH + lag;
-      const usePose = typeof this.route.poseAt === 'function';
-      const f = usePose ? this.route.poseAt(cs, this.lateral) : this.route.frameAt(cs);
-      const tan = dir > 0 ? f.tan.clone() : f.tan.clone().negate();
-      // 用水平基准重建正交基，避免插值基向量带来的滚转抖动
-      const right = new THREE.Vector3().crossVectors(WORLD_UP, tan).normalize();
-      const up = new THREE.Vector3().crossVectors(tan, right).normalize();
-      const car = this.cars[i];
-      // poseAt 已把横向偏移算进 pos；未实现时退化为旧算法
-      if (usePose) car.group.position.copy(f.pos);
-      else car.group.position.copy(f.pos).addScaledVector(f.right, this.lateral);
-      car.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, tan));
-      car.group.updateMatrixWorld();
+    if (this.discMat && dt > 0) {
+      const heatIn = (curAcc < -0.25 && Math.abs(v) > 0.6) ? clamp((-curAcc * Math.abs(v)) / 14, 0, 1.5) : 0;
+      this._brakeHeat = clamp((this._brakeHeat || 0) + (heatIn * 0.55 - 0.14 * (this._brakeHeat || 0)) * dt, 0, 1);
+      this.discMat.emissiveIntensity = +(this._brakeHeat * 1.45).toFixed(4);
     }
+    const offs = this.chainOffsets;
+    const dir = this.dir;
+    if (Math.abs(v) < 0.01 && this.doorT > 0.01 && !offs) {
+      this.carLag.fill(0);
+    }
+    const sp = this.spec || { carLen: CAR_LEN, carW: CAR_W, pitch: CAR_PITCH };
+    const carLen = sp.carLen || CAR_LEN;
+    const halfLen = carLen * 0.5;
+    const pitch = sp.pitch || CAR_PITCH;
+    const bHalf = this.bogieHalf || BOGIE_HALF;
+    const nCars = this.cars.length;
+    const useSiding = !!(this.usesPassingLoop && !(this.route && this.route.def && this.route.def.stopPlan));
+    let prevLag = offs && offs[0] != null ? offs[0] : (this.carLag[0] || 0);
+    let cs = dir > 0 ? s - halfLen - prevLag : s + halfLen + prevLag;
+    let prevCs = cs;
+    for (let i = 0; i < nCars; i++) {
+      const lag = offs && offs[i] != null ? offs[i] : (this.carLag[i] || 0);
+      if (i > 0) {
+        /* 用三维车厢中心距守恒替代纯中心线弧长叠加，消除外轨弯道处车间距被几何拉断的问题 */
+        const targetDist = Math.max(carLen - 0.12, pitch + (lag - prevLag));
+        cs = prevCs - dir * targetDist;
+        let prevStepCs = cs, prevStepD = 0;
+        for (let it = 0; it < 6; it++) {
+          trainBogiePose(this.route, cs, this.lateral, dir, _tPos, _tRight, _tUp, _tTan, useSiding, bHalf);
+          const d = _tPrevPos.distanceTo(_tPos);
+          const err = targetDist - d;
+          if (Math.abs(err) < 0.002 || d < 0.1) break;
+          let step;
+          if (it > 0 && Math.abs((prevStepCs - cs) * dir) > 0.01 && Math.abs(d - prevStepD) > 0.005) {
+            const slope = clamp((d - prevStepD) / ((prevStepCs - cs) * dir), 0.35, 3.0);
+            step = dir * clamp(err / slope, -6, 6);
+          } else {
+            step = dir * clamp(err * 0.85, -6, 6);
+          }
+          prevStepCs = cs;
+          prevStepD = d;
+          cs -= step;
+        }
+        prevCs = cs;
+        prevLag = lag;
+      }
+      trainBogiePose(this.route, cs, this.lateral, dir, _tPos, _tRight, _tUp, _tTan, useSiding, bHalf);
+      const car = this.cars[i];
+      car.group.position.copy(_tPos);
+      _tMat.makeBasis(_tRight, _tUp, _tTan);
+      car.group.quaternion.setFromRotationMatrix(_tMat);
+      car.group.updateMatrixWorld();
+      if (this.isPlayer && this._bogies && typeof this.route?.curvatureAt === 'function') {
+        const kF = this.route.curvatureAt(cs + dir * bHalf);
+        const kR = this.route.curvatureAt(cs - dir * bHalf);
+        const dive = clamp((curAcc || 0) * 0.004, -0.014, 0.014);
+        for (let bi = i * 2; bi < i * 2 + 2 && bi < this._bogies.length; bi++) {
+          const bg = this._bogies[bi];
+          if (!bg || bg.carIdx !== i) continue;
+          const kLoc = bg.offsetZ >= 0 ? kF : kR;
+          bg.group.rotation.y = clamp(dir * kLoc * bg.offsetZ * 0.5, -0.09, 0.09);
+          bg.group.rotation.x = dive;
+        }
+      }
+      _tPrevPos.copy(_tPos);
+    }
+    this.updateBellowBridge();
     for (const w of this.wheels) w.rotation.x -= v * dt / 0.43;
+  }
+  /* 建立全列动态铰接风挡网格（单次 DrawCall 连续缝合相邻车厢端墙风挡） */
+  buildBellowBridge() {
+    const nj = Math.max(0, this.cars.length - 1);
+    if (!nj) return;
+    const RINGS = 5, PTS = 6;
+    const pos = new Float32Array(nj * RINGS * PTS * 3);
+    const idx = [];
+    for (let j = 0; j < nj; j++) {
+      const base = j * RINGS * PTS;
+      for (let k = 0; k < RINGS - 1; k++) {
+        const r0 = base + k * PTS, r1 = r0 + PTS;
+        for (let m = 0; m < PTS; m++) {
+          const m2 = (m + 1) % PTS;
+          idx.push(r0 + m, r0 + m2, r1 + m2, r0 + m, r1 + m2, r1 + m);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    const mat = sharedMat('train_bellow_bridge', () => new THREE.MeshStandardMaterial({
+      color: 0x262c30, roughness: 0.86, metalness: 0.06, side: THREE.DoubleSide
+    }));
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    this.bellowGeo = geo;
+    this.bellowMesh = mesh;
+    this.group.add(mesh);
+  }
+  /* 按两端车厢实时位姿更新柔性风挡折棚顶点，保持弯道 G1 光滑衔接与手风琴褶皱 */
+  updateBellowBridge() {
+    if (!this.bellowGeo || this.cars.length < 2) return;
+    const posAttr = this.bellowGeo.getAttribute('position');
+    const arr = posAttr.array;
+    const sp = this.spec || { carLen: CAR_LEN, carW: CAR_W };
+    const endOff = (sp.carLen || CAR_LEN) * 0.5 - 0.08;
+    const bwScale = Math.min(1.0, (sp.carW || CAR_W) / 3.0);
+    const RINGS = 5, PTS = 6;
+    const midY = 2.28;
+    let wi = 0;
+    for (let j = 0; j < this.cars.length - 1; j++) {
+      const ca = this.cars[j].group, cb = this.cars[j + 1].group;
+      _bMA.makeRotationFromQuaternion(ca.quaternion).extractBasis(_bRA, _bUA, _bTA);
+      _bMB.makeRotationFromQuaternion(cb.quaternion).extractBasis(_bRB, _bUB, _bTB);
+      _bC0.copy(ca.position).addScaledVector(_bTA, -endOff);
+      _bC1.copy(cb.position).addScaledVector(_bTB, endOff);
+      const gap = clamp(_bC0.distanceTo(_bC1), 0.1, 6.0);
+      _bD0.copy(_bTA).multiplyScalar(-gap);
+      _bD1.copy(_bTB).multiplyScalar(-gap);
+      for (let k = 0; k < RINGS; k++) {
+        const t = k / (RINGS - 1);
+        const t2 = t * t, t3 = t2 * t;
+        const h00 = 2 * t3 - 3 * t2 + 1;
+        const h10 = t3 - 2 * t2 + t;
+        const h01 = -2 * t3 + 3 * t2;
+        const h11 = t3 - t2;
+        _bCtr.set(0, 0, 0)
+          .addScaledVector(_bC0, h00).addScaledVector(_bD0, h10)
+          .addScaledVector(_bC1, h01).addScaledVector(_bD1, h11);
+        _bRk.lerpVectors(_bRA, _bRB, t).normalize();
+        _bUk.lerpVectors(_bUA, _bUB, t).normalize();
+        const rib = (k === 1 || k === 3) ? 1.036 : (k === 2 ? 0.985 : 1.0);
+        const sy = 1 + (rib - 1) * 0.55;
+        for (let m = 0; m < PTS; m++) {
+          const px = BELLOW_PROF[m * 2] * rib * bwScale;
+          const py = midY + (BELLOW_PROF[m * 2 + 1] - midY) * sy;
+          arr[wi++] = _bCtr.x + _bRk.x * px + _bUk.x * py;
+          arr[wi++] = _bCtr.y + _bRk.y * px + _bUk.y * py;
+          arr[wi++] = _bCtr.z + _bRk.z * px + _bUk.z * py;
+        }
+      }
+    }
+    posAttr.needsUpdate = true;
+    this.bellowGeo.computeVertexNormals();
   }
   getCabWorld() {
     const car = this.cars[0];
     const p = car.group.localToWorld(this.eyePos.clone());
     return p;
+  }
+}
+const BOGIE_HALF = 7.4;
+const BELLOW_PROF = [-0.88, 1.08, -0.88, 3.24, -0.64, 3.49, 0.64, 3.49, 0.88, 3.24, 0.88, 1.08];
+const _tPos = new THREE.Vector3(), _tPrevPos = new THREE.Vector3(), _tFPos = new THREE.Vector3(), _tRPos = new THREE.Vector3();
+const _tRight = new THREE.Vector3(), _tUp = new THREE.Vector3(), _tTan = new THREE.Vector3(), _tMat = new THREE.Matrix4();
+const _bMA = new THREE.Matrix4(), _bMB = new THREE.Matrix4();
+const _bRA = new THREE.Vector3(), _bUA = new THREE.Vector3(), _bTA = new THREE.Vector3();
+const _bRB = new THREE.Vector3(), _bUB = new THREE.Vector3(), _bTB = new THREE.Vector3();
+const _bC0 = new THREE.Vector3(), _bC1 = new THREE.Vector3(), _bD0 = new THREE.Vector3(), _bD1 = new THREE.Vector3();
+const _bCtr = new THREE.Vector3(), _bRk = new THREE.Vector3(), _bUk = new THREE.Vector3();
+function trainSamplePose(route, s, lat, outPos, outTan, useSiding = false) {
+  const usePose = typeof route.poseAt === 'function';
+  const len = route.length || 0;
+  let cs = s, extra = 0;
+  if (s < 0 && len > 0) { cs = 0; extra = s; }
+  else if (len > 0 && s > len) { cs = len; extra = s - len; }
+  const f = usePose ? route.poseAt(cs, lat, useSiding) : route.frameAt(cs);
+  outPos.copy(f.pos);
+  if (!usePose) outPos.addScaledVector(f.right, lat);
+  if (extra !== 0) outPos.addScaledVector(f.tan, extra);
+  if (outTan) outTan.copy(f.tan);
+}
+function trainBogiePose(route, cs, lat, dir, outPos, outRight, outUp, outTan, useSiding = false, bogieHalf = BOGIE_HALF) {
+  trainSamplePose(route, cs + dir * bogieHalf, lat, _tFPos, outTan, useSiding);
+  trainSamplePose(route, cs - dir * bogieHalf, lat, _tRPos, null, useSiding);
+  outPos.addVectors(_tFPos, _tRPos).multiplyScalar(0.5);
+  outTan.subVectors(_tFPos, _tRPos);
+  if (outTan.lengthSq() > 1e-6) outTan.normalize();
+  else if (dir < 0) outTan.negate();
+  outRight.crossVectors(WORLD_UP, outTan);
+  if (outRight.lengthSq() < 1e-6) outRight.set(1, 0, 0);
+  else outRight.normalize();
+  outUp.crossVectors(outTan, outRight).normalize();
+  if (typeof route.cantAt === 'function') {
+    const rawCant = route.cantAt(cs);
+    if (Math.abs(rawCant) > 1e-5) {
+      const cEff = dir < 0 ? -rawCant : rawCant;
+      const cc = Math.cos(cEff), ss = Math.sin(cEff);
+      const rx = outRight.x, ry = outRight.y, rz = outRight.z;
+      const ux = outUp.x, uy = outUp.y, uz = outUp.z;
+      outRight.set(rx * cc - ux * ss, ry * cc - uy * ss, rz * cc - uz * ss).normalize();
+      outUp.set(ux * cc + rx * ss, uy * cc + ry * ss, uz * cc + rz * ss).normalize();
+    }
   }
 }

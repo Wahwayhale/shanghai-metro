@@ -52,7 +52,7 @@ function compare(golden, actual) {
     if (!g) { diffs.push({ key: `results[${i}]`, golden: null, actual: a.zh }); continue; }
     if (!a) { diffs.push({ key: `results[${i}]`, golden: g.zh, actual: null }); continue; }
     if (g.zh !== a.zh) { diffs.push({ key: `results[${i}].zh`, golden: g.zh, actual: a.zh }); continue; }
-    for (const k of ['err', 'stopScore', 'arrT']) {
+    for (const k of ['err', 'stopScore', 'arrT', 'depDelay']) {
       const d = diffNum(g[k], a[k], `results[${i}].${k} (${g.zh})`);
       if (d) diffs.push(d);
     }
@@ -146,16 +146,25 @@ function compare(golden, actual) {
     }, c.maxStops);
 
     const file = path.join(GOLDEN_DIR, c.id + '.json');
-    if (UPDATE || !fs.existsSync(file)) {
+    const valid = actual.stops === c.maxStops && actual.results.every(result =>
+      Number.isFinite(result.err) && Math.abs(result.err) <= 0.5 && result.stopScore >= 90)
+      && Number.isFinite(actual.energy) && actual.energy > 0 && Number.isFinite(actual.vMax) && actual.vMax > 0;
+    if (!valid) {
+      report.cases.push({ id: c.id, ok: false, reason: '未满足停站数量、精度或能耗不变量', actual });
+      report.passed = false;
+    } else if (UPDATE) {
       fs.writeFileSync(file, JSON.stringify(actual, null, 2), 'utf8');
       report.cases.push({ id: c.id, label: c.label, written: true, stops: actual.stops, maxErr: actual.maxErr });
+    } else if (!fs.existsSync(file)) {
+      report.cases.push({ id: c.id, ok: false, reason: '缺少金标准，请审阅后显式更新', actual });
+      report.passed = false;
     } else {
       const golden = JSON.parse(fs.readFileSync(file, 'utf8'));
       const diffs = compare(golden, actual);
       report.cases.push({
         id: c.id, label: c.label, ok: diffs.length === 0,
         stops: actual.stops, maxErr: actual.maxErr,
-        diffs: diffs.slice(0, 6)
+        actual, expected: golden, diffs
       });
       if (diffs.length) report.passed = false;
     }

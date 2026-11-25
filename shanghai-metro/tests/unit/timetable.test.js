@@ -9,7 +9,8 @@ const {
   TT_DEFAULTS,
   ttEstimateRun, ttParseClock, ttFormatClock, ttIsPeak, ttHeadwayAt,
   ttComputeService, ttBuildTimetable, ttServiceAt, ttStopOf, ttDelay,
-  ttMinRun, ttSolveCruise, ttSolveCruiseFrom, ttServicePosition, ttTimeAtPosition, ttShiftService
+  ttMinRun, ttSolveCruise, ttSolveCruiseFrom, ttServicePosition, ttTimeAtPosition, ttShiftService,
+  ttAiStationGapRangeAt, ttAiStationGapAt
 } = require(path.join(__dirname, '..', '..', 'parts', '57_timetable.js'));
 
 const KMH = 1 / 3.6;
@@ -201,6 +202,21 @@ ok('ttMinRun 与 ttEstimateRun 同口径',
     shifted.stops.length === sv.stops.length &&
     shifted.stops[2].run === sv.stops[2].run &&
     shifted.stops[2].s === sv.stops[2].s);
+}
+
+/* ========== 双向停靠与 AI 空间站距 ========== */
+{
+  const rev = ttComputeService(stations5, { dir: -1, startSec: 100, dwell: 40, runTimes: [60, 70, 80, 90] });
+  ok('反向运行图按 4→0 站序', rev.served.join(',') === '4,3,2,1,0');
+  ok('反向官方站间时间对应实际区间', rev.stops.slice(1).map(x => x.run).join(',') === '90,80,70,60');
+  ok('反向首站到发与区间位置仍互逆', ttTimeAtPosition(rev, 4200) === 145 && ttServicePosition(rev, 145) === 4200);
+  const revSkip = ttComputeService(skipStations, { dir: -1, runTimes: [60, 70, 80, 90] });
+  ok('反向通过站时分累计', revSkip.served.join(',') === '4,3,0' && revSkip.stops[2].run === 210);
+  const gaps = sec => [0, 1, 2, 3].map(slot => ttAiStationGapAt(sec, slot)).join(',');
+  ok('平峰 3、4 站交替', gaps(6 * 3600) === '3,4,3,4');
+  ok('高峰 1、2 站交替', gaps(7 * 3600) === '1,2,1,2');
+  ok('峰平时段边界与跨天取模', [9, 19].every(hour => ttAiStationGapRangeAt(hour * 3600)[0] === 3)
+    && ttAiStationGapRangeAt(41 * 3600)[0] === 1);
 }
 
 /* ========== 性能 ========== */

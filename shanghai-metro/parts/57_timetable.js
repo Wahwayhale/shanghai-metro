@@ -28,13 +28,37 @@ const TT_DEFAULTS = {
   peakRanges: [[7 * 3600, 9 * 3600], [17 * 3600, 19 * 3600]],
   dayFrom: 5 * 3600 + 30 * 60,    // 05:30
   dayTo: 23 * 3600,               // 23:00
-  maxServices: 4000               // 防御：参数异常时不要生成十万个车次
+  maxServices: 4000,              // 防御：参数异常时不要生成十万个车次
+  aiGapNormal: [3, 4],             // AI 空闲时段按站距布车
+  aiGapPeak: [1, 2]                // AI 高峰时段按站距布车
 };
 
 /* 与 10_data.js:347 的 estimateRunTime 等价的本地实现。
    传入 dist(米)、vmax(km/h)，返回秒。 */
 function ttEstimateRun(dist, vmaxKmh) {
-  const v = (vmaxKmh || TT_VMAX) * TT_KMH;
+  const kmh = vmaxKmh || TT_VMAX;
+  const v = kmh * TT_KMH;
+  if (kmh > 120) {
+    // 高速市域线 / 磁浮三段式牵引 + ATO 0.72 m/s² 进站减速曲线
+    const a0 = 1.28, v1 = 42.0, v2 = 95.0, b = 0.72;
+    let da = 0, ta = 0;
+    const u1 = Math.min(v, v1);
+    da += (u1 * u1) / (2 * a0); ta += u1 / a0;
+    if (v > v1) {
+      const u2 = Math.min(v, v2);
+      da += (u2 * u2 * u2 - v1 * v1 * v1) / (3 * a0 * v1) * 1.06;
+      ta += (u2 * u2 - v1 * v1) / (2 * a0 * v1) * 1.06;
+    }
+    if (v > v2) {
+      da += (Math.pow(v, 4) - Math.pow(v2, 4)) / (4 * a0 * v1 * v2) * 1.18;
+      ta += (Math.pow(v, 3) - Math.pow(v2, 3)) / (3 * a0 * v1 * v2) * 1.18;
+    }
+    const db = (v * v) / (2 * b);
+    const tb = v / b;
+    if (da + db < dist) return ta + tb + (dist - da - db) / v + 4;
+    const k = Math.sqrt(dist / Math.max(1, da + db));
+    return (ta + tb) * Math.pow(k, 0.72) + 4;
+  }
   const da = v * v / (2 * TT_ACC), db = v * v / (2 * TT_BRK);
   if (da + db < dist) return v / TT_ACC + v / TT_BRK + (dist - da - db) / v;
   const vp = Math.sqrt(2 * dist * TT_ACC * TT_BRK / (TT_ACC + TT_BRK));
@@ -74,6 +98,26 @@ function ttHeadwayAt(sec, opts) {
   return ttIsPeak(sec, hw.peakRanges) ? hw.headwayPeak : hw.headwayNormal;
 }
 
+/* AI 车的空间追踪间隔，单位是连续停靠站数，不是秒。
+   运行图时间班距与车队空间班距分开，避免把 3--4 站误当成 3--4 分钟。 */
+function ttAiStationGapRangeAt(sec, opts) {
+  const o = opts || {};
+  const clock = ((sec % 86400) + 86400) % 86400;
+  const ranges = ttIsPeak(clock, o.peakRanges || TT_DEFAULTS.peakRanges)
+    ? (o.aiGapPeak || TT_DEFAULTS.aiGapPeak)
+    : (o.aiGapNormal || TT_DEFAULTS.aiGapNormal);
+  const min = Math.max(1, Math.floor(Number(ranges[0]) || 1));
+  const max = Math.max(min, Math.floor(Number(ranges[1]) || min));
+  return [min, max];
+}
+
+function ttAiStationGapAt(sec, slot, opts) {
+  const range = ttAiStationGapRangeAt(sec, opts);
+  const span = range[1] - range[0] + 1;
+  const n = Number.isFinite(slot) ? Math.floor(slot) : 0;
+  return range[0] + ((n % span) + span) % span;
+}
+
 /* ---------------------------------------------------------------------
    computeService：算一个车次的逐站到发时刻
    ---------------------------------------------------------------------
@@ -105,6 +149,7 @@ function ttComputeService(stations, opts) {
   for (let i = 0; i < stations.length; i++) {
     if (stations[i].served !== false) served.push(i);
   }
+  if (o.dir === -1) served.reverse();
   if (!served.length) {
     return { no: o.no || '', dir: o.dir || 1, startSec, endSec: startSec, stops: [], served: [] };
   }
@@ -122,15 +167,15 @@ function ttComputeService(stations, opts) {
     let run = 0, official = false;
     if (runTimes) {
       let sum = 0, ok = true;
-      for (let j = ai + 1; j <= bi; j++) {
-        const v = runTimes[j - 1];
+      for (let j = Math.min(ai, bi); j < Math.max(ai, bi); j++) {
+        const v = runTimes[j];
         if (v == null) { ok = false; break; }
         sum += v;
       }
       if (ok && sum > 0) { run = sum; official = true; }
     }
     if (!official) {
-      run = ttEstimateRun(Math.max(60, b.stopS - a.stopS), vmax) + 6;
+      run = ttEstimateRun(Math.max(60, Math.abs(b.stopS - a.stopS)), vmax) + 6;
     }
 
     const prev = stops[stops.length - 1];
@@ -302,14 +347,15 @@ function ttServicePosition(service, sec) {
 function ttTimeAtPosition(service, s) {
   if (!service || !service.stops || !service.stops.length) return 0;
   const stops = service.stops;
-  if (s <= stops[0].s) return stops[0].arr;
+  const dir = service.dir === -1 ? -1 : 1;
+  if ((s - stops[0].s) * dir <= 0) return stops[0].arr;
   for (let i = 1; i < stops.length; i++) {
     const p = stops[i - 1], q = stops[i];
-    if (s < q.s) {
-      const f = q.s > p.s ? (s - p.s) / (q.s - p.s) : 1;
+    if ((s - q.s) * dir < 0) {
+      const f = q.s !== p.s ? (s - p.s) / (q.s - p.s) : 0;
       return p.dep + (q.arr - p.dep) * f;
     }
-    if (s <= q.s) return q.arr;
+    if (s === q.s) return q.arr;
   }
   return stops[stops.length - 1].dep;
 }
@@ -354,6 +400,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     TT_DEFAULTS,
     ttEstimateRun, ttParseClock, ttFormatClock, ttIsPeak, ttHeadwayAt,
+    ttAiStationGapRangeAt, ttAiStationGapAt,
     ttComputeService, ttBuildTimetable, ttServiceAt, ttStopOf, ttDelay,
     ttMinRun, ttSolveCruise, ttSolveCruiseFrom, ttServicePosition, ttTimeAtPosition,
     ttShiftService, ttShiftTimetable

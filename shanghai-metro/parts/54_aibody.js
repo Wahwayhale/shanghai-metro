@@ -34,10 +34,65 @@ const AI_DEFAULTS = {
   AI_BRK_PLAN: 1.0,
   AI_STOP_PLAN: 1.0,
   AI_MIN_DWELL: 18,  // 停站最短办客时间（秒）
-  AI_MIN_GAP: 55     // 最小追踪间隔硬约束（米，车尾到车头）
+  AI_MIN_GAP: 55,
+  AI_DOOR_OPEN: 3,
+  AI_DOOR_WARNING: 2,
+  AI_DOOR_CLOSE: 3.5,
+  AI_DOOR_LOCK: 1,
+  AI_REACTION: 1.2,
+  AI_TRANSFER_DWELL: 32,
+  AI_TERMINAL_DWELL: 40,
+  AI_TURNBACK: 34
 };
 
 function aiClamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+function aiDwellStep(self, dt, leader, policy, events) {
+  self.dwellT += dt;
+  self.holdT = Math.max(0, (self.holdT || 0) - dt);
+  self.doorPhase = self.doorPhase || 'opening';
+  self.doorPhaseT = (self.doorPhaseT || 0) + dt;
+  const clearance = !leader || leader.gap >= policy.AI_MIN_GAP;
+  const allowed = clearance && policy.departureAllowed !== false;
+  const transition = phase => {
+    self.doorPhase = phase;
+    self.doorPhaseT = 0;
+    events.push('doors:' + phase);
+  };
+  if (self.holdT > 0 && ['warning', 'closing', 'locked'].includes(self.doorPhase)) transition('opening');
+  if (self.doorPhase === 'opening') {
+    self.doorT = aiClamp((self.doorT || 0) + dt / policy.AI_DOOR_OPEN, 0, 1);
+    if (self.doorT >= 1) transition('boarding');
+  } else if (self.doorPhase === 'boarding') {
+    self.doorT = 1;
+    const departureAt = Math.max(policy.AI_MIN_DWELL, self.dwellNeed);
+    const closeAt = Math.max(policy.AI_DOOR_OPEN,
+      departureAt - policy.AI_DOOR_WARNING - policy.AI_DOOR_CLOSE - policy.AI_DOOR_LOCK);
+    if (self.dwellT >= closeAt && self.holdT <= 0 && allowed) transition('warning');
+  } else if (self.doorPhase === 'warning') {
+    self.doorT = 1;
+    if (self.doorPhaseT >= policy.AI_DOOR_WARNING) transition('closing');
+  } else if (self.doorPhase === 'closing') {
+    self.doorT = aiClamp(self.doorT - dt / policy.AI_DOOR_CLOSE, 0, 1);
+    if (self.doorT <= 0) transition('locked');
+  } else if (self.doorPhase === 'locked') {
+    self.doorT = 0;
+    if (self.doorPhaseT >= policy.AI_DOOR_LOCK && self.dwellT >= self.dwellNeed
+      && self.holdT <= 0 && allowed) {
+      self.idx += self.dir;
+      self.state = 'run';
+      self.dwellT = 0;
+      self.doorPhase = null;
+      events.push('station:depart');
+    }
+  }
+}
+
+function aiSafeSpeed(gap, braking, reaction, margin) {
+  const available = Math.max(0, gap - margin);
+  const response = braking * reaction;
+  return Math.max(0, Math.sqrt(response * response + 2 * braking * available) - response);
+}
 
 /**
  * 推进一帧 AI 决策。直接读写 self 的字段。
@@ -63,22 +118,15 @@ function aiUpdate(self, dt, ld, C) {
 
   /* ---- 停站 / 折返 ---- */
   if (self.state === 'dwell') {
-    self.dwellT += dt;
-    if (self.holdT > 0) self.holdT = Math.max(0, self.holdT - dt);
+    aiDwellStep(self, dt, ld, K, events);
     /* 正晚点读数：停站时「现在 - 计划到达」就是到达偏差 */
     if (sched && now != null) {
       const sp = ttStopOf(sched, self.idx);
       if (sp) self.delay = Math.round(now - sp.arr);
     }
-    if (self.dwellT >= self.dwellNeed && self.holdT <= 0) {
-      self.idx += self.dir;
-      self.state = 'run';
-      self.dwellT = 0;
-      events.push('station:depart');
-    }
   } else if (self.state === 'turnback') {
     self.dwellT += dt;
-    if (self.dwellT > 34) {
+    if (self.dwellT > K.AI_TURNBACK) {
       self.dir *= -1;
       self.lateral *= -1;
       self.s = aiClamp(self.s, 30, P.length - 30);
@@ -117,21 +165,24 @@ function aiUpdate(self, dt, ld, C) {
     let schedStop = sp;
     if (sched && !schedStop) {
       for (const q of sched.stops) {
-        if (q.s - self.s > 0) { schedStop = q; break; }
+        if ((q.s - self.s) * self.dir > 0) { schedStop = q; break; }
       }
     }
 
-    /* 区间限速 */
-    const vLim = Math.min(self.vmax, P.atpLimit(self.s, self.v)) * K.KMH;
-    vT = Math.min(vT, vLim);
+    /* 区间限速（衔接 CBTC 车尾出清约束：车尾未离开低速区前 AI 同样不得提前加速，避免接管即触发 ATP 干预） */
+    let vLim = Math.min(self.vmax, P.atpLimit(self.s, self.v, self.dir));
+    if (typeof tailClearStaticLimit === 'function' && P.LIM && P.N > 0 && P.ds > 0) {
+      vLim = Math.min(vLim, tailClearStaticLimit(self.s, self.dir, self.len || 138.55, P, { vmax: self.vmax }));
+    }
+    vT = Math.min(vT, vLim * K.KMH);
 
     /* 停车曲线：远段按制动曲线，近段线性收敛到停车标（跳停时不施加）。
        绑定车次的 AI 用运行图口径的制动率，保证到站时刻和计划对得上。 */
     if (self.stops && !self.skip && stopHere) {
       let vStop = 0;
       if (d > 0) {
-        vStop = Math.sqrt(2 * stopDecel * Math.max(0, d - 0.35));
-        if (!sched && d < 6) vStop = Math.min(vStop, aiClamp(d * 0.45, 0, 1.6));
+        vStop = Math.sqrt(2 * stopDecel * Math.max(0, d - (sched ? 0.35 : 0.08)));
+        if (!sched && d < 8) vStop = Math.min(vStop, aiClamp(Math.max(0.35, d * 0.45), 0, 2.0));
       }
       stopTarget = vStop;
       vT = Math.min(vT, vStop);
@@ -174,11 +225,7 @@ function aiUpdate(self, dt, ld, C) {
 
     /* 跟车（P1-4）：软约束按制动曲线压速，硬约束保证最小追踪间隔。
        前车晚点时后车的计划被占用，这里压下来的速度就是「被动晚点」的来源。 */
-    if (ld && ld.gap < 420) {
-      vT = Math.min(vT, Math.sqrt(2 * brkCap * Math.max(0, ld.gap - 30)));
-      if (ld.gap < 60) vT = Math.min(vT, ld.v * 0.9);
-      if (ld.gap < K.AI_MIN_GAP) vT = 0;
-    }
+    if (ld) vT = Math.min(vT, aiSafeSpeed(ld.gap, brkCap, K.AI_REACTION, K.AI_MIN_GAP));
 
     /* 跳停：通过站台后放行 */
     if (self.skip && d <= 0.5 && d > -30) {
@@ -194,10 +241,16 @@ function aiUpdate(self, dt, ld, C) {
       if (self.idx < 0 || self.idx >= n) { self.state = 'turnback'; self.dwellT = 0; self.v = 0; events.push('turnback:begin'); }
     }
 
-    /* 停稳判定：站台范围内停住即办客 */
-    if (self.stops && stopHere && Math.abs(d) <= 6 && self.v < 0.3) {
+    /* 停稳判定：站台范围内停住即办客。
+       占用保护：前车（含本务）停在同一停车标附近时，不得吸附到 stopS，
+       否则 AI 会直接叠到本务车上；此时保持跟车等待，等前车出站再进站。 */
+    const stopOccupied = !!(ld && ld.gap < self.len + 30);
+    if (self.stops && stopHere && Math.abs(d) <= 6 && self.v < 0.3 && !stopOccupied) {
+      const tgtStopS = self.stopPosOf
+        ? self.stopPosOf(tgt)
+        : (self.dir > 0 ? tgt.stopS : tgt.stopS - (self.len || 138.55));
       self.v = 0;
-      self.s = tgt.stopS;
+      self.s = tgtStopS;
       if (self.skip) {
         self.skip = false;
         self.idx += self.dir;
@@ -205,11 +258,15 @@ function aiUpdate(self, dt, ld, C) {
       } else {
         self.state = 'dwell';
         self.dwellT = 0;
+        self.doorPhase = 'opening';
+        self.doorPhaseT = 0;
         /* 停站时长按运行图：早点到就等到计划发车，晚点就只停最短办客时间。
            这是「晚点不再被停站时间放大」的关键。 */
-        let need = 26 + (self.seed % 5) * 3;
+        const minimumDwell = self.idx === 0 || self.idx === n - 1 ? K.AI_TERMINAL_DWELL
+          : tgt.tr && tgt.tr.length ? K.AI_TRANSFER_DWELL : K.AI_MIN_DWELL;
+        let need = Math.max(minimumDwell, 26 + (self.seed % 5) * 3);
         if (sp && now != null) {
-          need = Math.max(K.AI_MIN_DWELL, Math.min(300, sp.dep - now));
+          need = Math.max(minimumDwell, sp.dep - now);
           self.lastArrDelay = Math.round(now - sp.arr);
           if (self.arrLog) {
             self.arrLog.push({ idx: self.idx, planned: sp.arr, actual: now, delay: self.lastArrDelay });
@@ -237,10 +294,9 @@ function aiUpdate(self, dt, ld, C) {
   const dv = vT - self.v;
   let a = 0;
   if (vT < 0.06 && self.v > 0.02) a = -brkCap;       // 停车目标：直接制动到底
-  else if (sched && stopTarget != null && self.v > stopTarget + 0.05) {
-    /* 绑定车次时严格跟随停车曲线：比例控制在曲线匀速下降时会留下
-       1 m/s 左右的稳态偏差，到站前 20 m 就足以冲过停车标（越站）。 */
-    a = -stopDecel;
+  else if (sched && stopTarget != null && self.v > stopTarget + 0.01) {
+    /* 绑定车次时严格跟随停车曲线并补偿超调余速，消除冲出停车标 ±5 m 的过冲 */
+    a = -Math.min(brkCap, stopDecel + (self.v - stopTarget) * 1.8);
   } else if (Math.abs(dv) > 0.08) {
     /* 绑定车次的 AI 牵引爬升更快：运行图时分按 1.45 m/s² 满牵引编排，
        若沿用温和的 0.25+0.4·dv 会把每段都拖慢几秒，逐站累积成晚点。 */
@@ -250,15 +306,19 @@ function aiUpdate(self, dt, ld, C) {
   }
   self.v = aiClamp(self.v + a * dt, 0, self.vmaxMs);
   if (self.state === 'dwell' || self.state === 'turnback') self.v = 0;
-  self.s += self.v * self.dir * dt;
+  let travel = self.v * dt;
+  self.safetyLimited = false;
+  if (ld && travel > Math.max(0, ld.gap - K.AI_MIN_GAP)) {
+    travel = Math.max(0, ld.gap - K.AI_MIN_GAP);
+    self.v = 0;
+    self.safetyLimited = true;
+    events.push('protection:stop');
+  }
+  self.s += travel * self.dir;
   self.phase += dt;
 
   /* ---- 车门（停站时开合，仅数值；渲染由 AiTrain 读 doorT） ---- */
-  if (self.state === 'dwell') {
-    const t = aiClamp(self.dwellT / 3, 0, 1);
-    const closing = self.dwellT > self.dwellNeed - 3.5;
-    self.doorT = closing ? aiClamp((self.dwellNeed - self.dwellT) / 3.5, 0, 1) : t;
-  } else {
+  if (self.state !== 'dwell') {
     self.doorT = 0;
   }
 
@@ -266,5 +326,5 @@ function aiUpdate(self, dt, ld, C) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { aiUpdate, AI_DEFAULTS, aiClamp };
+  module.exports = { aiUpdate, AI_DEFAULTS, aiClamp, aiSafeSpeed, aiDwellStep };
 }

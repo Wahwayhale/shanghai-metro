@@ -44,14 +44,14 @@ const out = { passed: false, checks: {} };
     window.requestAnimationFrame = () => 0;
     const train = S.train;
     const chain = train.chain;
-    const res = { hasChain: !!chain, n: chain ? chain.n : 0 };
+    const res = { hasChain: !!chain, n: chain ? chain.n : 0, cars: train ? train.cars.length : 0 };
     /* 先跑几帧让 chain 完成初始化（physics 里 gap>2m 时会 reset） */
     S.advance(0.1);
     res.inited = chain.inited;
     res.carS = chain.s.map(x => +x.toFixed(2));
 
     /* 确保静止起步 */
-    G.ato = false; G.lever = 0; G.eb = false;
+    G.ato = false; S.setLever(0); G.eb = false;
     G.doorsOpen = false; G.doorT = 0; G.stopState = 'stop';
     G.v = 0;
     for (let i = 0; i < 50; i++) S.advance(0.02);   // 静置，让车钩松弛归零
@@ -59,12 +59,13 @@ const out = { passed: false, checks: {} };
     /* A. 起动：全牵引 6 秒。
        关注「最大偏移」而不是尾车 —— 真实编组里中间车滞后最明显，
        尾车被前后两辆车钩同时拉扯，反而可能回到原位附近。 */
-    G.lever = 1;
+    S.setLever(1);
     const startTrace = [];
     for (let i = 0; i < 300; i++) {
       S.advance(0.02);
       const o = chain.offsets();
-      startTrace.push({ tail: o[o.length - 1], max: Math.max(...o) });
+      /* Tc-6M-Tc 编组起动时前部车钩受推呈负偏移、后部拖车受拉呈正偏移，故取最大纵向耦合位移绝对值 */
+      startTrace.push({ tail: o[o.length - 1], max: Math.max(...o.map(Math.abs)) });
     }
     res.startLag = +startTrace[startTrace.length - 1].tail.toFixed(4);
     res.startMaxLag = +Math.max(...startTrace.map(x => x.max)).toFixed(4);
@@ -72,13 +73,13 @@ const out = { passed: false, checks: {} };
     res.vAfterAccel = +G.v.toFixed(2);
 
     /* B. 制动：全制动到停车，看是否出现压缩（couplerF < 0） */
-    G.lever = -1;
+    S.setLever(-1);
     const brakeTrace = [];
     for (let i = 0; i < 600; i++) {
       S.advance(0.02);
       const sum = chain.summary();
-      brakeTrace.push({ v: G.v, comp: sum.compression, ten: sum.tension, tail: chain.offsets()[5] });
-      if (G.v <= 0.001) break;
+      brakeTrace.push({ v: G.v, comp: sum.compression, ten: sum.tension, tail: chain.offsets()[chain.n - 1] });
+      if (Math.abs(G.v) <= 0.001) break;
     }
     res.brakeMinCompression = Math.min(...brakeTrace.map(x => x.comp));
     res.brakeMaxTension = Math.max(...brakeTrace.map(x => x.ten));
@@ -88,11 +89,11 @@ const out = { passed: false, checks: {} };
     /* C/D. 停车后继续推，看形变是否**收敛**（不是归零）。
        真实车钩有自由间隙，编组长度在间隙分布下会停在某个稳态，
        关键是「不再持续漂移」，不是「回到 0」。 */
-    G.lever = 0;
+    S.setLever(0);
     const settleTrace = [];
     for (let i = 0; i < 400; i++) {
       S.advance(0.02);
-      if (i % 100 === 99) settleTrace.push({ t: (i + 1) * 0.02, tail: chain.offsets()[5] });
+      if (i % 100 === 99) settleTrace.push({ t: (i + 1) * 0.02, tail: chain.offsets()[chain.n - 1] });
     }
     const oEnd = chain.offsets();
     const drift = Math.abs(settleTrace[settleTrace.length - 1].tail - settleTrace[settleTrace.length - 2].tail);
@@ -115,7 +116,7 @@ const out = { passed: false, checks: {} };
   const c = out.checks;
   out.errors = errors.slice(0, 6);
   out.passed =
-    c.hasChain && c.n === 6 && c.inited &&
+    c.hasChain && c.n === c.cars && c.n >= 6 && c.inited &&
     c.startMaxLag > 0.02 &&                     // 起动时中间车明显滞后
     c.startMaxLag < 0.35 &&                     // 滞后量在车钩间隙量级
     c.startTension > 0 &&                       // 起动是拉伸

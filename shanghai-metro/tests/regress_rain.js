@@ -22,11 +22,14 @@ const file = 'file:///' + path.resolve(base + '/上海地铁模拟驾驶.html').
   await new Promise(r => setTimeout(r, 800));
   const info = await p.evaluate(() => {
     const S = window.__sim, G = S.G;
-    G.targetIdx = 6;
-    G.s = S.path.stations[6].stopS - 45;
+    // 动态选取本交路首个地面/高架车站（避免线路首站或前 6 站为地下站导致无雨滴）
+    const outIdx = S.path.stations.findIndex((st, i) => i > 0 && st.y >= 0);
+    const ti = outIdx >= 0 ? outIdx : (S.path.stations[0].y >= 0 ? 0 : 1);
+    G.targetIdx = ti;
+    G.s = S.path.stations[ti].stopS - 45;
     G.v = 0; G.lever = 0; G.eb = false; G.stopState = 'run'; G.doorsOpen = false; G.doorT = 0;
     G.weather = 'rain';
-    return { weather: G.weather, y: S.path.frameAt(G.s).pos.y, drops: S.train.rainDrops.length, visible: S.train.rainDropPlane.visible };
+    return { station: S.path.stations[ti].zh, weather: G.weather, y: S.path.frameAt(G.s).pos.y, drops: S.train.rainDrops.length, visible: S.train.rainDropPlane.visible };
   });
   await new Promise(r => setTimeout(r, 2500));
   const after = await p.evaluate(() => {

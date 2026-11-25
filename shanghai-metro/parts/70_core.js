@@ -3,39 +3,35 @@
    （由 70_game.js 拆分而来，逻辑未改动）
    ================================================================ */
 const $ = id => document.getElementById(id);
-const G = {
-  mode: 'menu',
-  routeIdx: 0,
-  tod: 'dusk',
-  weather: 'clear',
-  diff: 'normal',
-  voice: 'on',
-  paused: false,
-  s: 0, v: 0, lever: 0, eb: false,
-  doorsOpen: false, doorT: 0,
-  clock: 0, targetIdx: 0, stopState: 'run',
-  stopErr: 0, stopScore: 0,
-  results: [], penalties: 0, atpViol: 0, ebCount: 0,
-  energy: 0, energyTraction: 0, regen: 0, regenOn: false,
-  slipping: false, _slipWarned: false,
-  couplerPeak: { tension: 0, compression: 0 }, trainNo: '02014',
-  lastSoundDoor: -1,
-  camMode: 0, yaw: 0, pitch: -0.02,
-  orbit: { az: 0.7, el: 0.26, dist: 34 },
-  dragging: false, lastX: 0, lastY: 0,
-  finishTimer: -1,
-  announced: {},
-  ready: false,
-  ato: false, atoState: 'run', atoTimer: 0,
-  shakeOn: true, shakeAmp: 0.0022,
-  fault: null, faultCount: 0, speedLog: [],
-  sigMode: 'cbtc', exam: false, examTasks: [], examDone: 0, doorAt: {},
-  stopPlan: null, walk: null, turnback: null,
-  /* 运营日（P2）：playMode 'single' | 'day'；session 由 66_session_game.js 维护 */
-  playMode: 'single', session: null, sessionSeed: null, sessionMinutes: 120,
-  sessionLegs: null, slowzone: null,
-  touchMode: false, onboardOpen: false, onboardStep: 0
-};
+const STORE = (typeof require === 'function' ? require('./05_store.js') : null)?.createStore
+  ? (typeof require === 'function' ? require('./05_store.js') : { createStore, createLegacyBridge }).createStore()
+  : createStore();
+const G = createLegacyBridge(STORE);
+
+function nearestNotch(lever) {
+  const value = clamp(Number.isFinite(lever) ? lever : 0, -1, 1);
+  return value < 0 ? Math.round(value * 7) : Math.round(value * 4);
+}
+
+function setManualLever(lever) {
+  if (G.ato) return false;
+  const value = clamp(Number.isFinite(lever) ? lever : 0, -1, 1);
+  if (G.notchMode === 'smooth') {
+    G.lever = value;
+  } else {
+    G.notch = nearestNotch(value);
+    G.lever = notchToLever(G.notch);
+  }
+  return true;
+}
+
+function stepManualNotch(direction) {
+  if (G.ato || G.notchMode === 'smooth') return false;
+  const current = Number.isFinite(G.notch) ? Math.round(G.notch) : 0;
+  G.notch = clamp(current + Math.sign(direction), -7, 4);
+  G.lever = notchToLever(G.notch);
+  return true;
+}
 
 let renderer, camera, scene, composer, bloomPass, fxaaPass, sun, skyMesh, hemi;
 let path = null, line = null, routeDef = null, theme = THEMES.dusk;
@@ -82,55 +78,54 @@ function pixelRatioForBudget(budget) {
   return clamp(raw, 0.5, Math.max(1, dpr));
 }
 
-function applyRenderScale() {
+function applyRenderScale(resizeCanvas = true) {
   if (!renderer) return;
   const baseBudget = PIXEL_BUDGET[G.quality] || PIXEL_BUDGET.medium;
   const budget = G._diagHalf ? baseBudget * 0.25 : baseBudget;
-  /* 动态分辨率：在档位预算基础上再乘一个自适应系数。
-     实测（780M + 2K 屏）帧时间 ≈ 6.5 ms 固定 + 5.01 ms/MP，
-     要稳住 60fps 只能用约 2.03 MP —— 原生 3.69 MP 根本吃不下。
-     与其猜一个固定档位，不如让程序自己逼近：
-     慢了就缩、快了就涨，最终停在这台机器能维持 60fps 的最高分辨率。 */
   const rscale = G.autoDRS === false ? 1 : (G.renderScale == null ? 1 : G.renderScale);
-  const pr = pixelRatioForBudget(budget) * rscale;
-  renderer.setPixelRatio(pr);
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
-  /* 关键：EffectComposer 在构造时把 renderer.getPixelRatio() 快照进
-     _pixelRatio，之后 setSize(w,h) 是按「w × _pixelRatio」算渲染目标尺寸的。
-     换档时只改 renderer 的 pixelRatio 而不告诉 composer，
-     后处理目标就一直是旧尺寸 —— 表现为「改档位后分辨率和画面都没变」，
-     以及最终 blit 多一次缩放。必须同步。 */
+  const basePr = pixelRatioForBudget(budget);
+  const pr = basePr * rscale;
+  /* 有 EffectComposer 时保持屏幕 canvas 像素尺寸不变，只缩离屏合成 target，
+     避免动态分辨率调整触发 renderer.setSize() 重建/清空主画布导致的闪烁 */
+  if (resizeCanvas || !composer || G.quality === 'low') {
+    const canvasPr = (!composer || G.quality === 'low') ? pr : basePr;
+    renderer.setPixelRatio(canvasPr);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  }
   if (composer && composer.setPixelRatio) composer.setPixelRatio(pr);
   G.renderPR = pr;
-  const w = Math.floor(window.innerWidth * pr);
-  const h = Math.floor(window.innerHeight * pr);
+  const w = Math.max(1, Math.floor(window.innerWidth * pr));
+  const h = Math.max(1, Math.floor(window.innerHeight * pr));
   G.renderPx = w * h;
   if (composer && composer.setSize) {
     composer.setSize(window.innerWidth, window.innerHeight);
-    if (bloomPass && bloomPass.resolution) bloomPass.resolution.set(w, h);
+    /* Bloom 始终保持半分辨率，防止 composer.setSize 将其意外拉回全分辨率 */
+    if (bloomPass) {
+      const bw = Math.max(1, Math.floor(w * 0.5));
+      const bh = Math.max(1, Math.floor(h * 0.5));
+      if (bloomPass.resolution) bloomPass.resolution.set(bw, bh);
+      if (bloomPass.setSize) bloomPass.setSize(bw, bh);
+    }
   }
   /* FXAA 的采样步长按绘制缓冲尺寸算，换档/缩放后必须同步，否则抗锯齿失效 */
   if (fxaaPass && fxaaPass.material && fxaaPass.material.uniforms.resolution) {
-    fxaaPass.material.uniforms.resolution.value.set(1 / Math.max(1, w), 1 / Math.max(1, h));
+    fxaaPass.material.uniforms.resolution.value.set(1 / w, 1 / h);
   }
 }
 
 function initRenderer() {
   const canvas = $('scene');
-  /* antialias 关掉：780M 上 4x MSAA 的填充率代价过高，
-     而本项目大量是硬边几何与自发光，锯齿可接受。
-     抗锯齿改由渲染分辨率 + 后处理的轻微模糊承担。 */
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.06, 5200);
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.12, 2900);
   camera.position.set(0, 3, 10);
   /* 初始按「中」档（1080p 画质）定像素预算，之后 applySettings 会按用户档位覆盖 */
   G.quality = 'medium';
-  applyRenderScale();
+  applyRenderScale(true);
   window.addEventListener('resize', onResize);
 }
 
@@ -138,35 +133,16 @@ function onResize() {
   if (!renderer) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  applyRenderScale();
+  applyRenderScale(true);
 }
 
-function makeComposer(targetScene) {
-  if (composer) { composer.dispose(); composer = null; }
+function makeComposer(targetScene, deferBloom = false) {
+  if (composer) { disposeComposerResources(composer); composer = null; }
+  bloomPass = null;
+  fxaaPass = null;
+  G._bloomAt = 0;
+  G._bloomPending = null;
   if (G.quality === 'low') return;
-  /* 后期管线的构造会触发大量着色器编译（实测形成一个 4 s 长任务），
-     但它是「进入驾驶后第一帧」才需要的东西。
-     因此先填一张最简管线（只有 RenderPass），让玩家立刻能动；
-     Bloom 延迟到首个真实帧之后异步补装（见 updateGame 里的 _bloomPending）。
-     代价：开局头一两帧没有泛光，肉眼几乎看不出。
-
-     RT 必须是 HalfFloat：实测换成 UnsignedByte 会让自发光材质（站台灯带
-     color 1.6/2.4/3.2）在 ToneMapping 之前就被裁到 1.0，画面整体过曝发白。
-     HDR 缓冲是泛光与 ACES 的前提，不能为省带宽牺牲它。
-
-     MSAA：P0 阶段为了压帧时间关掉了（samples: 0），代价是几何边缘锯齿明显。
-     真机实测：MSAA 在这块核显上代价过高，且随分辨率非线性恶化
-       2.1 MP + 4x  = 100 fps（8.4M 采样）
-       3.69 MP + 4x =  39 fps（14.8M 采样）
-     采样数只涨 1.76 倍、帧时间涨 2.56 倍 —— 撞的是 UMA 带宽墙，
-     不是填充率。继续降 2x 也只敢保守估计 60 fps 上下。
-
-     所以换方案：**MSAA 全关，改用 FXAA 后处理**。
-     FXAA 是一次全屏 pass（十几次纹理采样），代价远低于 MSAA 的
-     多重采样缓冲；而分辨率保持原生，文字不会像降分辨率那样发虚。
-     对这块核显，「原生分辨率 + FXAA」是唯一同时满足
-     「文字锐利」和「跑得动」的组合。
-     流畅档不建 composer，直接出屏，靠低分辨率扛。 */
   const MSAA = { high: 0, medium: 0, low: 0 };
   const samples = MSAA[G.quality] != null ? MSAA[G.quality] : 2;
   const pr = G.renderPR || 1;
@@ -178,7 +154,25 @@ function makeComposer(targetScene) {
   G.msaa = samples;
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(targetScene, camera));
-  G._bloomPending = targetScene;      // 交给主循环延后补装
+  G._bloomPending = targetScene;
+  if (!deferBloom) installBloomChain();
+}
+
+function setComposerScene(targetScene) {
+  if (!targetScene) return;
+  if (G.quality === 'low') {
+    if (composer) { disposeComposerResources(composer); composer = null; }
+    bloomPass = null; fxaaPass = null; G._bloomPending = null;
+    return;
+  }
+  if (composer && composer.passes && composer.passes.length > 1 && composer.passes[0] && 'scene' in composer.passes[0]) {
+    composer.passes[0].scene = targetScene;
+    composer.passes[0].camera = camera;
+    if (bloomPass && typeof theme !== 'undefined' && theme) bloomPass.strength = theme.bloom * 0.20;
+    G._bloomPending = null;
+    return;
+  }
+  makeComposer(targetScene, false);
 }
 
 /* 真正把 Bloom + 暗角 + 输出 装上去。由 updateGame 在首帧后调用一次。 */
@@ -188,7 +182,9 @@ function installBloomChain() {
   if (!targetScene || G.quality === 'low') return;
   if (!composer) { makeComposer(targetScene); return; }
   /* 移除除 RenderPass 之外的旧 pass（重复调用时保持幂等） */
-  if (composer.passes.length > 1) composer.passes.length = 1;
+  disposeComposerResources(composer, true);
+  bloomPass = null;
+  fxaaPass = null;
   /* Bloom 只在「中/高」档启用。
      中档把 bloom 分辨率再降一半：UnrealBloomPass 内部 5 级 mip 都是
      从这张基准分辨率继续减半，所以基准减半等于整条链路的像素成本降到 1/4，
@@ -258,22 +254,36 @@ function installBloomChain() {
    其它区间不动（死区，避免来回抖）。
    只在分辨率变化时重建 render target，不重编译着色器，所以代价很低。 */
 const DRS_TARGET = 16.67;
-const DRS_SLOW = 17.0;        // 超过这个就缩
-const DRS_FAST = 13.5;        // 低于这个才涨
+const DRS_SLOW = 20.5;        // 避开 60Hz VSync 抖动边界，连续偏慢才缩放
+const DRS_FAST = 13.0;        // 充足余量才升回，防止临界反复切换
 const DRS_MIN = 0.62;
 const DRS_MAX = 1.0;
 
 function tuneDRS(avgMs) {
   if (G.autoDRS === false) return;
+  const now = performance.now();
+  if (G._drsLastAt && now - G._drsLastAt < 3500) return;
   let s = G.renderScale == null ? 1 : G.renderScale;
   let next = s;
-  if (avgMs > DRS_SLOW) next = s - 0.06;
-  else if (avgMs < DRS_FAST) next = s + 0.03;
+  if (avgMs > DRS_SLOW) {
+    G._drsSlowN = (G._drsSlowN || 0) + 1;
+    G._drsFastN = 0;
+    if (G._drsSlowN >= 2) next = s - 0.08;
+  } else if (avgMs < DRS_FAST) {
+    G._drsFastN = (G._drsFastN || 0) + 1;
+    G._drsSlowN = 0;
+    if (G._drsFastN >= 2) next = s + 0.06;
+  } else {
+    G._drsSlowN = 0;
+    G._drsFastN = 0;
+  }
   next = clamp(next, DRS_MIN, DRS_MAX);
-  if (Math.abs(next - s) < 0.005) return;
+  if (Math.abs(next - s) < 0.04) return;
+  G._drsSlowN = 0;
+  G._drsFastN = 0;
+  G._drsLastAt = now;
   G.renderScale = next;
-  applyRenderScale();
-  /* 缩放后重建 render target 会有一次小抖动，清空采样重新计 */
+  applyRenderScale(false);
   G._fpsBuf = null;
   G._fpsSum = 0;
 }
@@ -298,6 +308,8 @@ function applyDiag() {
 
   if (bloomPass) bloomPass.enabled = !noBloom;
   if (sun && sun.shadow) sun.castShadow = (G.quality !== 'low') && !noShadow;
+  /* 开关阴影后必须强制重画一次，否则 autoUpdate 关闭时贴图会停留在旧状态 */
+  G._shadowForce = true;
 
   if (!!G._diagHalf !== halfRes) {
     G._diagHalf = halfRes;
@@ -311,7 +323,7 @@ function rebuildPostChain() {
   const targetScene = (G.mode === 'menu' && hero) ? hero.scene : scene;
   if (!targetScene) return;
   if (G.quality === 'low') {
-    if (composer) { composer.dispose(); composer = null; }
+    if (composer) { disposeComposerResources(composer); composer = null; }
     bloomPass = null;
     G._bloomPending = null;
     return;
@@ -319,24 +331,187 @@ function rebuildPostChain() {
   makeComposer(targetScene);
   installBloomChain();
 }
+function activeRideTrain() {
+  if (!G.walk || !G.walk.active) {
+    return train ? { trainRef: train, aiRef: null, isPlayerStock: true } : null;
+  }
+  const it = G.walk.inTrain;
+  if (!it) return null;
+  const ai = it.aiRef && !it.aiRef.dead ? it.aiRef : null;
+  const tr = it.trainRef || (ai ? ai.train : train);
+  return tr ? { trainRef: tr, aiRef: ai, isPlayerStock: !ai && tr === train } : null;
+}
+
+function activeObserverS() {
+  if (!G.walk || !G.walk.active) return G.s;
+  const ride = activeRideTrain();
+  if (ride) {
+    const baseS = ride.aiRef ? ride.aiRef.s : G.s;
+    const dir = (ride.trainRef && ride.trainRef.dir < 0) ? -1 : 1;
+    const carOff = ((G.walk.inTrain.carIdx || 0) + 0.5) * CAR_PITCH;
+    const maxLen = path ? path.length : Math.max(0, baseS);
+    return clamp(baseS - dir * carOff, 0, maxLen);
+  }
+  const wst = path && path.stations ? path.stations[G.walk.station] : null;
+  if (wst) return Number.isFinite(wst.s) ? wst.s : wst.stopS;
+  return G.s;
+}
+
+function updateStationCulling() {
+  if (!stationObjs || !stationObjs.length) return;
+  const NEAR = 260, FAR = 420;
+  const obsS = activeObserverS();
+  const ride = activeRideTrain();
+  const rideTargetIdx = ride ? (ride.aiRef ? ride.aiRef.idx : G.targetIdx) : null;
+  const rideTargetSo = rideTargetIdx != null && typeof stationObjFor === 'function' ? stationObjFor(rideTargetIdx) : (rideTargetIdx != null ? stationObjs[rideTargetIdx] : null);
+  const walkSo = G.walk && G.walk.active && G.walk.station != null
+    ? (typeof stationObjFor === 'function' ? stationObjFor(G.walk.station) : stationObjs[G.walk.station])
+    : null;
+  let hidden = 0;
+  for (let i = 0; i < stationObjs.length; i++) {
+    const so = stationObjs[i];
+    if (!so || !so.group) continue;
+    const stRef = path && path.stations ? path.stations[i] : null;
+    const routeD = Math.min(
+      Math.abs((so.s || 0) - obsS),
+      stRef && Number.isFinite(stRef.s) ? Math.abs(stRef.s - obsS) : 1e9
+    );
+    const camD = (camera && stRef && stRef.frame) ? camera.position.distanceTo(stRef.frame.pos) : 1e9;
+    const d = Math.min(routeD, camD);
+    const mustShow = (rideTargetSo && so === rideTargetSo && d < 480)
+      || (walkSo && so === walkSo)
+      || camD < FAR;
+    const vis = mustShow || d < NEAR ? true : d > FAR ? false : so.group.visible;
+    if (so.group.visible !== vis) so.group.visible = vis;
+    if (!so.group.visible) hidden++;
+  }
+  G.culledCount = hidden;
+  if (typeof aiTrains !== 'undefined' && aiTrains && aiTrains.length) {
+    const riddenAi = ride ? ride.aiRef : null;
+    for (const ai of aiTrains) {
+      if (!ai || ai.dead || !ai.train || !ai.train.group) continue;
+      if (ai === riddenAi) { ai.train.group.visible = true; continue; }
+      const rs = Math.abs((ai.s || 0) - obsS);
+      let cd = rs;
+      if (camera && ai.train.cars && ai.train.cars[0]) {
+        cd = camera.position.distanceTo(ai.train.cars[0].group.position);
+      }
+      const aiVis = rs < 760 || cd < 820;
+      if (ai.train.group.visible !== aiVis) ai.train.group.visible = aiVis;
+    }
+  }
+}
+
 /* ---------------------------------------------------------------- 主循环 */
+function advanceSimulation(seconds) {
+  const steps = Math.max(1, Math.ceil(Math.max(0, seconds) * 120));
+  const step = Math.max(0, seconds) / steps;
+  for (let index = 0; index < steps; index++) {
+    physics(step);
+    if (G.walk?.active && !G.walk.inTrain && G.walk.ride && typeof walkRideTick === 'function') {
+      walkRideTick(G.walk, step);
+    }
+    if (G.walk?.active && G.walk.inTrain && G.walk.inTrain.enterT > 0 && typeof stepWalkBoard === 'function') {
+      stepWalkBoard(G.walk, step);
+    }
+    if (step > 0) updateAiDispatch();
+    for (const ai of aiTrains) ai.update(step, false);
+    if (typeof updateSignals === 'function') updateSignals(step);
+    updateAiPsd();
+    if (typeof updateRiddenAiPa === 'function') updateRiddenAiPa();
+    G.clock += step;
+    G.aiT = (G.aiT || 0) + step;
+    if (typeof sessionTick === 'function') sessionTick();
+    if (G.finishTimer > 0) {
+      G.finishTimer -= step;
+      if (G.finishTimer <= 0) { finishService(); break; }
+    }
+  }
+  for (const ai of aiTrains) ai.syncVisual();
+  if (G.walk?.active && !G.walk.inTrain) refreshPassengerConnection();
+}
+
+function syncCabDisplay(force = false, dt = 0) {
+  if (!train || !train.cabDisplay || !path || !path.stations) return;
+  if (G.walk?.active && !force) return;
+  const st = path.stations[G.targetIdx] || path.stations[0];
+  if (!st) return;
+  const plan = planStopOf(G.targetIdx);
+  const planArr = plan.arr, planDep = plan.dep;
+  const sig = nextSignalAhead();
+  const dir = typeof playerDirection === 'function' ? playerDirection() : 1;
+  const fromSt = path.stations[dir > 0 ? 0 : path.stations.length - 1];
+  const s0 = path.stations[0].stopS, s1 = path.stations[path.stations.length - 1].stopS;
+  train.cabDisplay.update(dt, {
+    signal: sig ? sig.state : 2,
+    signalDist: sig ? Math.max(0, sig.gap) : 0,
+    speedKmh: G.v * 3.6,
+    limit: G.limit || 80,
+    distToStop: Math.max(0, stationDist()),
+    doorOpen: G.doorT > 0.1,
+    doorT: G.doorT,
+    eb: G.eb,
+    traction: G.eb ? 0 : Math.max(0, G.lever),
+    brake: G.eb ? 1 : Math.max(0, -G.lever),
+    regenOn: !!G.regenOn,
+    fault: G.fault ? G.fault.type : null,
+    faultName: G.fault ? G.fault.name : null,
+    faultObj: G.fault || null,
+    tcmsTab: G.tcmsTab | 0,
+    hscbClosed: G.hscbClosed !== false,
+    pantoUp: G.pantoUp !== false,
+    catenaryV: G.catenaryV != null ? G.catenaryV : 1500,
+    doorBypass: !!G.doorBypass,
+    doorBypassCoverOpen: !!G.doorBypassCoverOpen,
+    isolatedDoors: G.isolatedDoors || [],
+    wiperMode: G.wiperMode | 0,
+    headlightOn: G.headlightOn !== false,
+    cabLampOn: !!G.cabLampOn,
+    radioLog: G.radioLog || null,
+    cars: train.carCount || 6,
+    atpWarn: !!G.atpWarn,
+    atpSbi: !!G.atpSbi,
+    atpEbi: !!G.atpEbi,
+    overSpeed: !!G.atpWarn,
+    ato: G.ato,
+    sigMode: G.sigMode,
+    controlMode: G.controlMode || (G.ato ? 'AM' : 'SM'),
+    cbtcBadge: G.cbtcBadge || (G.ato ? 'AM-C' : 'SM-C'),
+    vPermitted: G.vPermitted != null ? G.vPermitted : (G.limit || 80),
+    vSbi: G.vSbi != null ? G.vSbi : ((G.limit || 80) + 2),
+    maDist: G.maDist != null ? G.maDist : 1000,
+    logTargetBar: G.logTargetBar != null ? G.logTargetBar : 1,
+    doorEnable: G.doorEnable !== false,
+    respotNeeded: !!G.respotNeeded,
+    reverseAuth: !!G.reverseAuth,
+    coupler: G.coupler || null,
+    lineColor: line.color,
+    lineBadge: line.badge,
+    lineName: line.name,
+    nextZh: st.zh, nextEn: st.en,
+    schArr: planArr, schDep: planDep,
+    clock: G.clock,
+    delay: G.puncDelay != null ? G.puncDelay : currentDelay(),
+    depLeft: G.doorT > 0.1 || G.stopState === 'stop' ? (planDep - G.clock) : null,
+    progress: clamp((G.s - s0) / Math.max(1, s1 - s0), 0, 1),
+    fromZh: fromSt ? fromSt.zh : '', toZh: G.destZh
+  }, force);
+  if (typeof train.syncCabControls === 'function') {
+    train.syncCabControls(G, G.cabHover && G.cabHover.id);
+  }
+}
+
 function updateGame(dt) {
   if (!G.ready || G.mode !== 'driving') return;
   if (G.paused) return;
   if (G.onboardOpen) return;   // 新手引导期间冻结世界（P4-2）
-  let remain = Math.min(dt, 0.1);
-  while (remain > 0.0001) {
-    const h = Math.min(1 / 120, remain);
-    physics(h);
-    remain -= h;
-  }
-  G.clock += dt;
+  dt = Math.max(0, Math.min(dt, 0.1));
+  advanceSimulation(dt);
+  /* 本帧线路姿态按当前观察者位置求值一次，音频、太阳跟随、站台/隧道灯按同一份复用 */
+  const obsS = activeObserverS();
+  const ride = activeRideTrain();
+  const frame = path.frameAt(obsS);
   /* 运营日事件时间轴：到点触发故障/客流/限速/调度指令（P2-2） */
-  if (typeof sessionTick === 'function') sessionTick();
-  if (G.finishTimer > 0) {
-    G.finishTimer -= dt;
-    if (G.finishTimer <= 0) finishService();
-  }
   // 手柄速率控制 / 站内步行与车厢内走动
   if (G.walk && G.walk.active) {
     if (!G.ato && !G.aiTakeover) G.lever = 0;
@@ -368,10 +543,11 @@ function updateGame(dt) {
   } else {
     const up = keys['KeyW'] || keys['ArrowUp'];
     const dn = keys['KeyS'] || keys['ArrowDown'];
-    if (G.ato && (up || dn)) { G.ato = false; G.aiTakeover = false; G.atoState = 'run'; toast('司机接管 · ATO 已退出', 'info', 3000); updateHUD(true); }
-    if (up && !dn) G.lever = clamp(G.lever + dt * 1.15, -1, 1);
-    if (dn && !up) G.lever = clamp(G.lever - dt * 1.15, -1, 1);
-    if (!up && !dn && Math.abs(G.lever) < 0.02) G.lever = 0;
+    if (G.notchMode === 'smooth' && !G.ato) {
+      if (up && !dn) G.lever = clamp(G.lever + dt * 1.15, -1, 1);
+      if (dn && !up) G.lever = clamp(G.lever - dt * 1.15, -1, 1);
+      if (!up && !dn && Math.abs(G.lever) < 0.02) G.lever = 0;
+    }
   }
 
   train.setLever(G.lever);
@@ -388,155 +564,192 @@ function updateGame(dt) {
   G._frames = (G._frames || 0) + 1;
   /* 手柄轮询（P3-2）：无手柄时立即返回，开销可忽略 */
   if (typeof window !== 'undefined' && window.__pollGamepad) window.__pollGamepad(dt);
-  G.aiT = (G.aiT || 0) + dt;
-  for (const ai of aiTrains) ai.update(dt);
+  if (G.walk && G.walk.active) clampWalk();
   /* AI 车停靠玩家所在车站、且玩家在步行（可能透过车窗看进去）时，
      把它的轻量内饰升级成完整内饰（座椅 + 乘客）。只做一次，之后保持。 */
   if (G.walk && G.walk.active && G._interiorTick !== Math.floor(G.clock / 2)) {
     G._interiorTick = Math.floor(G.clock / 2);
     const wst = path.stations[G.walk.station];
-    if (wst) {
-      for (const ai of aiTrains) {
-        if (!ai || ai.dead || !ai.train) continue;
-        if (Math.abs(ai.s - wst.stopS) > 90) continue;
-        if (typeof ai.train.ensureFullInterior === 'function') ai.train.ensureFullInterior();
+    for (const ai of aiTrains) {
+      if (!ai || ai.dead || !ai.train) continue;
+      const nearStation = wst && Math.abs(ai.gapToStop(G.walk.station)) <= 90;
+      const nearStopped = Math.abs(ai.v) < 3 && Math.abs(ai.s - obsS) <= 220;
+      if (!nearStation && !nearStopped) continue;
+      if (typeof ai.train.ensureFullInterior === 'function') {
+        ai.train.ensureFullInterior({ clock: G.clock, surge: !!(G.session && G.session.crowdStation >= 0) });
       }
     }
   }
-  updateAiPsd();
-  if (G.walk && G.walk.active) clampWalk();
   updateCamera(dt);
   updateHUD();
-  if (train && train.cabDisplay) {
-    const st = path.stations[G.targetIdx];
-    /* 从运行图取本务计划时刻（planStopOf 内部已含旧字段回退） */
-    const plan = planStopOf(G.targetIdx);
-    const planArr = plan.arr, planDep = plan.dep;
-    const sig = nextSignalAhead();
-    train.cabDisplay.update(dt, {
-      signal: sig ? sig.state : 2,
-      signalDist: sig ? Math.max(0, sig.gap) : 0,
-      speedKmh: G.v * 3.6,
-      limit: G.limit || 80,
-      distToStop: Math.max(0, st.stopS - G.s),
-      doorOpen: G.doorT > 0.1,
-      eb: G.eb,
-      traction: G.eb ? 0 : Math.max(0, G.lever),
-      atpWarn: !!G.atpWarn,
-      overSpeed: !!G.atpWarn,
-      ato: G.ato,
-      sigMode: G.sigMode,
-      coupler: G.coupler || null,
-      lineColor: line.color,
-      lineBadge: line.badge,
-      lineName: line.name,
-      nextZh: st.zh, nextEn: st.en,
-      /* 时刻来源（P1-2）：优先用运行图里「本务那趟车」的计划到发。
-         运行图与旧的 st.schArr/schDep 逐站一致（交叉校验 0 秒偏差），
-         所以视觉上无变化；但换成运行图后，将来一局里跑多趟车、
-         或者车上绑定不同车次时，HMI 不需要再改。 */
-      schArr: planArr, schDep: planDep,
-      clock: G.clock,
-      /* 正晚点由 currentDelay() 统一计算（updateHUD 已写进 G.puncDelay） */
-      delay: G.puncDelay != null ? G.puncDelay : currentDelay(),
-      /* 发车余时：停稳在站时，距离计划发车还有多少秒（负值表示已晚点） */
-      depLeft: G.doorT > 0.1 || G.stopState === 'stop' ? (planDep - G.clock) : null,
-      progress: clamp((G.s - path.stations[0].stopS) / Math.max(1, path.stations[path.stations.length - 1].stopS - path.stations[0].stopS), 0, 1),
-      fromZh: path.stations[0].zh, toZh: path.stations[path.stations.length - 1].zh
-    });
-  }
+  syncCabDisplay(false, dt);
   if (AUDIO.ready) {
+    let audioSpeed = 0, audioTraction = 0, audioBrake = 0;
+    if (ride) {
+      if (ride.aiRef) {
+        const ai = ride.aiRef;
+        const acc = ai._audioAcc || 0;
+        audioSpeed = ai.v || 0;
+        audioTraction = acc > 0.05 ? clamp(acc / 1.45, 0, 1) : 0;
+        audioBrake = acc < -0.05 ? clamp(-acc / 1.0, 0, 1) : 0;
+      } else {
+        audioSpeed = G.v;
+        audioTraction = G.eb ? 0 : Math.max(0, G.lever);
+        audioBrake = G.eb ? 1 : Math.max(0, -G.lever);
+      }
+    }
     AUDIO.update(dt, {
-      speed: G.v,
-      traction: G.eb ? 0 : Math.max(0, G.lever),
-      brake: G.eb ? 1 : Math.max(0, -G.lever),
-      inTunnel: path.frameAt(G.s).pos.y < -2,
-      nearStation: path.stations.some(s => Math.abs(s.s - G.s) < 130)
+      speed: audioSpeed,
+      traction: audioTraction,
+      brake: audioBrake,
+      vvvfProfile: (line && (line.vvvfProfile || line.vvvf)) || 'ALSTOM_ONIX',
+      vmaxKmh: (line && line.vmax) || 80,
+      s: obsS,
+      dir: (ride && ride.aiRef) ? (ride.aiRef.dir || 1) : (typeof playerDirection === 'function' ? playerDirection() : 1),
+      curvature: (path && typeof path.curvatureAt === 'function') ? path.curvatureAt(obsS) : 0,
+      turnouts: (typeof IX !== 'undefined' && IX.turnouts) ? IX.turnouts : null,
+      aiTrains: (typeof aiTrains !== 'undefined') ? aiTrains : null,
+      bogieHalf: (train && train.bogieHalf) || 7.4,
+      inTunnel: frame.pos.y < -2,
+      nearStation: path.stations.some(s => Math.abs(s.s - obsS) < 130)
     });
-    if (G.atpWarn && !G.atpBeepT) { AUDIO.beep(); G.atpBeepT = setTimeout(() => { G.atpBeepT = null; }, 1800); }
+    if (!G.walk?.active && G.atpWarn && !G.atpBeepT) { AUDIO.beep(); G.atpBeepT = setTimeout(() => { G.atpBeepT = null; }, 1800); }
   }
   // 阳光跟随 + 地下/地上光照过渡
+  /* 灯位跟随降到 10 Hz：位置重算按 G._lightT 节流，强度仍逐帧求值 */
+  G._lightT = (G._lightT || 0) + dt;
+  const lightMove = G._lightT >= 0.1;
+  if (lightMove) G._lightT = 0;
   if (sun) {
-    const f = path.frameAt(G.s);
-    sun.target.position.copy(f.pos);
-    sun.position.copy(f.pos).addScaledVector(theme.sunDir.clone().normalize(), 220);
-    sun.target.updateMatrixWorld();
-    const indoor = f.pos.y < -2.4;
+    const indoor = frame.pos.y < -2.4 && !(G.walk && G.walk.active && G.walk.pos && G.walk.pos.y > -1.0);
     const k = Math.min(1, dt * 1.6);
     sun.intensity = lerp(sun.intensity, indoor ? 0.03 : theme.sunI, k);
     hemi.intensity = lerp(hemi.intensity, indoor ? theme.hemi * 0.55 : theme.hemi, k);
+    /* 阴影贴图按需重画：地下段日照几乎归零（receiveShadow=false 且隧道密闭），跳过每 12 m 的
+       ShadowMap 离屏重绘并在出洞或强制刷新时立刻补绘一次。 */
+    const darkUnderground = indoor && sun.intensity <= 0.045;
+    if (darkUnderground) {
+      if (!G._shadowUnderground && sun.shadow) {
+        G._shadowUnderground = true;
+        sun.shadow.needsUpdate = true;
+      }
+      if (G._shadowForce || G._shadowTheme !== theme || G._shadowQuality !== G.quality) {
+        G._shadowDirty = true;
+      }
+    } else {
+      const moved = G._shadowS == null || G._shadowSun !== sun || Math.abs(obsS - G._shadowS) > 20;
+      if (G._shadowUnderground || G._shadowDirty || moved || G._shadowForce || G._shadowTheme !== theme || G._shadowQuality !== G.quality) {
+        G._shadowUnderground = false;
+        G._shadowDirty = false;
+        G._shadowS = obsS;
+        G._shadowSun = sun;
+        G._shadowTheme = theme;
+        G._shadowQuality = G.quality;
+        G._shadowForce = false;
+        /* 按阴影纹素步长量化目标点，防止每移动一段距离阴影边缘剧烈游走闪烁 */
+        const snap = 0.5;
+        sun.target.position.set(
+          Math.round(frame.pos.x / snap) * snap,
+          Math.round(frame.pos.y / snap) * snap,
+          Math.round(frame.pos.z / snap) * snap
+        );
+        sun.position.copy(sun.target.position).addScaledVector(theme.sunDir.clone().normalize(), 220);
+        sun.target.updateMatrixWorld();
+        if (sun.shadow) sun.shadow.needsUpdate = true;
+      }
+    }
     // 站台补光
     let ns = null, nd = 1e9;
     for (const st of path.stations) {
-      const d = Math.abs(st.s - G.s);
+      const d = Math.abs(st.s - obsS);
       if (d < nd) { nd = d; ns = st; }
     }
     const near = ns ? clamp(1 - (nd - 30) / 70, 0, 1) : 0;
     stationLights.forEach((L, i) => {
       if (!ns) { L.intensity = 0; return; }
-      const off = SL_OFF[i];
-      L.position.copy(ns.frame.pos)
-        .addScaledVector(ns.frame.right, off[0])
-        .addScaledVector(ns.frame.tan, off[2])
-        .addScaledVector(ns.frame.up, off[1]);
+      if (lightMove) {
+        const off = SL_OFF[i];
+        L.position.copy(ns.frame.pos)
+          .addScaledVector(ns.frame.right, off[0])
+          .addScaledVector(ns.frame.tan, off[2])
+          .addScaledVector(ns.frame.up, off[1]);
+      }
       /* 620 是「为了让地下站台亮起来」拍脑袋定的，实际 4 盏灯挂在 4.6 m 高处、
          离站台只有几米，反平方衰减后地面被推到接近纯白（实测站台截图 p90=222）。
          降到 260，配合已经调低的材质自发光，站台恢复明暗层次。 */
       /* 260 仍然偏亮：4 盏灯在 4.6 m 高处、距站台中心 8 m，反平方后地面照度很高。
          再降到 150，并把衰减指数交给 PointLight 的 distance=85 / decay=2（已是物理值），
          站台就能看出「灯下亮、远处暗」的层次，而不是整片均匀发白。 */
-      L.intensity = 210 * near;
+      const stUnder = ns.frame.pos.y < -2;
+      L.intensity = (stUnder ? 85 : G.tod === 'night' ? 95 : 22) * near;
     });
+  }
+  /* 列车停站与步行巡检时自动切为近光示廓灯，防止强光聚光灯直射站台端换乘厅墙壁造成一片白曝 */
+  if (train && train.headlight) {
+    const dockedOrWalk = (G.walk && G.walk.active) || (G.stopState !== 'run' && G.v < 1.5);
+    const on = G.headlightOn !== false;
+    const baseI = on ? 26 * clamp(theme ? theme.headlight : 1, 0.55, 1.35) : 0;
+    const tgtLow = !on ? 0 : (G.walk && G.walk.active) ? 14 : dockedOrWalk ? 14 : baseI;
+    const highBase = G.tod === 'night' ? 68 : (typeof underground !== 'undefined' && underground) ? 54 : 18;
+    const tgtHigh = !on ? 0 : (G.walk && G.walk.active) ? 0 : dockedOrWalk ? 0 : highBase * clamp(theme ? theme.headlight : 1, 0.55, 1.35);
+    const hk = dt > 0 ? Math.min(1, dt * 8) : 1;
+    if (train.headSpot) train.headSpot.intensity = lerp(train.headSpot.intensity, tgtLow, hk);
+    if (train.headSpotHigh) train.headSpotHigh.intensity = lerp(train.headSpotHigh.intensity, tgtHigh, hk);
+    if (train.headBeams) {
+      const showBeam = on && G.camMode !== 0 && !(G.walk && G.walk.active) && G.tod === 'night';
+      for (const bm of train.headBeams) bm.visible = showBeam;
+    }
   }
   if (skyMesh) skyMesh.position.copy(camera.position);
   /* 城市 LOD：只遍历约 25 个块，不做矩阵运算，开销可忽略 */
   if (typeof updateCityLOD === 'function') updateCityLOD(camera.position);
+
+  // 洞口明暗自适应曝光过渡（隧道内提亮 ~1.38，出洞瞬间高曝并随 0.9s 平滑回落）
+  {
+    const inTunnelNow = frame.pos.y < -2;
+    const wasIn = !!G._wasInTunnel;
+    if (wasIn && !inTunnelNow && !(G.walk && G.walk.active)) G._portalFlash = 0.90;
+    G._wasInTunnel = inTunnelNow;
+    const extExp = theme ? theme.exposure : 0.96;
+    const tunExp = Math.max(1.38, extExp * 1.45);
+    let tgtExp = inTunnelNow ? tunExp : extExp;
+    if (G._portalFlash > 0) {
+      G._portalFlash = Math.max(0, G._portalFlash - Math.max(0, dt));
+      const f = G._portalFlash / 0.90;
+      tgtExp = lerp(extExp, Math.min(2.05, extExp * 1.92), f * f);
+    }
+    const ek = dt > 0 ? Math.min(1, dt * 4.5) : 1;
+    renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, tgtExp, ek);
+  }
 
   /* ---- 隧道照明跟随（建模提升）----
      3 盏灯放在玩家前/中/后各一盏（间隔 22 m，与 buildTunnels 的灯具间距一致），
      沿隧道拱顶布置。出隧道后立刻熄灭，不占无谓预算。
      位置按里程取 frameAt，所以弯道里灯也会沿着洞顶走。 */
   if (tunnelLights.length) {
-    const inTunnel = path.frameAt(G.s).pos.y < -2;
+    const inTunnel = frame.pos.y < -2;
+    /* 进出隧道的那一刻强制对齐位置，其余时间跟灯位节流一起走 */
+    const tunnelMove = lightMove || G._tunnelLit !== inTunnel;
+    G._tunnelLit = inTunnel;
     for (let i = 0; i < tunnelLights.length; i++) {
       const L = tunnelLights[i];
       if (!inTunnel) { L.intensity = 0; continue; }
       const off = (i - 1) * 22;                 // 前 / 当前位置 / 后
-      const ss = clamp(G.s + off, 0, path.length - 1);
-      const f = path.frameAt(ss);
-      L.position.copy(f.pos).addScaledVector(f.up, TUNNEL_R - 0.7);
+      if (tunnelMove) {
+        const ss = clamp(obsS + off, 0, path.length - 1);
+        const tf = path.frameAt(ss);
+        L.position.copy(tf.pos).addScaledVector(tf.up, TUNNEL_R - 0.7);
+      }
       /* three.js r155+ 的 PointLight 用物理单位（坎德拉），衰减为 1/d²。
          站台补光用的是 620，这里按洞顶到洞壁约 6–8 m 换算，
          取 420 才能让洞壁出现明显亮斑。距离越远越暗，避免照亮洞口外的空气。 */
-      L.intensity = 420 * clamp(1 - Math.abs(off) / 60, 0, 1);
+      L.intensity = 115 * clamp(1 - Math.abs(off) / 60, 0, 1);
     }
   }
 
   /* ---- 车站距离剔除（P1-2）----
-     实测 4 号线 1638 draw calls、3521 个普通 mesh，其中绝大部分是沿线车站。
-     按里程把远处车站整组隐藏，能砍掉一半以上 draw call，且玩家完全看不出
-     （隧道里与雾里的远处站台本来就看不见）。
-
-     阈值 260/420 m：上海地铁平均站距约 1.2 km，取 600 m 只能剔掉很少的站；
-     260 m 约等于两个站台的可见范围，既能省 draw call，又不会看到「站台凭空出现」。
-
-     不按时间节流：每帧遍历 30 个站只是 30 次减法，比维护计时器更简单可靠
-     （之前按 0.25 s 节流，在低帧率环境下会长期不触发）。 */
-  {
-    const NEAR = 260, FAR = 420;
-    let hidden = 0;
-    for (let i = 0; i < stationObjs.length; i++) {
-      const so = stationObjs[i];
-      if (!so || !so.group) continue;
-      const d = Math.abs((so.s || 0) - G.s);
-      /* 本务所在站、下一站及玩家当前步行所在站永远显示（停站、开门、PIS、换乘需要） */
-      const mustShow = i === G.targetIdx || i === G.targetIdx + 1 || (G.walk && G.walk.active && i === G.walk.station);
-      const vis = mustShow || d < NEAR ? true : d > FAR ? false : so.group.visible;
-      if (so.group.visible !== vis) so.group.visible = vis;
-      if (!so.group.visible) hidden++;
-    }
-    G.culledCount = hidden;
-  }
+     按里程把远处车站整组隐藏（阈值 260/420 m，下站常驻上限 1000 m）。 */
+  updateStationCulling();
 
   // 乘客乘降与换乘通道客流
   G._crowdT = (G._crowdT || 0) + dt;
@@ -546,16 +759,20 @@ function updateGame(dt) {
     let best = null, bd = 210;
     for (const so of stationObjs) {
       if (!so) continue;
-      const dd = Math.abs((so.s || 0) - G.s);
+      const dd = Math.abs((so.s || 0) - obsS);
       if (dd < bd) { bd = dd; best = so; }
     }
-    const tgtSt = path.stations[G.targetIdx];
-    if (tgtSt && tgtSt.synthetic) best = stationObjFor(G.targetIdx) || best;
-    if (best && best.crowd) best.crowd.update(h, G.doorT);
+    const tgtIdx = ride ? (ride.aiRef ? ride.aiRef.idx : G.targetIdx) : null;
+    const tgtSt = tgtIdx != null ? path.stations[tgtIdx] : null;
+    if (tgtSt && tgtSt.synthetic) best = stationObjFor(tgtIdx) || best;
+    const crowdDoorT = ride
+      ? (ride.aiRef ? ride.aiRef.doorT : G.doorT)
+      : Math.max(best?.psdL?.t || 0, best?.psdR?.t || 0);
+    if (best && best.crowd) best.crowd.update(h, crowdDoorT);
     if (G.walk && G.walk.active && G.walk.station != null) {
       const wso = stationObjFor(G.walk.station);
       if (wso && wso !== best && wso.crowd) {
-        const wDoorT = (wso._psd && wso._psd.t > 0) ? wso._psd.t : 0;
+        const wDoorT = Math.max(wso.psdL?.t || 0, wso.psdR?.t || 0);
         wso.crowd.update(h, wDoorT);
       }
     }
@@ -627,6 +844,8 @@ function sampleFrame(dt) {
       const fpsBefore = G.fps;
       G.quality = 'medium';
       G.renderScale = 1.0;
+      /* 档位变化会改阴影开关/尺寸，强制重画一次贴图 */
+      G._shadowForce = true;
       if (typeof applyRenderScale === 'function') applyRenderScale();
       if (typeof rebuildPostChain === 'function') rebuildPostChain();
       /* 冷却 2.5 秒，跳过切换引起的编译尖峰 */
@@ -689,8 +908,10 @@ function togglePerfBadge() {
 
 function loop() {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.06, clock.getDelta());
-  sampleFrame(dt);
+  const rawDt = clock.getDelta();
+  if (document.hidden) { G._fpsBuf = null; return; }
+  const dt = Math.min(0.06, rawDt);
+  sampleFrame(rawDt);
   if (G.mode === 'menu') {
     if (hero) {
       updateHero(dt);
@@ -699,7 +920,6 @@ function loop() {
     return;
   }
   if (G.mode === 'loading') {
-    if (hero) renderer.render(hero.scene, camera);
     return;
   }
   if (G.mode === 'turnback') {
@@ -713,6 +933,13 @@ function loop() {
   }
 }
 const keys = {};
+document.addEventListener('visibilitychange', () => {
+  clock.getDelta();
+  G._fpsBuf = null;
+  G._fpsSum = 0;
+  if (document.hidden) AUDIO.pausePA(true);
+  else if (G.mode === 'driving' && !G.paused) AUDIO.pausePA(false);
+});
 function togglePause(on) {
   if (G.mode === 'driving' && on) {
     G.mode = 'paused';
@@ -720,10 +947,11 @@ function togglePause(on) {
     $('pauseSub').textContent = `${line.name} · ${routeDef.seg} · ${path.stations[G.targetIdx].zh}`;
     const saveBtn = $('pSaveQuit');
     if (saveBtn) saveBtn.classList.toggle('hidden', !(typeof sessionActive === 'function' && sessionActive()));
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (typeof AUDIO !== 'undefined' && AUDIO.pausePA) AUDIO.pausePA(true);
   } else if (G.mode === 'paused' && !on) {
     G.mode = 'driving';
     $('pause').classList.add('hidden');
+    if (typeof AUDIO !== 'undefined' && AUDIO.pausePA) AUDIO.pausePA(false);
     clock.getDelta();
   }
 }

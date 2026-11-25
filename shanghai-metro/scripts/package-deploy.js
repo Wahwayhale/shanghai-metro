@@ -15,6 +15,7 @@ const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.resolve(ROOT, '..', 'deploy-readable');
 const OUT = path.join(OUT_DIR, 'index.html');
+const { audioFiles, validateAudio } = require('./audio-assets.js');
 
 console.log('[deploy] building readable bundle…');
 execFileSync(process.execPath, [path.join(ROOT, 'build2.js'), '--readable'], {
@@ -27,6 +28,8 @@ if (!fs.existsSync(OUT)) {
 }
 const html = fs.readFileSync(OUT, 'utf8');
 const bytes = Buffer.byteLength(html);
+const audioCount = validateAudio(path.join(OUT_DIR, 'pa_audio'), audioFiles(), path.resolve(ROOT, '..', 'pa_audio'));
+console.log('[deploy] 原声资源验证:', audioCount);
 if (bytes < 1200 * 1024) {
   console.error(`[deploy] 失败：产物仅 ${(bytes / 1024).toFixed(0)} KB，疑似不完整`);
   process.exit(1);
@@ -47,7 +50,7 @@ console.log('[deploy] 完成:', OUT);
 console.log('[deploy] 体积:', (bytes / 1024 / 1024).toFixed(2), 'MB · 外部引用: 0');
 console.log('');
 console.log('上传方式（任选其一）：');
-console.log('  Cloudflare Pages: npx wrangler pages deploy deploy-readable --project-name shanghai-metro');
+console.log('  Cloudflare Pages: npx wrangler pages deploy ../deploy-readable --project-name shanghai-metro');
 console.log('  GitHub Pages    : 把 deploy-readable 内容推到 gh-pages 分支（见 DEPLOY.md）');
 console.log('  上码 upma.cn    : 把 deploy-readable 文件夹拖进上传区');
 console.log('  本地验证        : 用浏览器打开 deploy-readable/index.html');

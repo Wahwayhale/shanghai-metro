@@ -10,6 +10,12 @@
    注意：缓存的是 texture，不随场景销毁；PMREM 生成器本身用完即弃。 */
 const ENV_CACHE = new Map();
 
+function sharedRenderRoots() {
+  return [TEX_CACHE, MAT_CACHE, MAT, SHAPE_CACHE, STATION_KIT_CACHE, UNIT_BOX, UNIT_PLANE,
+    CITY_PROTO_CACHE, CITY_FAR_GEO_CACHE, INT_MAT, PAX_MATS, TRAIN_MATS,
+    PSDGroup, ENV_CACHE, SH15, hero && hero.scene];
+}
+
 function envTextureFor(theme2) {
   const key = String(theme2.windowGlow);
   if (ENV_CACHE.has(key)) return ENV_CACHE.get(key);
@@ -23,6 +29,7 @@ function envTextureFor(theme2) {
   }
   /* 生成器用完释放，只留贴图 */
   try { pm.dispose(); } catch (e) { /* 忽略 */ }
+  disposeSceneResources(es, [TEX_CACHE]);
   ENV_CACHE.set(key, tex);
   return tex;
 }
@@ -42,7 +49,7 @@ function buildHero() {
   fill.position.set(60, 24, 70);
   s.add(fill);
   s.add(new THREE.HemisphereLight(0xb9d3e8, 0x33302a, th.hemi * 1.5));
-  renderer.toneMappingExposure = 1.5;
+  renderer.toneMappingExposure = 1.25;
 
   // 地面
   const g = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshStandardMaterial({ color: 0x3a3e3f, roughness: 0.92 }));
@@ -57,12 +64,12 @@ function buildHero() {
     r.position.set(off, -0.04, 30); s.add(r);
   }
   // 站台
-  const plat = new THREE.Mesh(new THREE.BoxGeometry(8, 1.5, 220), new THREE.MeshStandardMaterial({ map: texPlatformFloor(), roughness: 0.7, color: 0xd2d8d8 }));
-  plat.position.set(-8, 0.62, 30); s.add(plat);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 220), MAT.safety);
-  edge.position.set(-4.02, 0.62, 30); s.add(edge);
+  const plat = new THREE.Mesh(new THREE.BoxGeometry(7.86, 1.5, 220), new THREE.MeshStandardMaterial({ map: texPlatformFloor(), roughness: 0.7, color: 0xd2d8d8 }));
+  plat.position.set(-8.07, 0.62, 30); s.add(plat);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 220), MAT.safety);
+  edge.position.set(-4.03, 0.628, 30); s.add(edge);
   const tactile = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 220), MAT.tactile);
-  tactile.position.set(-4.7, 1.08, 30); s.add(tactile);
+  tactile.position.set(-4.7, 1.38, 30); s.add(tactile);
   const platLight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 218), MAT.stripCool);
   platLight.position.set(-4.0, 1.0, 30); s.add(platLight);
   for (let i = 0; i < 5; i++) {
@@ -71,10 +78,10 @@ function buildHero() {
   }
   const roof = new THREE.Mesh(new THREE.BoxGeometry(15, 0.28, 220), new THREE.MeshStandardMaterial({ color: 0xe4e9e8, roughness: 0.35, metalness: 0.45 }));
   roof.position.set(-8, 6.2, 30); s.add(roof);
-  const fascia = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.7, 220), new THREE.MeshStandardMaterial({
+  const fascia = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.68, 220.08), new THREE.MeshStandardMaterial({
     color: new THREE.Color(line.color), roughness: 0.5, metalness: 0.25, emissive: new THREE.Color(line.color), emissiveIntensity: 0.25
   }));
-  fascia.position.set(-8, 6.65, 30); s.add(fascia);
+  fascia.position.set(-8, 6.70, 30); s.add(fascia);
   // 雨棚灯带
   for (let i = 0; i < 26; i++) {
     const l = new THREE.Mesh(new THREE.BoxGeometry(6, 0.06, 0.3), MAT.strip);
@@ -108,7 +115,9 @@ function buildHero() {
     stations: line ? line.stations : []
   };
   const t = new Train(line, fakeRoute, { cars: 3, player: false, dest: line.stations[line.stations.length - 1] });
-  t.cars.forEach((c, i) => { c.group.position.set(0, 0, 34 - i * CAR_PITCH); });
+  const heroPitch = (t.spec && t.spec.pitch) || CAR_PITCH;
+  t.cars.forEach((c, i) => { c.group.position.set(0, 0, 34 - i * heroPitch); });
+  if (typeof t.updateBellowBridge === 'function') t.updateBellowBridge();
   s.add(t.group);
   hero = { scene: s, train: t, t: 0, cam: camera };
   return hero;
@@ -164,18 +173,53 @@ async function chunked(items, fn, label, pctFrom, pctTo) {
   }
 }
 
-async function buildService(routeIdx, reverse) {
-  routeDef = ROUTES[routeIdx];
-  const baseLine = LINES[routeDef.line];
-  // 路由可覆盖站表（支线 / 共线段），环线和停站计划交路不支持反向
-  if (routeDef.loop || routeDef.stopPlan) reverse = false;
-  G.stopPlan = routeDef.stopPlan ? new Set(routeDef.stopPlan) : null;
-  const srcStations = routeDef.stations || baseLine.stations;
-  // 反向值乘：站点倒序，终点变起点
-  line = Object.assign({}, baseLine, {
-    stations: reverse ? srcStations.slice().reverse().map((st) => Object.assign({}, st, { tr: st.tr })) : srcStations
+/* 仅车体外壳投射阴影；座椅和司机室不占阴影绘制预算。 */
+function createPlayerStock(root) {
+  const usesPassingLoop = !!(path && path.sidingRanges && path.sidingRanges.length && !(routeDef && routeDef.stopPlan));
+  train = new Train(line, path, { player: true, lateral: -TRACK_LAT, usesPassingLoop, dest: path.stations.at(-1) });
+  root.add(train.group);
+  train.group.traverse(o => {
+    if (!o.isMesh || !o.material || o.material.transparent === true) return;
+    o.castShadow = o.userData.carShell === true;
+    o.receiveShadow = true;
   });
+}
+
+async function buildService(routeIdx, reverse, opts = {}) {
+  const rawDef = ROUTES[routeIdx];
+  const baseLine = LINES[rawDef.line];
+  const variantId = opts.variantId || 'std';
+  if (!routeVariantsFor(rawDef).some(variant => variant.id === variantId)) throw new Error('交路变体已不存在：' + variantId);
+  const eff = (typeof buildEffectiveRouteDef === 'function')
+    ? buildEffectiveRouteDef(rawDef, baseLine, variantId, reverse, LINES)
+    : null;
+  if (eff) {
+    routeDef = eff.def;
+    line = eff.line;
+    reverse = eff.reverse;
+    G.serviceKind = eff.serviceKind;
+    G.serviceVariantId = eff.variant.id;
+  } else {
+    routeDef = rawDef;
+    // 路由可覆盖站表（支线 / 共线段），环线和停站计划交路不支持反向
+    if (routeDef.loop || routeDef.stopPlan) reverse = false;
+    const srcStations = routeDef.stations || baseLine.stations;
+    // 反向值乘：站点倒序，终点变起点
+    line = Object.assign({}, baseLine, {
+      stations: reverse ? srcStations.slice().reverse().map((st) => Object.assign({}, st, { tr: st.tr })) : srcStations
+    });
+    G.serviceKind = routeDef.loop ? '环线' : routeDef.stopPlan ? '大站车' : '大交路';
+    G.serviceVariantId = variantId;
+  }
+  G.stopPlan = routeDef.stopPlan ? new Set(routeDef.stopPlan) : null;
+  if ('expectedStopPlan' in opts && JSON.stringify(opts.expectedStopPlan) !== JSON.stringify(routeDef.stopPlan || null)) {
+    throw new Error('存档停站方案与当前交路不一致');
+  }
   G.reverse = !!reverse;
+  G.activeService = null;
+  G.carNo = line.badge + '014';
+  const lastSt = line.stations && line.stations[line.stations.length - 1];
+  G.destZh = routeDef.loop ? '环线' : (lastSt ? lastSt.zh : '');
   theme = THEMES[G.tod];
   G.routeIdx = routeIdx;
   renderer.toneMappingExposure = theme.exposure;
@@ -200,9 +244,11 @@ async function buildService(routeIdx, reverse) {
           偏差记到 G.ttStats —— 用旧的实现校验新的实现 */
   if (typeof ttBuildTimetable === 'function') {
     const ttStations = path.stations.map(st => ({ stopS: st.stopS, served: st.served !== false }));
-    const off = (typeof OFFICIAL_RUN !== 'undefined' && OFFICIAL_RUN[routeDef.id])
-      || (typeof OFFICIAL_RUN_NETWORK !== 'undefined' && OFFICIAL_RUN_NETWORK[routeDef.id])
-      || null;
+    const off = routeDef.officialRunTimes !== undefined
+      ? routeDef.officialRunTimes
+      : ((typeof OFFICIAL_RUN !== 'undefined' && OFFICIAL_RUN[routeDef.id])
+        || (typeof OFFICIAL_RUN_NETWORK !== 'undefined' && OFFICIAL_RUN_NETWORK[routeDef.id])
+        || null);
     const startSec = path.startSec != null ? path.startSec : 6 * 3600;
     path.timetable = ttBuildTimetable(ttStations, {
       fromSec: startSec - 1800,
@@ -249,6 +295,10 @@ async function buildService(routeIdx, reverse) {
   initMaterials(renderer, theme);
   matInited = true;
 
+  if (scene) {
+    G.resourceDisposal = disposeSceneResources(scene, sharedRenderRoots());
+  }
+  AUDIO.stopPA();
   const s = new THREE.Scene();
   scene = s;
   s.fog = new THREE.FogExp2(theme.fog, theme.fogD);
@@ -276,6 +326,11 @@ async function buildService(routeIdx, reverse) {
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 500;
   sun.shadow.bias = -0.0009;
   sun.shadow.normalBias = 0.4;
+  /* 阴影贴图改为按需重画（见 updateGame）：太阳光源只在里程位移超过 12 m、
+     主题/画质变化或强制标记时才重定位，其余帧复用上一帧结果。
+     菜单 hero 场景有自己的光源，仍保持默认的自动更新。 */
+  sun.shadow.autoUpdate = false;
+  sun.shadow.needsUpdate = true;
   s.add(sun); s.add(sun.target);
 
   stationLights = [];
@@ -283,6 +338,8 @@ async function buildService(routeIdx, reverse) {
     /* 站台用暖白，与隧道的中性冷白形成色温对比 —— 
        原来站台灯和隧道灯几乎同色（都是暖黄），进出隧道没有光线氛围的切换感。 */
     const L = new THREE.PointLight(0xffe6c4, 0, 85, 2);
+    /* 点光源一律不投影：阴影只由太阳光提供，避免逐帧多出 4 个阴影 pass */
+    L.castShadow = false;
     s.add(L);
     stationLights.push(L);
   }
@@ -295,6 +352,7 @@ async function buildService(routeIdx, reverse) {
   for (let i = 0; i < 3; i++) {
     /* 隧道用中性偏冷白：与站台暖白拉开色温差，进出隧道时氛围能明显切换 */
     const L = new THREE.PointLight(0xd6e2f5, 0, 34, 2);
+    L.castShadow = false;
     s.add(L);
     tunnelLights.push(L);
   }
@@ -347,32 +405,18 @@ async function buildService(routeIdx, reverse) {
 
   await loadStep('列车整备中…', 0.94);
   AUDIO.vType = line.vvvf || 'IGBT';
-  train = new Train(line, path, { player: true, lateral: -TRACK_LAT, dest: path.stations[path.stations.length - 1] });
-  root.add(train.group);
-  /* 只有「车体外壳」需要投影：车内壁、座椅、乘客、扶手、顶灯在阴影相机（站在车外、
-     俯视 180 m 范围）里根本拍不到，却每个都要占一次 shadow pass 的 draw call。
-     实测玩家 6 节车共 282 个投影网格，砍到外壳后只剩个位数，阴影 pass 的开销随之骤降。
-     车内物体仍保留 receiveShadow，灯光/阴影落在车厢内时观感不变。 */
-  train.group.traverse(o => {
-    if (!o.isMesh || !o.material || o.material.transparent === true) return;
-    const shell = o.userData.carShell === true;
-    o.castShadow = shell;
-    o.receiveShadow = true;
-  });
+  AUDIO.vvvfProfile = line.vvvfProfile || line.vvvf || 'ALSTOM_ONIX';
+  createPlayerStock(root);
 
   buildSignals(path, root);
   IX.build(path, root);
   buildWeather(scene);
   applyWeather(G.weather, scene);
   spawnAiTrains(path, line, root);
-  /* 给同向 AI 车绑运行图（P1-3）。锚点与 resetService 的开车时钟一致，
-     这样进入驾驶时 AI 正好在自己的计划位置上。 */
-  G.aiSched = {
-    bound: bindAiSchedules(aiTrains, path, (path.startSec != null ? path.startSec : 0) - 30),
-    total: aiTrains.length
-  };
+  G.aiSched = { bound: aiTrains.filter(ai => ai.service).length, total: aiTrains.length };
 
   await loadStep('完成', 1.0);
-  makeComposer(scene);
+  if (typeof updateStationCulling === 'function') updateStationCulling();
+  makeComposer(scene, false);
   G.ready = true;
 }

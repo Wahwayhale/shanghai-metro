@@ -136,6 +136,221 @@ function fresh() {
   ok('relocate 后车距不变', near(ch.s[0] - ch.s[1], 23.15, 1e-6), ch.s[0] - ch.s[1]);
 }
 
+/* 8. 正反向镜像：速度沿运行方向为正，绝对里程按 dir 积分。 */
+{
+  const fwd = fresh(), rev = fresh();
+  fwd.reset(1000, 8, 1); rev.reset(1000, 8, -1);
+  ok('反向 reset 保留方向且刚性偏移为零', rev.dir === -1 && rev.offsets().every(o => near(o, 0, 1e-9)), rev.offsets());
+  rev.step(0, 0.02);
+  ok('省略 dir 时继续反向滑行且无虚假车钩力', rev.s[0] < 1000 && rev.couplerF.every(f => near(f, 0, 1e-6)), rev.summary());
+  fwd.reset(1000, 8, 1); rev.reset(1000, 8, -1);
+  let maxMirrorError = 0, maxSpeedError = 0, minCompression = 0;
+  for (let i = 0; i < 3000; i++) {
+    const components = { traction: i < 900 ? 0.8 : 0, braking: i >= 900 && i < 1500 ? -0.5 : 0, resistance: -0.03, grade: -0.04 };
+    fwd.step(0, 1 / 120, { components }); rev.step(0, 1 / 120, { components });
+    for (let j = 0; j < fwd.n; j++) {
+      maxMirrorError = Math.max(maxMirrorError, Math.abs(fwd.s[j] + rev.s[j] - 2000));
+      maxSpeedError = Math.max(maxSpeedError, Math.abs(fwd.v[j] - rev.v[j]));
+    }
+    minCompression = Math.min(minCompression, rev.summary().compression);
+  }
+  ok('正反向牵引制动全编组速度一致', maxSpeedError < 1e-8, maxSpeedError);
+  ok('正反向车身位置保持镜像', maxMirrorError < 1e-8, maxMirrorError);
+  ok('反向制动同样产生合理压缩', minCompression < -5 && minCompression > -400, minCompression);
+  ok('反向车链长期偏移保持稳定', rev.offsets().every(o => Math.abs(o) < 0.5), rev.offsets());
+  rev.relocate(500);
+  ok('反向 relocate 默认保留方向', rev.dir === -1 && near(rev.s[1] - rev.s[0], rev.pitch, 1e-9) && rev.offsets().every(o => near(o, 0, 1e-9)), rev.s);
+  rev.s[2] += 0.05;
+  ok('反向后车落后仍输出正偏移', near(rev.offsets()[2], 0.05, 1e-9), rev.offsets());
+  const lazy = new BodyChain();
+  lazy.step(0, 1 / 120, { dir: -1 });
+  ok('未初始化车链可直接以负向推进', lazy.dir === -1 && lazy.offsets().every(o => near(o, 0, 1e-9)), lazy.s);
+}
+
+/* 9. 实际 physics / ATO / 时刻表 / 信号共用坐标契约，不加载浏览器。 */
+const dynamics = require('../../parts/58_dynamics.js');
+const timetable = require('../../parts/57_timetable.js');
+function playerFixture(dir = -1, withChain = true) {
+  const len = 138.55;
+  const state = {
+    mode: 'driving', paused: false, s: 1000, v: 10, clock: 1000,
+    targetIdx: dir < 0 ? 0 : 2, stopState: 'run', notchMode: 'smooth', lever: 0,
+    ato: false, atoState: 'run', atoTimer: 0, eb: false, doorsOpen: false, doorT: 0,
+    announced: {}, results: [], doorAt: {}, penalties: 0, faultCount: 0,
+    energyTraction: 0, regen: 0, session: {}, depFromS: 1000, diff: 'easy',
+    reverse: dir > 0, serviceKind: '大交路'
+  };
+  const stations = [70, 1070, 2070].map((stopS, index) => ({ index, stopS, zh: '站' + index, schArr: 980, schDep: 1010 }));
+  const calls = { pa: [], psdL: [], psdR: [], atp: [] };
+  const route = {
+    stations, length: 2400, vmax: 80, slope: 0,
+    frameAt() { return { pos: { y: -5 } }; },
+    gradeAt() { return this.slope; },
+    atpLimit(s, v, direction) { calls.atp.push(direction); return 80; }
+  };
+  const vehicle = { dir, lateral: dir < 0 ? 5.9 : -5.9, setDoorT(t) { this.doorT = t; } };
+  if (withChain) { vehicle.chain = new BodyChain(); vehicle.chain.reset(state.s, state.v, dir); }
+  const stationObjs = stations.map(() => ({ psdL: { setOpen(t) { calls.psdL.push(t); } }, psdR: { setOpen(t) { calls.psdR.push(t); } } }));
+  const ctx = vm.createContext({ ...dynamics, ...timetable, G: state, train: vehicle, path: route, stationObjs,
+    clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), KMH: 1 / 3.6, BRK_SRV: 1,
+    playerTrainLen: () => len, playerLeader: () => null, weatherMu: () => 0.33, weatherGrip: () => 1,
+    nearestNotch: v => Math.round(v * (v < 0 ? 7 : 4)), routeDef: { dwell: 30 }, line: { badge: '1' },
+    isLastServed: idx => idx === (vehicle.dir < 0 ? 0 : stations.length - 1),
+    nextServedIdx(idx) { const next = idx + vehicle.dir; return next < 0 || next >= stations.length ? stations.length : next; },
+    AUDIO: { beep() {}, hiss() {}, chime() {}, thud() {}, windGust() {}, playStationPA(kind, st) { calls.pa.push([kind, st.index]); } },
+    toast() {}, updateTimetable() {}, updateHUD() {}, setTimeout() {}, finishService() { state.finished = true; }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../parts/72_physics.js'), 'utf8'), ctx);
+  return { ctx, state, route, vehicle, calls, len };
+}
+{
+  const { ctx, state, route, vehicle, len } = playerFixture();
+  ok('playerDirection 使用 train.dir 而非 G.reverse', ctx.playerDirection() === -1);
+  ok('反向停车标按实际车长偏移', near(ctx.playerStopPos(route.stations[0]), 70 - len, 1e-9));
+  state.s = ctx.playerStopPos(route.stations[0]) + 80;
+  ok('反向 stationDist 默认及显式索引正确', near(ctx.stationDist(), 80, 1e-9) && near(ctx.stationDist(1), -920, 1e-9));
+  state.s -= 82;
+  ok('反向越过停车标距离为负', near(ctx.stationDist(), -2, 1e-9));
+  ok('反向选择列车当前股道的屏蔽门', ctx.playerPlatformPsd() === ctx.stationObjFor(0).psdR);
+  vehicle.lateral = -5.9;
+  ok('屏蔽门依据 lateral 而非 dir', ctx.playerPlatformPsd() === ctx.stationObjFor(0).psdL);
+  vehicle.dir = 1;
+  ok('正向停车标原值和方向不受 G.reverse 影响', ctx.playerStopPos(route.stations[0]) === 70 && ctx.playerDirection() === 1);
+}
+{
+  for (const withChain of [false, true]) {
+    const f = playerFixture(1, withChain), r = playerFixture(-1, withChain);
+    f.route.slope = 0.02; r.route.slope = 0.02;
+    f.ctx.physics(1 / 120); r.ctx.physics(1 / 120);
+    ok('反向' + (withChain ? '车链' : '单质点') + '物理沿负里程行驶', r.state.s < 1000 && f.state.s > 1000, { f: f.state.s, r: r.state.s });
+    ok('反向' + (withChain ? '车链' : '单质点') + '坡道力只反号一次', near(r.state.drive.a - f.state.drive.a, 2 * 9.81 * 0.02, 1e-8), { f: f.state.drive.a, r: r.state.drive.a });
+    ok('物理向 ATP 传递实际方向 ' + withChain, f.calls.atp.every(d => d === 1) && r.calls.atp.every(d => d === -1));
+  }
+  const r = playerFixture();
+  r.state.s = r.ctx.playerStopPos(r.route.stations[0]); r.state.v = 0; r.state.stopState = 'stop';
+  r.ctx.physics(1 / 120);
+  ok('负里程首站首个物理帧不传送到零', r.state.s < 0 && near(r.state.s, 70 - r.len, 1e-9), r.state.s);
+  ok('负里程首站车链保持原方向与间距', r.vehicle.chain.dir === -1 && r.vehicle.chain.offsets().every(o => Math.abs(o) < 1e-9), r.vehicle.chain.offsets());
+  r.state.paused = true; r.ctx.openDoors();
+  ok('暂停时开门仍被阻止', !r.state.doorsOpen);
+  r.state.paused = false; r.ctx.openDoors(); r.ctx.physics(0.1);
+  ok('反向首站按实际停车标允许开门并驱动右侧 PSD', r.state.doorsOpen && r.calls.psdR.some(t => t > 0) && !r.calls.psdL.length);
+  r.ctx.closeDoors(); r.ctx.physics(0.1);
+  ok('反向首站关门仍联动正确 PSD', !r.state.doorsOpen && near(r.calls.psdR[r.calls.psdR.length - 1], 0, 1e-9));
+}
+{
+  const { ctx, state, route } = playerFixture();
+  route.playerService = { dir: 1, stops: [{ idx: 0, s: 70, arr: 0, dep: 0 }, { idx: 1, s: 1070, arr: 100, dep: 120 }] };
+  state.activeService = { dir: -1, stops: [{ idx: 1, s: 931.45, arr: 100, dep: 120 }, { idx: 0, s: -68.55, arr: 220, dep: 240 }] };
+  state.clock = 170; state.s = 531.45;
+  ok('计划停站读取接管车次 G.activeService', ctx.planStopOf(0).arr === 220);
+  ok('反向实际车次落后仍显示正晚点', ctx.currentDelay() === 10, ctx.currentDelay());
+  state.s = 331.45;
+  ok('反向实际车次领先显示负晚点', ctx.currentDelay() === -10, ctx.currentDelay());
+  state.stopState = 'stop'; state.clock = 230;
+  ok('反向停稳晚点使用实际车次到达时刻', ctx.currentDelay() === 10);
+  delete state.activeService;
+  ok('原始车次计划仍回退 path.playerService', ctx.planStopOf(0).arr === 0);
+}
+{
+  const r = playerFixture();
+  r.state.s = r.ctx.playerStopPos(r.route.stations[0]) + 250;
+  r.state.ato = true; r.state.atoState = 'run'; r.state.v = 10;
+  let steps = 0;
+  while (!r.state.doorsOpen && steps++ < 18000) { r.ctx.physics(1 / 120); r.state.clock += 1 / 120; }
+  const err = r.state.s - r.ctx.playerStopPos(r.route.stations[0]);
+  ok('反向 ATO 在负里程首站精确停稳并开门', r.state.doorsOpen && r.state.v < 0.05 && Math.abs(err) < 0.5, { steps, err, v: r.state.v, state: r.state.atoState });
+  ok('反向终点索引零仍记录停车与到站报站', r.state.results.some(x => x.idx === 0) && r.calls.pa.some(x => x[0] === 'arr' && x[1] === 0), r.state.results);
+  ok('反向出站及进站报站不会漏掉索引零', r.calls.pa.some(x => x[0] === 'next' && x[1] === 0));
+}
+{
+  const { ctx, state, route } = playerFixture();
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../parts/48_signals.js'), 'utf8'), ctx);
+  ctx.aiTrains = [];
+  state.s = 500;
+  ok('反向玩家参与同向信号占用', ctx.headwayAhead(600, -1) === 100 && ctx.headwayAhead(600, 1) === Infinity);
+  vm.runInContext('signals = [{ s: 450, dir: -1, state: 1 }, { s: 550, dir: 1, state: 2 }, { s: 600, dir: -1, state: 0 }];', ctx);
+  const signal = ctx.nextSignalAhead();
+  ok('反向最近信号沿负里程查找', signal && signal.s === 450 && signal.gap === 50, signal);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../parts/20_route.js'), 'utf8') + '\nglobalThis.RouteForTest = RoutePath;', ctx);
+  route.ds = 20; route.N = 100; route.LIM = new Array(101).fill(80); route.LIM[20] = 20;
+  const reverse = ctx.RouteForTest.prototype.atpLimit.call(route, 600, 10, -1);
+  const forward = ctx.RouteForTest.prototype.atpLimit.call(route, 600, 10);
+  ok('ATP 反向仅预瞻运行前方的低限速', reverse < 60 && forward === 80, { reverse, forward });
+}
+
+/* 10. 触屏/手柄实际事件：乘客态和暂停态不能改变驾驶控制。 */
+{
+  const { ctx, state, calls } = playerFixture();
+  const elements = {};
+  for (const id of ['touch', 'tTrack', 'scene']) elements[id] = {
+    events: {}, addEventListener(kind, fn) { this.events[kind] = fn; },
+    getBoundingClientRect() { return { left: 0, width: 100 }; }, setPointerCapture() {}
+  };
+  const windowEvents = {};
+  ctx.$ = id => elements[id] || null;
+  ctx.THREE = { Quaternion: class { setFromEuler() { return this; } }, Euler: class {} };
+  ctx.PI = Math.PI; ctx.keys = {};
+  ctx.window = { innerWidth: 1400, matchMedia: () => ({ matches: false }), addEventListener(kind, fn) { windowEvents[kind] = fn; } };
+  ctx.location = { search: '' };
+  ctx.document = { body: { classList: { toggle() {} } } };
+  const pad = { connected: true, axes: [0, -0.8], buttons: [{ pressed: true }] };
+  ctx.navigator = { maxTouchPoints: 0, getGamepads: () => [pad] };
+  let driveCalls = 0;
+  ctx.setManualLever = value => { driveCalls++; state.lever = value; return true; };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../parts/75_view.js'), 'utf8'), ctx);
+  ctx.bindInput();
+  const pointer = { clientX: 100, pointerId: 1, preventDefault() {} };
+  const button = { target: { closest: () => ({ dataset: { touch: 'ato' } }) }, preventDefault() {} };
+  state.walk = { active: true };
+  elements.tTrack.events.pointerdown(pointer); elements.touch.events.click(button); ctx.window.__pollGamepad(0.02);
+  ok('乘客态触屏与手柄不能启动牵引或 ATO', driveCalls === 0 && !state.ato);
+  state.walk.active = false; state.paused = true;
+  elements.tTrack.events.pointerdown(pointer); elements.touch.events.click(button); ctx.window.__pollGamepad(0.02);
+  ok('暂停态触屏与手柄保持驾驶控制不变', driveCalls === 0 && !state.ato);
+  state.paused = false;
+  elements.tTrack.events.pointerdown(pointer);
+  ok('恢复驾驶后触屏牵引仍有效', driveCalls === 1 && state.lever === 1);
+  state.walk.active = true;
+  elements.tTrack.events.pointermove({ ...pointer, clientX: 0 });
+  ok('触屏拖拽中进入乘客态立即阻止继续改手柄', driveCalls === 1 && state.lever === 1);
+  state.walk.active = false; ctx.window.__pollGamepad(0.02);
+  ok('恢复驾驶后手柄牵引与 ATO 按键仍有效', driveCalls === 2 && state.ato);
+  state.ato = false; state.targetIdx = 1; state.s = ctx.playerStopPos(ctx.path.stations[1]); state.stopState = 'stop';
+  calls.psdR.length = 0; calls.psdL.length = 0;
+  ctx.onDeparture(ctx.path.stations[1]);
+  ok('反向离站切向前一服务站并关闭实际股道 PSD', state.targetIdx === 0 && calls.psdR.length === 1 && calls.psdR[0] === 0 && !calls.psdL.length);
+}
+
+/* 11. 坡道溜逸与保持制动防溜闭环（Phase 2.2） */
+{
+  const hill = playerFixture(1, true);
+  hill.route.slope = 0.03; // +30‰ 上坡
+  hill.state.s = 1000;
+  hill.state.v = 0;
+  hill.vehicle.chain.reset(1000, 0, 1);
+  hill.state.lever = -0.5;
+  hill.state._driveResponse = { traction: 0, brake: 0.5 };
+  hill.ctx.physics(0.05);
+  ok('30‰ 上坡制动停车自动投入保持制动并防溜（v=0）', hill.state.holdingBrake === true && hill.state.v === 0, { hold: hill.state.holdingBrake, v: hill.state.v });
+
+  /* 解除保持制动且未推牵引：列车真实向后溜车 >0.5m 后触发防溜 EB */
+  const roll = playerFixture(1, true);
+  roll.route.slope = 0.03;
+  roll.state.s = 1000;
+  roll.state.v = 0;
+  roll.vehicle.chain.reset(1000, 0, 1);
+  roll.state.lever = 0;
+  roll.state.holdingBrake = false;
+  roll.state._driveResponse = { traction: 0, brake: 0 };
+  for (let i = 0; i < 180; i++) {
+    roll.ctx.physics(1 / 60);
+    if (roll.state.eb) break;
+  }
+  ok('坡道无制动溜逸 > 0.5m 触发防溜紧急制动', roll.state.rollbackTriggered === true && roll.state.eb === true && roll.state.s < 999.6,
+    { s: roll.state.s, v: roll.state.v, eb: roll.state.eb, trig: roll.state.rollbackTriggered });
+}
+
 /* ---------------- 输出 ---------------- */
 const out = { passed: fail === 0, pass, fail, failed: results.filter(r => !r.ok) };
 console.log(JSON.stringify(out, null, 1));

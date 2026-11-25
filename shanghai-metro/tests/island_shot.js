@@ -20,7 +20,7 @@ await p.evaluate(()=>{
   S.setFreeCam([pos.x,pos.y,pos.z],[look.x,look.y,look.z],62);
 });
 await new Promise(r=>setTimeout(r,2600));
-await p.screenshot({path:base+'/shanghai-metro/shots/is_platform.png'});
+await p.screenshot({path:base+'/shanghai-metro/shots/is_platform_optimized.png'});
 // 站台扶梯与站厅天井全景
 await p.evaluate(()=>{
   const S=window.__sim;const V=S.camera.position.constructor;
@@ -30,6 +30,6 @@ await p.evaluate(()=>{
   S.setFreeCam([pos.x,pos.y,pos.z],[look.x,look.y,look.z],66);
 });
 await new Promise(r=>setTimeout(r,2400));
-await p.screenshot({path:base+'/shanghai-metro/shots/is_wide.png'});
+await p.screenshot({path:base+'/shanghai-metro/shots/is_wide_optimized.png'});
 console.log('ERR',JSON.stringify(errs.slice(0,4)));
 await b.close();})().catch(e=>{console.error('FATAL',e.message);process.exit(1)});

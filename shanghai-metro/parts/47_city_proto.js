@@ -171,7 +171,7 @@ function cityProtoFar(name) {
    --------------------------------------------------------------------- */
 const CITY_CHUNK = 1200;         // 分块边长（米）
 const CITY_LOD_DIST = 750;       // 超过这个距离改用远景盒子
-const CITY_VISIBLE_DIST = 3200;  // 超过这个距离整块隐藏
+const CITY_VISIBLE_DIST = 2500;  // 超过这个距离整块隐藏（配合 FogExp2 雾化裁切）
 
 let cityChunks = [];             // [{ cx, cz, near: [mesh], far: [mesh], x, z }]
 let cityMatRef = null;

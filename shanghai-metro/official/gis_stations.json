@@ -1,0 +1,7360 @@
+{
+  "schema": 1,
+  "datum": "WGS-84",
+  "source": "Shanghai Metro Official fltime + Amap Station Coordinates converted via inverse GCJ-02 -> WGS-84",
+  "count": 416,
+  "stations": {
+    "莘庄": {
+      "lat": 31.113057,
+      "lon": 121.380743,
+      "en": "Xinzhuang",
+      "byLine": {
+        "1": {
+          "elevType": "at_grade",
+          "y": 0.8,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "5": {
+          "elevType": "at_grade",
+          "y": 0.8,
+          "topology": "island",
+          "halfPsd": true
+        }
+      },
+      "y": 0.8,
+      "elevType": "at_grade",
+      "topology": "side"
+    },
+    "外环路": {
+      "lat": 31.122793,
+      "lon": 121.388383,
+      "en": "Waihuanlu",
+      "byLine": {
+        "1": {
+          "elevType": "at_grade",
+          "y": 0.8,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 0.8,
+      "elevType": "at_grade",
+      "topology": "side"
+    },
+    "莲花路": {
+      "lat": 31.132785,
+      "lon": 121.398267,
+      "en": "Lianhua Road",
+      "byLine": {
+        "1": {
+          "elevType": "at_grade",
+          "y": 0.8,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 0.8,
+      "elevType": "at_grade",
+      "topology": "side"
+    },
+    "锦江乐园": {
+      "lat": 31.144096,
+      "lon": 121.409465,
+      "en": "Jinjiang Park",
+      "byLine": {
+        "1": {
+          "elevType": "at_grade",
+          "y": 0.8,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 0.8,
+      "elevType": "at_grade",
+      "topology": "side"
+    },
+    "上海南站": {
+      "lat": 31.156462,
+      "lon": 121.42541,
+      "en": "Shanghai South Railway Station",
+      "byLine": {
+        "1": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "3": {
+          "elevType": "at_grade",
+          "y": 0.8,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "15": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "漕宝路": {
+      "lat": 31.170224,
+      "lon": 121.428515,
+      "en": "Caobao Road",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上海体育馆": {
+      "lat": 31.184691,
+      "lon": 121.432801,
+      "en": "Shanghai Indoor Stadium",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "side",
+          "halfPsd": false
+        },
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "side"
+    },
+    "徐家汇": {
+      "lat": 31.197384,
+      "lon": 121.431978,
+      "en": "Xujiahui",
+      "byLine": {
+        "1": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "9": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "11": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "衡山路": {
+      "lat": 31.206409,
+      "lon": 121.441816,
+      "en": "Hengshan Road",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "常熟路": {
+      "lat": 31.215406,
+      "lon": 121.444538,
+      "en": "Changshu Road",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "陕西南路": {
+      "lat": 31.217048,
+      "lon": 121.454161,
+      "en": "South Shaanxi Road",
+      "byLine": {
+        "1": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "10": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "一大会址·黄陂南路": {
+      "lat": 31.225828,
+      "lon": 121.468364,
+      "en": "Site of the First CPC Congress · S. Huangpi Road",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "人民广场": {
+      "lat": 31.234619,
+      "lon": 121.470575,
+      "en": "People's Square",
+      "byLine": {
+        "1": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "2": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "8": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "新闸路": {
+      "lat": 31.240284,
+      "lon": 121.463596,
+      "en": "Xinzha Road",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "side"
+    },
+    "汉中路": {
+      "lat": 31.243771,
+      "lon": 121.454117,
+      "en": "Hanzhong Road",
+      "byLine": {
+        "1": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "13": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "上海火车站": {
+      "lat": 31.251515,
+      "lon": 121.453354,
+      "en": "Shanghai Railway Station",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": true
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "中山北路": {
+      "lat": 31.260772,
+      "lon": 121.454622,
+      "en": "North Zhongshan Road",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "延长路": {
+      "lat": 31.273543,
+      "lon": 121.450736,
+      "en": "Yanchang Road",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上海马戏城": {
+      "lat": 31.281753,
+      "lon": 121.447421,
+      "en": "Shanghai Circus World",
+      "byLine": {
+        "1": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "汶水路": {
+      "lat": 31.294405,
+      "lon": 121.445644,
+      "en": "Wenshui Road",
+      "byLine": {
+        "1": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "彭浦新村": {
+      "lat": 31.308445,
+      "lon": 121.44403,
+      "en": "Pengpu Xincun",
+      "byLine": {
+        "1": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "共康路": {
+      "lat": 31.320769,
+      "lon": 121.442447,
+      "en": "Gongkang Road",
+      "byLine": {
+        "1": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "通河新村": {
+      "lat": 31.33295,
+      "lon": 121.436918,
+      "en": "Tonghe Xincun",
+      "byLine": {
+        "1": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "呼兰路": {
+      "lat": 31.341514,
+      "lon": 121.433075,
+      "en": "Hulan Road",
+      "byLine": {
+        "1": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "共富新村": {
+      "lat": 31.356883,
+      "lon": 121.42942,
+      "en": "Gongfu Xincun",
+      "byLine": {
+        "1": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "宝安公路": {
+      "lat": 31.371348,
+      "lon": 121.426266,
+      "en": "Bao'an Highway",
+      "byLine": {
+        "1": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "友谊西路": {
+      "lat": 31.383082,
+      "lon": 121.4233,
+      "en": "West Youyi Road",
+      "byLine": {
+        "1": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "富锦路": {
+      "lat": 31.39404,
+      "lon": 121.420004,
+      "en": "Fujin Road",
+      "byLine": {
+        "1": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "蟠祥路·国家会计学院": {
+      "lat": 31.183414,
+      "lon": 121.281696,
+      "en": "Panxiang Road · SNAI",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "国家会展中心": {
+      "lat": 31.190373,
+      "lon": 121.294735,
+      "en": "National Exhibition & Convention Center",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "17": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "虹桥火车站": {
+      "lat": 31.195991,
+      "lon": 121.314441,
+      "en": "Hongqiao Railway Station",
+      "byLine": {
+        "2": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "10": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "17": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "虹桥2号航站楼": {
+      "lat": 31.196014,
+      "lon": 121.319921,
+      "en": "Hongqiao Airport Terminal 2",
+      "byLine": {
+        "2": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "side",
+          "halfPsd": false
+        },
+        "10": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "51": {
+          "elevType": "underground_deep",
+          "y": -21,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "side"
+    },
+    "淞虹路": {
+      "lat": 31.220108,
+      "lon": 121.354936,
+      "en": "SongHong Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "北新泾": {
+      "lat": 31.218258,
+      "lon": 121.369373,
+      "en": "BeiXinJing",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "威宁路": {
+      "lat": 31.21672,
+      "lon": 121.382644,
+      "en": "WeiNing Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "娄山关路": {
+      "lat": 31.213002,
+      "lon": 121.399408,
+      "en": "LouShanGuan Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "中山公园": {
+      "lat": 31.21979,
+      "lon": 121.411125,
+      "en": "Zhongshan Park",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "江苏路": {
+      "lat": 31.222262,
+      "lon": 121.426006,
+      "en": "Jiangsu Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "11": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "静安寺": {
+      "lat": 31.225103,
+      "lon": 121.441924,
+      "en": "Jing'an Temple",
+      "byLine": {
+        "2": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "7": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "南京西路": {
+      "lat": 31.231749,
+      "lon": 121.455393,
+      "en": "West Nanjing Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "13": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "南京东路": {
+      "lat": 31.240057,
+      "lon": 121.480126,
+      "en": "East Nanjing Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "10": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "陆家嘴": {
+      "lat": 31.240266,
+      "lon": 121.497689,
+      "en": "Lujiazui",
+      "byLine": {
+        "2": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "浦东南路": {
+      "lat": 31.24057,
+      "lon": 121.508009,
+      "en": "Pudong South Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "世纪大道": {
+      "lat": 31.230768,
+      "lon": 121.522863,
+      "en": "Century Avenue",
+      "byLine": {
+        "2": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "6": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "9": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "上海科技馆": {
+      "lat": 31.220955,
+      "lon": 121.540144,
+      "en": "Shanghai Science & Technology Museum",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "世纪公园": {
+      "lat": 31.211575,
+      "lon": 121.546633,
+      "en": "Century Park",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "龙阳路": {
+      "lat": 31.205746,
+      "lon": 121.553376,
+      "en": "Longyang Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "CF": {
+          "elevType": "elevated",
+          "y": 11.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "张江高科": {
+      "lat": 31.204082,
+      "lon": 121.583283,
+      "en": "Zhangjiang High Technology Park",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金科路": {
+      "lat": 31.206427,
+      "lon": 121.59779,
+      "en": "JinKe Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "广兰路": {
+      "lat": 31.213253,
+      "lon": 121.616867,
+      "en": "Guanglan Road",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "唐镇": {
+      "lat": 31.216261,
+      "lon": 121.652018,
+      "en": "TangZhen",
+      "byLine": {
+        "2": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "创新中路": {
+      "lat": 31.215993,
+      "lon": 121.669429,
+      "en": "ChuangXin ZhongLu",
+      "byLine": {
+        "2": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "华夏东路": {
+      "lat": 31.198691,
+      "lon": 121.676675,
+      "en": "HuaXia DongLu",
+      "byLine": {
+        "2": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "川沙": {
+      "lat": 31.188831,
+      "lon": 121.693882,
+      "en": "ChuanSha",
+      "byLine": {
+        "2": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "凌空路": {
+      "lat": 31.19491,
+      "lon": 121.719732,
+      "en": "LingKong Road",
+      "byLine": {
+        "2": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "远东大道": {
+      "lat": 31.201414,
+      "lon": 121.750927,
+      "en": "YuanDong Avenue",
+      "byLine": {
+        "2": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "海天三路": {
+      "lat": 31.170535,
+      "lon": 121.792558,
+      "en": "HaiTian San Road",
+      "byLine": {
+        "2": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "浦东1号2号航站楼": {
+      "lat": 31.153056,
+      "lon": 121.801291,
+      "en": "Pudong Airport Terminal 1 & 2",
+      "byLine": {
+        "2": {
+          "elevType": "at_grade",
+          "y": 0.8,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "51": {
+          "elevType": "underground_deep",
+          "y": -21,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "CF": {
+          "elevType": "elevated",
+          "y": 11.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 0.8,
+      "elevType": "at_grade",
+      "topology": "side"
+    },
+    "石龙路": {
+      "lat": 31.159848,
+      "lon": 121.438595,
+      "en": "ShiLong Road",
+      "byLine": {
+        "3": {
+          "elevType": "at_grade",
+          "y": 0.8,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 0.8,
+      "elevType": "at_grade",
+      "topology": "side"
+    },
+    "龙漕路": {
+      "lat": 31.171353,
+      "lon": 121.439774,
+      "en": "LongCao Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "漕溪路": {
+      "lat": 31.178628,
+      "lon": 121.43379,
+      "en": "CaoXi Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "宜山路": {
+      "lat": 31.188581,
+      "lon": 121.422557,
+      "en": "Yishan Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "虹桥路": {
+      "lat": 31.199378,
+      "lon": 121.416171,
+      "en": "Hongqiao Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "延安西路": {
+      "lat": 31.211462,
+      "lon": 121.412415,
+      "en": "West Yan'an Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "金沙江路": {
+      "lat": 31.233981,
+      "lon": 121.40855,
+      "en": "Jinshajiang Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "曹杨路": {
+      "lat": 31.241135,
+      "lon": 121.413052,
+      "en": "Caoyang Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "11": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "镇坪路": {
+      "lat": 31.248208,
+      "lon": 121.42514,
+      "en": "Zhenping Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "中潭路": {
+      "lat": 31.256417,
+      "lon": 121.436378,
+      "en": "Zhongtan Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "宝山路": {
+      "lat": 31.25345,
+      "lon": 121.471767,
+      "en": "Baoshan Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": true
+        },
+        "4": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "东宝兴路": {
+      "lat": 31.26182,
+      "lon": 121.475683,
+      "en": "Dongbaoxing Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "虹口足球场": {
+      "lat": 31.273318,
+      "lon": 121.47463,
+      "en": "Hongkou Football Stadium",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "赤峰路": {
+      "lat": 31.283178,
+      "lon": 121.477915,
+      "en": "Chifeng Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "大柏树": {
+      "lat": 31.291363,
+      "lon": 121.478704,
+      "en": "Dabaishu",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "江湾镇": {
+      "lat": 31.307495,
+      "lon": 121.480557,
+      "en": "Jiangwan Town",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "殷高西路": {
+      "lat": 31.321928,
+      "lon": 121.480347,
+      "en": "YinGao XiLu",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "长江南路": {
+      "lat": 31.333999,
+      "lon": 121.486995,
+      "en": "ChangJiang NanLu",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "淞发路": {
+      "lat": 31.347095,
+      "lon": 121.495934,
+      "en": "SongFa Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "张华浜": {
+      "lat": 31.359966,
+      "lon": 121.494208,
+      "en": "ZhangHuaBang",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "淞滨路": {
+      "lat": 31.372856,
+      "lon": 121.488333,
+      "en": "SongBin Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "水产路": {
+      "lat": 31.383214,
+      "lon": 121.483745,
+      "en": "ShuiChan Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "宝杨路": {
+      "lat": 31.397198,
+      "lon": 121.475041,
+      "en": "BaoYang Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "友谊路": {
+      "lat": 31.405887,
+      "lon": 121.471378,
+      "en": "YouYi Road",
+      "byLine": {
+        "3": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "铁力路": {
+      "lat": 31.409953,
+      "lon": 121.456549,
+      "en": "TieLi Road",
+      "byLine": {
+        "3": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "side"
+    },
+    "江杨北路": {
+      "lat": 31.409651,
+      "lon": 121.435181,
+      "en": "JiangYang BeiLu",
+      "byLine": {
+        "3": {
+          "elevType": "at_grade",
+          "y": 0.8,
+          "topology": "island",
+          "halfPsd": true
+        }
+      },
+      "y": 0.8,
+      "elevType": "at_grade",
+      "topology": "island"
+    },
+    "海伦路": {
+      "lat": 31.261261,
+      "lon": 121.484207,
+      "en": "Hailun Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "临平路": {
+      "lat": 31.262867,
+      "lon": 121.496248,
+      "en": "Linping Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "大连路": {
+      "lat": 31.25997,
+      "lon": 121.508686,
+      "en": "Dalian Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "杨树浦路": {
+      "lat": 31.253981,
+      "lon": 121.512823,
+      "en": "Yangshupu Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "浦东大道": {
+      "lat": 31.242366,
+      "lon": 121.514923,
+      "en": "Pudong Avenue",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "向城路": {
+      "lat": 31.224387,
+      "lon": 121.527747,
+      "en": "Xiangcheng Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "蓝村路": {
+      "lat": 31.213767,
+      "lon": 121.52328,
+      "en": "Lancun Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "塘桥": {
+      "lat": 31.211832,
+      "lon": 121.514312,
+      "en": "Tangqiao",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "南浦大桥": {
+      "lat": 31.210518,
+      "lon": 121.495278,
+      "en": "Nanpu Bridge",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "西藏南路": {
+      "lat": 31.203954,
+      "lon": 121.485073,
+      "en": "South Xizang Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "鲁班路": {
+      "lat": 31.201169,
+      "lon": 121.470618,
+      "en": "Luban Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "大木桥路": {
+      "lat": 31.195978,
+      "lon": 121.458712,
+      "en": "Damuqiao Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "东安路": {
+      "lat": 31.192723,
+      "lon": 121.45031,
+      "en": "Dong'an Road",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "上海体育场": {
+      "lat": 31.187491,
+      "lon": 121.438917,
+      "en": "Shanghai Stadium",
+      "byLine": {
+        "4": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "春申路": {
+      "lat": 31.100161,
+      "lon": 121.381189,
+      "en": "ChunShen Road",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "银都路": {
+      "lat": 31.091258,
+      "lon": 121.385631,
+      "en": "YinDu Road",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "颛桥": {
+      "lat": 31.068933,
+      "lon": 121.397231,
+      "en": "ZhuanQiao",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "北桥": {
+      "lat": 31.047044,
+      "lon": 121.405419,
+      "en": "BeiQiao",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "剑川路": {
+      "lat": 31.028428,
+      "lon": 121.411951,
+      "en": "JianChuan Road",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "东川路": {
+      "lat": 31.020149,
+      "lon": 121.415272,
+      "en": "DongChuan Road",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "金平路": {
+      "lat": 31.013234,
+      "lon": 121.405554,
+      "en": "JinPing Road",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "华宁路": {
+      "lat": 31.009424,
+      "lon": 121.390626,
+      "en": "HuaNing Road",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "文井路": {
+      "lat": 31.005568,
+      "lon": 121.37616,
+      "en": "WenJing Road",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "闵行开发区": {
+      "lat": 31.002613,
+      "lon": 121.365113,
+      "en": "MinHang KaiFaQu",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "江川路": {
+      "lat": 31.007389,
+      "lon": 121.418849,
+      "en": "JiangChuan Road",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "西渡": {
+      "lat": 30.991329,
+      "lon": 121.427828,
+      "en": "XiDu",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "萧塘": {
+      "lat": 30.967894,
+      "lon": 121.437261,
+      "en": "XiaoTang",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "奉浦大道": {
+      "lat": 30.944087,
+      "lon": 121.444404,
+      "en": "FengPu Avenue",
+      "byLine": {
+        "5": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "环城东路": {
+      "lat": 30.933236,
+      "lon": 121.458661,
+      "en": "HuanCheng DongLu",
+      "byLine": {
+        "5": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "望园路": {
+      "lat": 30.934061,
+      "lon": 121.4791,
+      "en": "WangYuan Road",
+      "byLine": {
+        "5": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金海湖": {
+      "lat": 30.930954,
+      "lon": 121.488057,
+      "en": "JinHaiHu",
+      "byLine": {
+        "5": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "奉贤新城": {
+      "lat": 30.916085,
+      "lon": 121.491856,
+      "en": "FengXian XinCheng",
+      "byLine": {
+        "5": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "东方体育中心": {
+      "lat": 31.155351,
+      "lon": 121.475794,
+      "en": "Oriental Sports Center",
+      "byLine": {
+        "6": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "8": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "11": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "灵岩南路": {
+      "lat": 31.150696,
+      "lon": 121.490838,
+      "en": "LingYan NanLu",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上南路": {
+      "lat": 31.150884,
+      "lon": 121.50203,
+      "en": "ShangNanLu",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "华夏西路": {
+      "lat": 31.151966,
+      "lon": 121.510151,
+      "en": "HuaXia XiLu",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "高青路": {
+      "lat": 31.161994,
+      "lon": 121.511403,
+      "en": "GaoQing Road",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "东明路": {
+      "lat": 31.174711,
+      "lon": 121.506465,
+      "en": "dong ming lu",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "高科西路": {
+      "lat": 31.187817,
+      "lon": 121.505437,
+      "en": "GaoKe XiLu",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "临沂新村": {
+      "lat": 31.195274,
+      "lon": 121.512311,
+      "en": "LinYi Xincun",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上海儿童医学中心": {
+      "lat": 31.205364,
+      "lon": 121.519121,
+      "en": "ShangHai ErTong YiXue ZhongXin",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "浦电路": {
+      "lat": 31.22225,
+      "lon": 121.525009,
+      "en": "PuDian Road",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "源深体育中心": {
+      "lat": 31.235108,
+      "lon": 121.530316,
+      "en": "YuanShen TiYu ZhongXin",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "side"
+    },
+    "民生路": {
+      "lat": 31.237976,
+      "lon": 121.539228,
+      "en": "MinShengLu",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "北洋泾路": {
+      "lat": 31.241289,
+      "lon": 121.548039,
+      "en": "BeiYangJing Road",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "side"
+    },
+    "德平路": {
+      "lat": 31.247563,
+      "lon": 121.55999,
+      "en": "DePing Road",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "side"
+    },
+    "云山路": {
+      "lat": 31.25314,
+      "lon": 121.566919,
+      "en": "YunShan Road",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金桥路": {
+      "lat": 31.259265,
+      "lon": 121.577599,
+      "en": "JinQiao Road",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "博兴路": {
+      "lat": 31.265702,
+      "lon": 121.582476,
+      "en": "BoXing Road",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "五莲路": {
+      "lat": 31.274204,
+      "lon": 121.583653,
+      "en": "WuLian Road",
+      "byLine": {
+        "6": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "巨峰路": {
+      "lat": 31.28286,
+      "lon": 121.584152,
+      "en": "JuFeng Road",
+      "byLine": {
+        "6": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "东靖路": {
+      "lat": 31.292856,
+      "lon": 121.584522,
+      "en": "DongJing Road",
+      "byLine": {
+        "6": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "五洲大道": {
+      "lat": 31.304736,
+      "lon": 121.584998,
+      "en": "WuZhou Avenue",
+      "byLine": {
+        "6": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "洲海路": {
+      "lat": 31.314393,
+      "lon": 121.585181,
+      "en": "ZhouHai Road",
+      "byLine": {
+        "6": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "外高桥保税区南": {
+      "lat": 31.323742,
+      "lon": 121.597754,
+      "en": "WaiGaoQiao BaoShuiQu South",
+      "byLine": {
+        "6": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "航津路": {
+      "lat": 31.337528,
+      "lon": 121.589761,
+      "en": "HangJin Road",
+      "byLine": {
+        "6": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "外高桥保税区北": {
+      "lat": 31.349951,
+      "lon": 121.582706,
+      "en": "WaiGaoQiao BaoShuiQu North",
+      "byLine": {
+        "6": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "港城路": {
+      "lat": 31.35536,
+      "lon": 121.570781,
+      "en": "GangCheng Road",
+      "byLine": {
+        "6": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        },
+        "10": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "美兰湖": {
+      "lat": 31.403719,
+      "lon": 121.345298,
+      "en": "MeiLanHu",
+      "byLine": {
+        "7": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "罗南新村": {
+      "lat": 31.390652,
+      "lon": 121.352859,
+      "en": "LuoNan Xincun",
+      "byLine": {
+        "7": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "潘广路": {
+      "lat": 31.366013,
+      "lon": 121.35124,
+      "en": "PanGuang Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "刘行": {
+      "lat": 31.359409,
+      "lon": 121.357759,
+      "en": "LiuHang",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "顾村公园": {
+      "lat": 31.346406,
+      "lon": 121.368375,
+      "en": "GuCun Park",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "祁华路": {
+      "lat": 31.324207,
+      "lon": 121.368896,
+      "en": "QiHua Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上海大学": {
+      "lat": 31.32239,
+      "lon": 121.384233,
+      "en": "ShangHai University",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "南陈路": {
+      "lat": 31.323538,
+      "lon": 121.393761,
+      "en": "NanChen Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上大路": {
+      "lat": 31.316768,
+      "lon": 121.404027,
+      "en": "ShangDa Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "场中路": {
+      "lat": 31.305486,
+      "lon": 121.408801,
+      "en": "ChangZhong Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "大场镇": {
+      "lat": 31.295068,
+      "lon": 121.411502,
+      "en": "DaChangZhen",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "行知路": {
+      "lat": 31.286312,
+      "lon": 121.41712,
+      "en": "XingZhiLu",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "大华三路": {
+      "lat": 31.275868,
+      "lon": 121.418301,
+      "en": "DaHua San Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "新村路": {
+      "lat": 31.26568,
+      "lon": 121.41802,
+      "en": "Xincun Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "岚皋路": {
+      "lat": 31.258026,
+      "lon": 121.417291,
+      "en": "LanGao Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "长寿路": {
+      "lat": 31.242711,
+      "lon": 121.433646,
+      "en": "ChangShou Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "昌平路": {
+      "lat": 31.23561,
+      "lon": 121.437999,
+      "en": "ChangPing Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "肇嘉浜路": {
+      "lat": 31.201326,
+      "lon": 121.445613,
+      "en": "ZhaoJiaBang Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "龙华中路": {
+      "lat": 31.186291,
+      "lon": 121.452483,
+      "en": "LongHua ZhongLu",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "后滩": {
+      "lat": 31.173876,
+      "lon": 121.469223,
+      "en": "HouTan",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "长清路": {
+      "lat": 31.176447,
+      "lon": 121.483289,
+      "en": "chang qing lu",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "耀华路": {
+      "lat": 31.180526,
+      "lon": 121.490143,
+      "en": "YaoHua Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "云台路": {
+      "lat": 31.184241,
+      "lon": 121.495997,
+      "en": "YunTai Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "杨高南路": {
+      "lat": 31.189711,
+      "lon": 121.520183,
+      "en": "YangGao NanLu",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "锦绣路": {
+      "lat": 31.189732,
+      "lon": 121.535736,
+      "en": "JinXiu Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "芳华路": {
+      "lat": 31.195271,
+      "lon": 121.545838,
+      "en": "FangHua Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "花木路": {
+      "lat": 31.213389,
+      "lon": 121.558507,
+      "en": "HuaMu Road",
+      "byLine": {
+        "7": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "沈杜公路": {
+      "lat": 31.063557,
+      "lon": 121.507883,
+      "en": "Shendu Highway",
+      "byLine": {
+        "8": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        },
+        "41": {
+          "elevType": "elevated",
+          "y": 10.8,
+          "topology": "island",
+          "halfPsd": true
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "联航路": {
+      "lat": 31.075685,
+      "lon": 121.506198,
+      "en": "LianHang Road",
+      "byLine": {
+        "8": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "江月路": {
+      "lat": 31.086359,
+      "lon": 121.504199,
+      "en": "JiangYue Road",
+      "byLine": {
+        "8": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "浦江镇": {
+      "lat": 31.098682,
+      "lon": 121.501859,
+      "en": "PuJiangZhen",
+      "byLine": {
+        "8": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "芦恒路": {
+      "lat": 31.121126,
+      "lon": 121.493816,
+      "en": "LuHeng Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "凌兆新村": {
+      "lat": 31.143319,
+      "lon": 121.485186,
+      "en": "LingZhao Xincun",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "杨思": {
+      "lat": 31.163073,
+      "lon": 121.488978,
+      "en": "YangSi",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "成山路": {
+      "lat": 31.172757,
+      "lon": 121.491764,
+      "en": "cheng shan lu",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "中华艺术宫": {
+      "lat": 31.187249,
+      "lon": 121.48916,
+      "en": "ZhongHua YiShu Gong",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "陆家浜路": {
+      "lat": 31.213761,
+      "lon": 121.48162,
+      "en": "LuJiaBang Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "老西门": {
+      "lat": 31.220976,
+      "lon": 121.479289,
+      "en": "Laoximen",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "大世界": {
+      "lat": 31.229337,
+      "lon": 121.474662,
+      "en": "Dashijie",
+      "byLine": {
+        "8": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "曲阜路": {
+      "lat": 31.244225,
+      "lon": 121.466998,
+      "en": "QuFu Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "中兴路": {
+      "lat": 31.255135,
+      "lon": 121.464472,
+      "en": "ZhongXing Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "西藏北路": {
+      "lat": 31.265355,
+      "lon": 121.464262,
+      "en": "XiZang BeiLu",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "曲阳路": {
+      "lat": 31.278482,
+      "lon": 121.486655,
+      "en": "QuYang Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "四平路": {
+      "lat": 31.27687,
+      "lon": 121.497042,
+      "en": "SiPing Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "鞍山新村": {
+      "lat": 31.275257,
+      "lon": 121.505269,
+      "en": "AnShan Xincun",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "江浦路": {
+      "lat": 31.276986,
+      "lon": 121.513994,
+      "en": "JiangPu Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "黄兴路": {
+      "lat": 31.280881,
+      "lon": 121.524051,
+      "en": "HuangXing Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "延吉中路": {
+      "lat": 31.290624,
+      "lon": 121.530611,
+      "en": "YanJi ZhongLu",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "side"
+    },
+    "黄兴公园": {
+      "lat": 31.297463,
+      "lon": 121.529048,
+      "en": "HuangXing Park",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "side"
+    },
+    "翔殷路": {
+      "lat": 31.307068,
+      "lon": 121.527633,
+      "en": "XiangYin Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "嫩江路": {
+      "lat": 31.316867,
+      "lon": 121.527612,
+      "en": "NenJiang Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "市光路": {
+      "lat": 31.324784,
+      "lon": 121.527591,
+      "en": "ShiGuang Road",
+      "byLine": {
+        "8": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上海松江站": {
+      "lat": 30.986963,
+      "lon": 121.22647,
+      "en": "ShangHai SongJiang Station",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "醉白池": {
+      "lat": 31.003259,
+      "lon": 121.224944,
+      "en": "ZuiBaiChi",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "松江体育中心": {
+      "lat": 31.018132,
+      "lon": 121.226129,
+      "en": "SongJiang TiYuZhongXin",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "松江新城": {
+      "lat": 31.032413,
+      "lon": 121.226321,
+      "en": "SongJiang XinCheng",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "松江大学城": {
+      "lat": 31.05609,
+      "lon": 121.228158,
+      "en": "SongJiang DaXueCheng",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "洞泾": {
+      "lat": 31.086579,
+      "lon": 121.22605,
+      "en": "DongJing",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "佘山": {
+      "lat": 31.106172,
+      "lon": 121.225261,
+      "en": "SheShan",
+      "byLine": {
+        "9": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "泗泾": {
+      "lat": 31.12035,
+      "lon": 121.255829,
+      "en": "SiJing",
+      "byLine": {
+        "9": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "九亭": {
+      "lat": 31.13925,
+      "lon": 121.314917,
+      "en": "JiuTing",
+      "byLine": {
+        "9": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "中春路": {
+      "lat": 31.151728,
+      "lon": 121.330055,
+      "en": "Zhongchun Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "51": {
+          "elevType": "underground_deep",
+          "y": -21,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "七宝": {
+      "lat": 31.157219,
+      "lon": 121.344647,
+      "en": "QiBao",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "星中路": {
+      "lat": 31.160008,
+      "lon": 121.364291,
+      "en": "XingZhong Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "合川路": {
+      "lat": 31.168418,
+      "lon": 121.380138,
+      "en": "HeChuan Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "漕河泾开发区": {
+      "lat": 31.172509,
+      "lon": 121.393125,
+      "en": "CaoHeJing KaiFaQu",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "桂林路": {
+      "lat": 31.176655,
+      "lon": 121.413421,
+      "en": "GuiLin Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "嘉善路": {
+      "lat": 31.20473,
+      "lon": 121.456131,
+      "en": "JiaShan Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "打浦桥": {
+      "lat": 31.208237,
+      "lon": 121.46413,
+      "en": "DaPuQiao",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "马当路": {
+      "lat": 31.211469,
+      "lon": 121.472731,
+      "en": "MaDang Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "小南门": {
+      "lat": 31.218872,
+      "lon": 121.493946,
+      "en": "XiaoNanMen",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "商城路": {
+      "lat": 31.232311,
+      "lon": 121.511886,
+      "en": "ShangCheng Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "杨高中路": {
+      "lat": 31.229651,
+      "lon": 121.544381,
+      "en": "YangGao ZhongLu",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "芳甸路": {
+      "lat": 31.234004,
+      "lon": 121.554172,
+      "en": "FangDian Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "蓝天路": {
+      "lat": 31.243212,
+      "lon": 121.573773,
+      "en": "LanTian Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "台儿庄路": {
+      "lat": 31.255016,
+      "lon": 121.593253,
+      "en": "TaiErZhuang Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金桥": {
+      "lat": 31.263036,
+      "lon": 121.607132,
+      "en": "JinQiao",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金吉路": {
+      "lat": 31.266476,
+      "lon": 121.624525,
+      "en": "JinJi Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金海路": {
+      "lat": 31.265301,
+      "lon": 121.634402,
+      "en": "JinHai Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "顾唐路": {
+      "lat": 31.268204,
+      "lon": 121.652209,
+      "en": "GuTang Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "民雷路": {
+      "lat": 31.270443,
+      "lon": 121.663847,
+      "en": "MinLei Road",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "曹路": {
+      "lat": 31.273375,
+      "lon": 121.678846,
+      "en": "CaoLu",
+      "byLine": {
+        "9": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "航中路": {
+      "lat": 31.167333,
+      "lon": 121.350749,
+      "en": "HangZhong Road",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "紫藤路": {
+      "lat": 31.171573,
+      "lon": 121.360225,
+      "en": "ZiTeng Road",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "龙柏新村": {
+      "lat": 31.178769,
+      "lon": 121.365864,
+      "en": "LongBai Xincun",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "虹桥1号航站楼": {
+      "lat": 31.19328,
+      "lon": 121.342798,
+      "en": "Hongqiao Airport Terminal 1",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "side"
+    },
+    "上海动物园": {
+      "lat": 31.192129,
+      "lon": 121.363524,
+      "en": "ShangHai DongWuYuan",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "龙溪路": {
+      "lat": 31.196266,
+      "lon": 121.375403,
+      "en": "LongXi Road",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "水城路": {
+      "lat": 31.201336,
+      "lon": 121.387615,
+      "en": "ShuiCheng Road",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "伊犁路": {
+      "lat": 31.200729,
+      "lon": 121.39925,
+      "en": "YiLi Road",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "宋园路": {
+      "lat": 31.198391,
+      "lon": 121.407432,
+      "en": "SongYuan Road",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "交通大学": {
+      "lat": 31.204078,
+      "lon": 121.430625,
+      "en": "Jiaotong University",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上海图书馆": {
+      "lat": 31.209836,
+      "lon": 121.439751,
+      "en": "ShangHai TuShuGuan",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "一大会址·新天地": {
+      "lat": 31.218307,
+      "lon": 121.47065,
+      "en": "Site of the First CPC Congress · Xintiandi",
+      "byLine": {
+        "10": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "13": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "豫园": {
+      "lat": 31.229973,
+      "lon": 121.482934,
+      "en": "Yuyuan Garden",
+      "byLine": {
+        "10": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "天潼路": {
+      "lat": 31.245762,
+      "lon": 121.47781,
+      "en": "TianTong Road",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "四川北路": {
+      "lat": 31.253983,
+      "lon": 121.479703,
+      "en": "SiChuan BeiLu",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "邮电新村": {
+      "lat": 31.270402,
+      "lon": 121.489776,
+      "en": "YouDian Xincun",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "同济大学": {
+      "lat": 31.284087,
+      "lon": 121.501928,
+      "en": "TongJi University",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "国权路": {
+      "lat": 31.291285,
+      "lon": 121.505608,
+      "en": "GuoQuan Road",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "五角场": {
+      "lat": 31.300063,
+      "lon": 121.510232,
+      "en": "WuJiaoChang",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "江湾体育场": {
+      "lat": 31.306306,
+      "lon": 121.508908,
+      "en": "JiangWan TiYuChang",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "三门路": {
+      "lat": 31.315209,
+      "lon": 121.503916,
+      "en": "SanMen Road",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "殷高东路": {
+      "lat": 31.323755,
+      "lon": 121.502366,
+      "en": "YinGao DongLu",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "新江湾城": {
+      "lat": 31.330481,
+      "lon": 121.50252,
+      "en": "XinJiangWanCheng",
+      "byLine": {
+        "10": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "国帆路": {
+      "lat": 31.341548,
+      "lon": 121.508759,
+      "en": "GuoFan Road",
+      "byLine": {
+        "10": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "双江路": {
+      "lat": 31.35567,
+      "lon": 121.535104,
+      "en": "ShuangJiang Road",
+      "byLine": {
+        "10": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "高桥西": {
+      "lat": 31.353582,
+      "lon": 121.544988,
+      "en": "Gao QiaoXi",
+      "byLine": {
+        "10": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "高桥": {
+      "lat": 31.354741,
+      "lon": 121.558713,
+      "en": "GaoQiao",
+      "byLine": {
+        "10": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "基隆路": {
+      "lat": 31.353461,
+      "lon": 121.586194,
+      "en": "JiLong Road",
+      "byLine": {
+        "10": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "花桥": {
+      "lat": 31.3006,
+      "lon": 121.099784,
+      "en": "Huaqiao",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "光明路": {
+      "lat": 31.298025,
+      "lon": 121.112566,
+      "en": "Guangming Road",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "兆丰路": {
+      "lat": 31.290904,
+      "lon": 121.145735,
+      "en": "Zhaofeng Road",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "安亭": {
+      "lat": 31.290367,
+      "lon": 121.157427,
+      "en": "Anting",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "上海汽车城": {
+      "lat": 31.287316,
+      "lon": 121.176222,
+      "en": "Shanghai Automobile City",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "昌吉东路": {
+      "lat": 31.295565,
+      "lon": 121.195902,
+      "en": "Changji East Road",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "上海赛车场": {
+      "lat": 31.333864,
+      "lon": 121.22165,
+      "en": "Shanghai Circuit",
+      "byLine": {
+        "11": {
+          "elevType": "at_grade",
+          "y": -2.8,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -2.8,
+      "elevType": "at_grade",
+      "topology": "island"
+    },
+    "嘉定北": {
+      "lat": 31.393505,
+      "lon": 121.232906,
+      "en": "North Jiading",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "嘉定西": {
+      "lat": 31.379059,
+      "lon": 121.223405,
+      "en": "West Jiading",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "白银路": {
+      "lat": 31.347333,
+      "lon": 121.240914,
+      "en": "Baiyin Road",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "嘉定新城": {
+      "lat": 31.332043,
+      "lon": 121.24986,
+      "en": "Jiading Xincheng",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "马陆": {
+      "lat": 31.32165,
+      "lon": 121.272459,
+      "en": "Malu",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "陈翔公路": {
+      "lat": 31.308425,
+      "lon": 121.302294,
+      "en": "Chenxiang Highway",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "南翔": {
+      "lat": 31.298868,
+      "lon": 121.318614,
+      "en": "Nanxiang",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "桃浦新村": {
+      "lat": 31.283475,
+      "lon": 121.345038,
+      "en": "Taopu Xincun",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "武威路": {
+      "lat": 31.278495,
+      "lon": 121.360063,
+      "en": "Wuwei Road",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "祁连山路": {
+      "lat": 31.273486,
+      "lon": 121.371403,
+      "en": "Qilianshan Road",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "李子园": {
+      "lat": 31.270843,
+      "lon": 121.385321,
+      "en": "Liziyuan",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上海西站": {
+      "lat": 31.264514,
+      "lon": 121.396272,
+      "en": "Shanghai West Railway Station",
+      "byLine": {
+        "11": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "15": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "真如": {
+      "lat": 31.252592,
+      "lon": 121.402566,
+      "en": "Zhenru",
+      "byLine": {
+        "11": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "枫桥路": {
+      "lat": 31.24368,
+      "lon": 121.40675,
+      "en": "Fengqiao Road",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "隆德路": {
+      "lat": 31.232349,
+      "lon": 121.418932,
+      "en": "Longde Road",
+      "byLine": {
+        "11": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "13": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "上海游泳馆": {
+      "lat": 31.181008,
+      "lon": 121.436809,
+      "en": "ShangHai YouYongGuan",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "龙华": {
+      "lat": 31.174581,
+      "lon": 121.448368,
+      "en": "LongHua",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "云锦路": {
+      "lat": 31.168412,
+      "lon": 121.453943,
+      "en": "YunJin Road",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "龙耀路": {
+      "lat": 31.16165,
+      "lon": 121.45513,
+      "en": "LongYao Road",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "三林": {
+      "lat": 31.145307,
+      "lon": 121.507399,
+      "en": "SanLin",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "三林东": {
+      "lat": 31.148574,
+      "lon": 121.518641,
+      "en": "San LinDong",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "浦三路": {
+      "lat": 31.153017,
+      "lon": 121.5347,
+      "en": "PuSanLu",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "康恒路": {
+      "lat": 31.156417,
+      "lon": 121.549435,
+      "en": "KangHeng Road",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "御桥": {
+      "lat": 31.160347,
+      "lon": 121.566687,
+      "en": "YuQiao",
+      "byLine": {
+        "11": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "罗山路": {
+      "lat": 31.155497,
+      "lon": 121.588953,
+      "en": "Luoshan Road",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        },
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "double_island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "秀沿路": {
+      "lat": 31.140375,
+      "lon": 121.594195,
+      "en": "XiuYan Road",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "康新公路": {
+      "lat": 31.132686,
+      "lon": 121.613003,
+      "en": "KangXin Highway",
+      "byLine": {
+        "11": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "迪士尼": {
+      "lat": 31.143433,
+      "lon": 121.663692,
+      "en": "Disney Resort",
+      "byLine": {
+        "11": {
+          "elevType": "at_grade",
+          "y": -2.8,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -2.8,
+      "elevType": "at_grade",
+      "topology": "island"
+    },
+    "七莘路": {
+      "lat": 31.133556,
+      "lon": 121.357863,
+      "en": "QiXin Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "虹莘路": {
+      "lat": 31.139347,
+      "lon": 121.375722,
+      "en": "HongXin Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "顾戴路": {
+      "lat": 31.142772,
+      "lon": 121.387212,
+      "en": "GuDai Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "东兰路": {
+      "lat": 31.157702,
+      "lon": 121.387279,
+      "en": "DongLan Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "虹梅路": {
+      "lat": 31.162221,
+      "lon": 121.392607,
+      "en": "HongMei Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "虹漕路": {
+      "lat": 31.1659,
+      "lon": 121.405908,
+      "en": "HongCao Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "桂林公园": {
+      "lat": 31.168854,
+      "lon": 121.415005,
+      "en": "GuiLin Park",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "国际客运中心": {
+      "lat": 31.25215,
+      "lon": 121.493702,
+      "en": "International KeYun ZhongXin",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "提篮桥": {
+      "lat": 31.255533,
+      "lon": 121.502376,
+      "en": "TiLanQiao",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "江浦公园": {
+      "lat": 31.26663,
+      "lon": 121.519332,
+      "en": "JiangPu Park",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "宁国路": {
+      "lat": 31.270656,
+      "lon": 121.528016,
+      "en": "NingGuo Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "隆昌路": {
+      "lat": 31.277324,
+      "lon": 121.540393,
+      "en": "LongChang Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "爱国路": {
+      "lat": 31.281915,
+      "lon": 121.548378,
+      "en": "AiGuo Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "复兴岛": {
+      "lat": 31.282922,
+      "lon": 121.557059,
+      "en": "FuXingDao",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "东陆路": {
+      "lat": 31.2847,
+      "lon": 121.5749,
+      "en": "DongLu Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "杨高北路": {
+      "lat": 31.282272,
+      "lon": 121.598755,
+      "en": "YangGao BeiLu",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金京路": {
+      "lat": 31.281999,
+      "lon": 121.61127,
+      "en": "JinJing Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "申江路": {
+      "lat": 31.282398,
+      "lon": 121.622648,
+      "en": "ShenJiang Road",
+      "byLine": {
+        "12": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金运路": {
+      "lat": 31.242933,
+      "lon": 121.314794,
+      "en": "JinYun Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金沙江西路": {
+      "lat": 31.243069,
+      "lon": 121.330606,
+      "en": "JinShaJiang XiLu",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "丰庄": {
+      "lat": 31.244432,
+      "lon": 121.350548,
+      "en": "FengZhuang",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "祁连山南路": {
+      "lat": 31.239487,
+      "lon": 121.362659,
+      "en": "QiLianShan NanLu",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "真北路": {
+      "lat": 31.234082,
+      "lon": 121.377311,
+      "en": "ZhenBeiLu",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "大渡河路": {
+      "lat": 31.233589,
+      "lon": 121.389783,
+      "en": "DaDuHe Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "武宁路": {
+      "lat": 31.236191,
+      "lon": 121.425867,
+      "en": "WuNing Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "江宁路": {
+      "lat": 31.246142,
+      "lon": 121.440216,
+      "en": "JiangNing Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "自然博物馆": {
+      "lat": 31.238349,
+      "lon": 121.457794,
+      "en": "ZiRan BoWuGuan",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "淮海中路": {
+      "lat": 31.221967,
+      "lon": 121.459798,
+      "en": "HuaiHai ZhongLu",
+      "byLine": {
+        "13": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "世博会博物馆": {
+      "lat": 31.199538,
+      "lon": 121.477083,
+      "en": "ShiBoHui BoWuGuan",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "世博大道": {
+      "lat": 31.18477,
+      "lon": 121.479814,
+      "en": "ShiBo Avenue",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "华鹏路": {
+      "lat": 31.178385,
+      "lon": 121.522219,
+      "en": "HuaPeng Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "下南路": {
+      "lat": 31.181439,
+      "lon": 121.535885,
+      "en": "XiaNan Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "北蔡": {
+      "lat": 31.182302,
+      "lon": 121.547747,
+      "en": "BeiCai",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "陈春路": {
+      "lat": 31.177281,
+      "lon": 121.55394,
+      "en": "ChenChun Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "莲溪路": {
+      "lat": 31.171313,
+      "lon": 121.562178,
+      "en": "LianXi Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "华夏中路": {
+      "lat": 31.177979,
+      "lon": 121.578899,
+      "en": "Middle Huaxia Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "中科路": {
+      "lat": 31.181088,
+      "lon": 121.598268,
+      "en": "ZhongKe Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "学林路": {
+      "lat": 31.185697,
+      "lon": 121.610164,
+      "en": "XueLin Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "张江路": {
+      "lat": 31.191336,
+      "lon": 121.624972,
+      "en": "ZhangJiang Road",
+      "byLine": {
+        "13": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "封浜": {
+      "lat": 31.26946,
+      "lon": 121.292535,
+      "en": "FengBang",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "乐秀路": {
+      "lat": 31.267308,
+      "lon": 121.309598,
+      "en": "LeXiu Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "临洮路": {
+      "lat": 31.264974,
+      "lon": 121.326318,
+      "en": "LinTao Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "嘉怡路": {
+      "lat": 31.261084,
+      "lon": 121.341122,
+      "en": "JiaYi Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "定边路": {
+      "lat": 31.258253,
+      "lon": 121.357787,
+      "en": "DingBian Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "真新新村": {
+      "lat": 31.257414,
+      "lon": 121.367324,
+      "en": "ZhenXinXinCun",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "真光路": {
+      "lat": 31.255113,
+      "lon": 121.379521,
+      "en": "ZhenGuang Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "铜川路": {
+      "lat": 31.25256,
+      "lon": 121.392385,
+      "en": "TongChuan Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "中宁路": {
+      "lat": 31.246888,
+      "lon": 121.40989,
+      "en": "ZhongNing Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "武定路": {
+      "lat": 31.229158,
+      "lon": 121.431529,
+      "en": "WuDing Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "源深路": {
+      "lat": 31.243409,
+      "lon": 121.526677,
+      "en": "YuanShen Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "昌邑路": {
+      "lat": 31.246053,
+      "lon": 121.535794,
+      "en": "ChangYi Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "歇浦路": {
+      "lat": 31.252865,
+      "lon": 121.547228,
+      "en": "XiePu Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "黄杨路": {
+      "lat": 31.236195,
+      "lon": 121.586807,
+      "en": "HuangYang Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "云顺路": {
+      "lat": 31.239262,
+      "lon": 121.596134,
+      "en": "YunShun Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "浦东足球场": {
+      "lat": 31.243837,
+      "lon": 121.611226,
+      "en": "PuDong ZuQiuChang",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "金粤路": {
+      "lat": 31.244273,
+      "lon": 121.624802,
+      "en": "JinYue Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "桂桥路": {
+      "lat": 31.25159,
+      "lon": 121.630865,
+      "en": "GuiQiao Road",
+      "byLine": {
+        "14": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "紫竹高新区": {
+      "lat": 31.025178,
+      "lon": 121.446639,
+      "en": "ZiZhu GaoXinQu",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "永德路": {
+      "lat": 31.041112,
+      "lon": 121.438603,
+      "en": "YongDe Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "元江路": {
+      "lat": 31.064751,
+      "lon": 121.427281,
+      "en": "YuanJiang Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "双柏路": {
+      "lat": 31.085129,
+      "lon": 121.417117,
+      "en": "ShuangBai Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "曙建路": {
+      "lat": 31.092534,
+      "lon": 121.413261,
+      "en": "ShuJian Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "景西路": {
+      "lat": 31.101631,
+      "lon": 121.414124,
+      "en": "JingXi Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "虹梅南路": {
+      "lat": 31.105753,
+      "lon": 121.428437,
+      "en": "HongMei NanLu",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "景洪路": {
+      "lat": 31.111744,
+      "lon": 121.439706,
+      "en": "Jinghong Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_deep",
+          "y": -16.5,
+          "topology": "island",
+          "halfPsd": false
+        },
+        "51": {
+          "elevType": "underground_deep",
+          "y": -21,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -16.5,
+      "elevType": "underground_deep",
+      "topology": "island"
+    },
+    "朱梅路": {
+      "lat": 31.126273,
+      "lon": 121.433187,
+      "en": "ZhuMei Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "罗秀路": {
+      "lat": 31.133454,
+      "lon": 121.431185,
+      "en": "LuoXiu Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "华东理工大学": {
+      "lat": 31.146145,
+      "lon": 121.424359,
+      "en": "HuaDong LiGong University",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "吴中路": {
+      "lat": 31.186202,
+      "lon": 121.409259,
+      "en": "WuZhongLu",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "姚虹路": {
+      "lat": 31.193403,
+      "lon": 121.401757,
+      "en": "YaoHong Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "红宝石路": {
+      "lat": 31.200714,
+      "lon": 121.393725,
+      "en": "HongBaoShi Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "长风公园": {
+      "lat": 31.227093,
+      "lon": 121.391672,
+      "en": "ChangFeng Park",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "梅岭北路": {
+      "lat": 31.245132,
+      "lon": 121.392347,
+      "en": "MeiLing BeiLu",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "武威东路": {
+      "lat": 31.277466,
+      "lon": 121.387444,
+      "en": "WuWei DongLu",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "古浪路": {
+      "lat": 31.286325,
+      "lon": 121.387566,
+      "en": "GuLang Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "祁安路": {
+      "lat": 31.293376,
+      "lon": 121.380168,
+      "en": "QiAn Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "南大路": {
+      "lat": 31.301083,
+      "lon": 121.375705,
+      "en": "NanDaLu",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "丰翔路": {
+      "lat": 31.310034,
+      "lon": 121.37623,
+      "en": "FengXiang Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "锦秋路": {
+      "lat": 31.321994,
+      "lon": 121.377121,
+      "en": "JinQiu Road",
+      "byLine": {
+        "15": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "周浦东": {
+      "lat": 31.1123,
+      "lon": 121.602704,
+      "en": "East Zhoupu",
+      "byLine": {
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "double_island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "double_island"
+    },
+    "鹤沙航城": {
+      "lat": 31.080076,
+      "lon": 121.60705,
+      "en": "Heshahangcheng",
+      "byLine": {
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "航头东": {
+      "lat": 31.057207,
+      "lon": 121.613304,
+      "en": "East Hangtou",
+      "byLine": {
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "double_island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "double_island"
+    },
+    "新场": {
+      "lat": 31.047817,
+      "lon": 121.644755,
+      "en": "Xinchang",
+      "byLine": {
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "野生动物园": {
+      "lat": 31.052487,
+      "lon": 121.6949,
+      "en": "Wild Animal Park",
+      "byLine": {
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "惠南": {
+      "lat": 31.055936,
+      "lon": 121.757319,
+      "en": "Huinan",
+      "byLine": {
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "double_island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "double_island"
+    },
+    "惠南东": {
+      "lat": 31.028598,
+      "lon": 121.789486,
+      "en": "East Huinan",
+      "byLine": {
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "书院": {
+      "lat": 30.961553,
+      "lon": 121.846348,
+      "en": "Shuyuan",
+      "byLine": {
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "临港大道": {
+      "lat": 30.925885,
+      "lon": 121.90677,
+      "en": "Lingang Avenue",
+      "byLine": {
+        "16": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "滴水湖": {
+      "lat": 30.909609,
+      "lon": 121.925497,
+      "en": "Dishui Lake",
+      "byLine": {
+        "16": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "double_island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "double_island"
+    },
+    "蟠龙路": {
+      "lat": 31.188359,
+      "lon": 121.274207,
+      "en": "PanLong Road",
+      "byLine": {
+        "17": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "徐盈路": {
+      "lat": 31.180148,
+      "lon": 121.249555,
+      "en": "XuYing Road",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "徐泾北城": {
+      "lat": 31.177563,
+      "lon": 121.237245,
+      "en": "XuJing BeiCheng",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "嘉松中路": {
+      "lat": 31.166136,
+      "lon": 121.21948,
+      "en": "JiaSong ZhongLu",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "赵巷": {
+      "lat": 31.163239,
+      "lon": 121.187793,
+      "en": "ZhaoXiang",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "汇金路": {
+      "lat": 31.163139,
+      "lon": 121.147099,
+      "en": "HuiJin Road",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "青浦新城": {
+      "lat": 31.16081,
+      "lon": 121.121068,
+      "en": "QingPu XinCheng",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "漕盈路": {
+      "lat": 31.162341,
+      "lon": 121.09228,
+      "en": "CaoYing Road",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "淀山湖大道": {
+      "lat": 31.136356,
+      "lon": 121.07754,
+      "en": "Dian ShanHu Avenue",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "朱家角": {
+      "lat": 31.102563,
+      "lon": 121.044466,
+      "en": "Zhujiajiao",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "东方绿舟": {
+      "lat": 31.100591,
+      "lon": 121.015106,
+      "en": "Oriental Land",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "西岑": {
+      "lat": 31.072747,
+      "lon": 120.95993,
+      "en": "Xicen",
+      "byLine": {
+        "17": {
+          "elevType": "elevated",
+          "y": 10,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": 10,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "航头": {
+      "lat": 31.039608,
+      "lon": 121.591895,
+      "en": "HangTou",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "下沙": {
+      "lat": 31.056686,
+      "lon": 121.584794,
+      "en": "XiaSha",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "鹤涛路": {
+      "lat": 31.074138,
+      "lon": 121.581762,
+      "en": "HeTao Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "沈梅路": {
+      "lat": 31.093378,
+      "lon": 121.576383,
+      "en": "ShenMei Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "繁荣路": {
+      "lat": 31.104799,
+      "lon": 121.566324,
+      "en": "FanRong Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "周浦": {
+      "lat": 31.116363,
+      "lon": 121.563384,
+      "en": "ZhouPu",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "康桥": {
+      "lat": 31.136462,
+      "lon": 121.563075,
+      "en": "KangQiao",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "北中路": {
+      "lat": 31.18495,
+      "lon": 121.557107,
+      "en": "BeiZhong Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "芳芯路": {
+      "lat": 31.193338,
+      "lon": 121.554973,
+      "en": "FangXin Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "迎春路": {
+      "lat": 31.223151,
+      "lon": 121.546721,
+      "en": "YingChun Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "丹阳路": {
+      "lat": 31.2559,
+      "lon": 121.526821,
+      "en": "DanYang Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "平凉路": {
+      "lat": 31.261109,
+      "lon": 121.522346,
+      "en": "PingLiang Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "抚顺路": {
+      "lat": 31.285693,
+      "lon": 121.511398,
+      "en": "FuShun Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "复旦大学": {
+      "lat": 31.298324,
+      "lon": 121.495074,
+      "en": "FuDanDaXue",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "上海财经大学": {
+      "lat": 31.309633,
+      "lon": 121.491865,
+      "en": "ShangHai CaiJing University",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "殷高路": {
+      "lat": 31.323658,
+      "lon": 121.491089,
+      "en": "YinGao Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "通南路": {
+      "lat": 31.339579,
+      "lon": 121.475109,
+      "en": "TongNan Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "长江西路": {
+      "lat": 31.347658,
+      "lon": 121.47072,
+      "en": "ChangJiang XiLu",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "爱辉路": {
+      "lat": 31.34598,
+      "lon": 121.444717,
+      "en": "AiHui Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "康文路": {
+      "lat": 31.337114,
+      "lon": 121.414671,
+      "en": "KangWen Road",
+      "byLine": {
+        "18": {
+          "elevType": "underground_shallow",
+          "y": -13,
+          "topology": "island",
+          "halfPsd": false
+        }
+      },
+      "y": -13,
+      "elevType": "underground_shallow",
+      "topology": "island"
+    },
+    "三鲁公路": {
+      "lat": 31.058285,
+      "lon": 121.523054,
+      "en": "Sanlu Highway",
+      "byLine": {
+        "41": {
+          "elevType": "elevated",
+          "y": 10.8,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10.8,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "闵瑞路": {
+      "lat": 31.050146,
+      "lon": 121.525998,
+      "en": "Minrui Road",
+      "byLine": {
+        "41": {
+          "elevType": "elevated",
+          "y": 10.8,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10.8,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "浦航路": {
+      "lat": 31.043188,
+      "lon": 121.526268,
+      "en": "Puhang Road",
+      "byLine": {
+        "41": {
+          "elevType": "elevated",
+          "y": 10.8,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10.8,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "东城一路": {
+      "lat": 31.032595,
+      "lon": 121.527776,
+      "en": "Dongcheng 1st Road",
+      "byLine": {
+        "41": {
+          "elevType": "elevated",
+          "y": 10.8,
+          "topology": "side",
+          "halfPsd": true
+        }
+      },
+      "y": 10.8,
+      "elevType": "elevated",
+      "topology": "side"
+    },
+    "汇臻路": {
+      "lat": 31.027432,
+      "lon": 121.520216,
+      "en": "Huizhen Road",
+      "byLine": {
+        "41": {
+          "elevType": "elevated",
+          "y": 10.8,
+          "topology": "island",
+          "halfPsd": true
+        }
+      },
+      "y": 10.8,
+      "elevType": "elevated",
+      "topology": "island"
+    },
+    "三林南": {
+      "lat": 31.128057,
+      "lon": 121.482369,
+      "en": "South Sanlin",
+      "byLine": {
+        "51": {
+          "elevType": "underground_deep",
+          "y": -21,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -21,
+      "elevType": "underground_deep",
+      "topology": "side"
+    },
+    "康桥东": {
+      "lat": 31.149047,
+      "lon": 121.610698,
+      "en": "East Kangqiao",
+      "byLine": {
+        "51": {
+          "elevType": "underground_deep",
+          "y": -21,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -21,
+      "elevType": "underground_deep",
+      "topology": "side"
+    },
+    "上海国际旅游度假区": {
+      "lat": 31.158321,
+      "lon": 121.675439,
+      "en": "Shanghai Int'l Resort",
+      "byLine": {
+        "51": {
+          "elevType": "underground_deep",
+          "y": -21,
+          "topology": "side",
+          "halfPsd": false
+        }
+      },
+      "y": -21,
+      "elevType": "underground_deep",
+      "topology": "side"
+    }
+  }
+}

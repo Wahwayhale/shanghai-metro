@@ -133,6 +133,7 @@ const SETTINGS_KEY = 'sm_settings';
 const SETTINGS_DEFAULTS = {
   tod: 'dusk', weather: 'clear', diff: 'normal',
   quality: 'high', voice: 'on', shakeOn: true, volume: 0.7,
+  hudMinimal: false,
   /* 自动限速（ATP 超速防护）：默认关闭 —— 玩家要求「取消自动限速」，
      想按真实限速自己控速的人可以在这里打开。 */
   autoLimit: false
@@ -155,7 +156,7 @@ function loadSettings() {
   if (s.qualityManual) out.qualityManual = true;
   if (['on', 'off'].includes(s.voice)) out.voice = s.voice;
   if (typeof s.shakeOn === 'boolean') out.shakeOn = s.shakeOn;
-  if (typeof s.autoLimit === 'boolean') out.autoLimit = s.autoLimit;
+  if (typeof s.hudMinimal === 'boolean') out.hudMinimal = s.hudMinimal;
   if (typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1) out.volume = s.volume;
   return out;
 }
@@ -178,7 +179,8 @@ function applySettings() {
   G.quality = s.quality;
   G.voice = s.voice;
   G.shakeOn = s.shakeOn;
-  G.autoLimit = s.autoLimit !== false;
+  G.hudMinimal = !!s.hudMinimal;
+  G.autoLimit = false;
   theme = THEMES[G.tod];
 
   /* 关键：读档后必须按新档位重算像素预算。
@@ -200,53 +202,103 @@ function applySettings() {
   mark('diffGroup', s.diff);
   mark('qualGroup', s.quality);
   mark('voiceGroup', s.voice);
-  mark('autoLimitGroup', s.autoLimit ? 'on' : 'off');
   mark('shakeGroup', s.shakeOn ? 'on' : 'off');
   const vol = $('volRange');
   if (vol) vol.value = Math.round(s.volume * 100);
   return s;
 }
 
+/** 交路检索：线路名称/编号、交路名、方向、车型与途经站名全部参与匹配 */
+function routeMatchQuery(r, q) {
+  if (!q) return true;
+  const l = LINES[r.line] || {};
+  const parts = [l.name, l.badge, r.seg, r.segEn, r.title, r.sub, r.desc, r.start];
+  const st = r.stations || l.stations || [];
+  for (const s of st) parts.push(s.zh, s.en);
+  if (r.stopPlan && l.stations) {
+    for (const i of r.stopPlan) { const s = l.stations[i]; if (s) parts.push(s.zh, s.en); }
+  }
+  return parts.some(p => p != null && String(p).toLowerCase().includes(q));
+}
+
 function renderRouteCards() {
   const box = $('routeList');
+  if (!box) return;
   const career = loadCareer();
+  const searchEl = $('routeSearch');
+  const q = searchEl ? String(searchEl.value || '').trim().toLowerCase() : '';
+  const emptyEl = $('routeEmpty');
   $('statRoutes') && ($('statRoutes').textContent = ROUTES.length);
   box.innerHTML = '';
+  let shown = 0;
   ROUTES.forEach((r, i) => {
+    if (!routeMatchQuery(r, q)) return;
+    shown++;
     const l = LINES[r.line];
     const km = routeTT(r);
     const card = document.createElement('div');
     card.className = 'route-card';
     card.style.setProperty('--rc', l.color);
+    card.style.setProperty('--rc-ink', typeof contrastInk === 'function' ? contrastInk(l.color) : '#08110a');
     if (l.color2) {
       card.classList.add('dual');
       card.style.setProperty('--rc2', l.color2);
     }
     card.dataset.i = i;
+    card.classList.toggle('on', i === G.routeIdx);
     const best = career[r.id], rev = career[r.id + ':rev'], day = career[r.id + ':day'];
+    const sp = typeof lineConsistSpec === 'function' ? lineConsistSpec(l) : { label: l.stock, cars: l.cars, vmax: l.vmax || 80 };
     card.innerHTML = `
       <div>
         <div class="rc-line"><span class="rc-badge">${l.badge}</span><span class="rc-seg">${l.name} · ${r.seg} · ${r.segEn}</span>${best ? `<span class="rc-career">${best.grade} · ${best.score}</span>` : ''}${rev ? `<span class="rc-career rev">反 ${rev.grade} · ${rev.score}</span>` : ''}${day ? `<span class="rc-career day">日 ${day.grade} · ${day.score}</span>` : ''}</div>
         <div class="rc-title">${r.title}<small>${r.sub}</small></div>
-        <div class="rc-meta"><span><i>里程</i> ${km.toFixed(1)} km</span><span><i>车站</i> ${r.stopPlan ? r.stopPlan.length : (r.stations || l.stations).length} 座</span><span><i>车底</i> ${l.stock}</span><span><i>编组</i> ${l.cars} 辆</span></div>
+        <div class="rc-meta"><span><i>里程</i> ${km.toFixed(1)} km</span><span><i>车底</i> ${l.stock}</span><span><i>编组</i> ${sp.cars} 辆</span><span><i>限速</i> ${sp.vmax} km/h</span></div>
         <div class="rc-desc">${r.desc}</div>
       </div>
       <div class="rc-map">${routeMapSVG(r)}</div>`;
     card.addEventListener('click', () => selectRoute(i));
     box.appendChild(card);
   });
+  if (emptyEl) emptyEl.classList.toggle('on', shown === 0);
+  syncRouteScroll();
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncRouteScroll);
 }
+
+function syncRouteScroll() {
+  const box = $('routeList'), thumb = $('rlScrollThumb');
+  if (!box || !thumb) return;
+  const track = thumb.parentElement;
+  if (!track) return;
+  const sh = box.scrollHeight || 1, ch = box.clientHeight || 1;
+  if (sh <= ch + 1) { track.style.opacity = '0'; return; }
+  track.style.opacity = '1';
+  const trackH = track.clientHeight || ch;
+  const th = Math.max(28, Math.round((ch / sh) * trackH));
+  const maxScroll = Math.max(1, sh - ch);
+  const ty = Math.round((box.scrollTop / maxScroll) * Math.max(0, trackH - th));
+  thumb.style.height = th + 'px';
+  thumb.style.transform = `translateY(${ty}px)`;
+}
+if ($('routeList')) $('routeList').addEventListener('scroll', syncRouteScroll, { passive: true });
 
 function selectRoute(i) {
   G.routeIdx = i;
   const def = ROUTES[i];
   const l = LINES[def.line];
   line = l;
-  document.querySelectorAll('.route-card').forEach((c, k) => c.classList.toggle('on', k === i));
+  /* 检索过滤后卡片序号与 ROUTES 下标不再连续，选中态按 dataset.i 比对 */
+  document.querySelectorAll('.route-card').forEach(c => c.classList.toggle('on', Number(c.dataset.i) === i));
   $('statDist').textContent = routeTT(def).toFixed(1);
   $('statStops').textContent = def.stopPlan ? def.stopPlan.length : (def.stations || l.stations).length;
   document.documentElement.style.setProperty('--line', l.color);
+  document.documentElement.style.setProperty('--line-ink', typeof contrastInk === 'function' ? contrastInk(l.color) : '#0a1206');
   document.documentElement.style.setProperty('--line-glow', l.color + '66');
+  if ($('pickerStock')) {
+    const sp = typeof lineConsistSpec === 'function' ? lineConsistSpec(l) : { label: l.stock, cars: l.cars, vmax: l.vmax || 80 };
+    const fam = typeof CONSIST_FAMILIES !== 'undefined' ? CONSIST_FAMILIES[sp.family] : null;
+    const cap = sp.cars * (fam ? fam.aw2PaxPerCar : 310);
+    $('pickerStock').textContent = `${l.name} · ${sp.label} · 定员 ${cap} 人 · 最高 ${sp.vmax} km/h`;
+  }
   theme = THEMES[G.tod];
   rebuildHero();
 }
@@ -258,10 +310,22 @@ function rebuildHero() {
     hero = null;
   }
   buildHero();
-  makeComposer(hero.scene);
+  if (typeof setComposerScene === 'function') setComposerScene(hero.scene);
+  else makeComposer(hero.scene);
 }
 
 function bindMenu() {
+  const searchEl = $('routeSearch');
+  if (searchEl) {
+    let timer = 0;
+    searchEl.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(renderRouteCards, 120);
+    });
+    searchEl.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { searchEl.value = ''; renderRouteCards(); }
+    });
+  }
   $('todGroup').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     G.tod = b.dataset.v;
@@ -278,16 +342,46 @@ function bindMenu() {
     applyWeather(G.weather, scene);
     toast('天气 · ' + (WEATHER[G.weather] || WEATHER.clear).name, 'info', 1600);
   });
+  const applyPlayMode = (v, silent = false) => {
+    G.playMode = v === 'day' ? 'day' : v === 'sandbox' ? 'sandbox' : 'single';
+    G.exam = v === 'exam';
+    if (v === 'day') {
+      G.dutyTrack = 'standard_duty';
+      G.dutyTrackExplicit = 'standard_duty';
+      G.dutyLocked = true;
+    } else if (v === 'manual_master') {
+      G.dutyTrack = 'manual_master';
+      G.dutyTrackExplicit = 'manual_master';
+      G.dutyLocked = true;
+    } else if (v === 'sandbox') {
+      G.dutyTrack = 'sandbox';
+      G.dutyTrackExplicit = 'sandbox';
+      G.dutyLocked = false;
+    } else {
+      G.dutyTrack = 'standard_duty';
+      G.dutyTrackExplicit = '';
+      G.dutyLocked = false;
+    }
+    [...$('modeGroup').children].forEach(x => x.classList.toggle('on', x.dataset.v === v));
+    const menuMg = $('menuModeGroup');
+    if (menuMg) [...menuMg.children].forEach(x => x.classList.toggle('on', x.dataset.v === v));
+    if ($('brShiftRow')) $('brShiftRow').style.display = G.playMode === 'day' ? '' : 'none';
+    if (!silent) {
+      const label = v === 'day' ? '标准正线值乘 / 运营日 · 合规 ATO 可冲 S 级'
+        : v === 'manual_master' ? '手动控车大师赛 · 锁定 SM 禁用 ATO，精度/冲击/电制动冲 S≥94'
+          : v === 'sandbox' ? '全网漫游 & ATS 沙盒 · 自由跨线换乘与模拟添乘接管'
+            : v === 'exam' ? '执照考试 · 五项考核全部达标才算通过'
+              : '单趟执勤';
+      toast(label, 'info', 2600);
+    }
+  };
   $('modeGroup').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    const v = b.dataset.v;
-    G.playMode = v === 'day' ? 'day' : 'single';
-    G.exam = v === 'exam';
-    [...$('modeGroup').children].forEach(x => x.classList.toggle('on', x === b));
-    const label = v === 'day' ? '运营日 · 多段连续值乘，按图行车'
-      : v === 'exam' ? '执照考试 · 五项考核全部达标才算通过'
-        : '单趟值乘';
-    toast(label, 'info', 2600);
+    applyPlayMode(b.dataset.v);
+  });
+  if ($('menuModeGroup')) $('menuModeGroup').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    applyPlayMode(b.dataset.v);
   });
   const shiftGroup = $('shiftGroup');
   if (shiftGroup) shiftGroup.addEventListener('click', e => {
@@ -297,15 +391,6 @@ function bindMenu() {
     if ($('brDay')) $('brDay').textContent = G.playMode === 'day'
       ? `运营日 · 约 ${G.sessionMinutes / 60} 小时 · 按图行车`
       : '单趟值乘';
-  });
-  const alGroup = $('autoLimitGroup');
-  if (alGroup) alGroup.addEventListener('click', e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    G.autoLimit = b.dataset.v === 'on';
-    saveSettings({ autoLimit: G.autoLimit });
-    [...alGroup.children].forEach(x => x.classList.toggle('on', x === b));
-    toast(G.autoLimit ? '自动限速已开启 · ATP 超速会施加制动' : '自动限速已关闭 · 仅提示超速，不强制制动', 'info', 3400);
   });
 
   $('diffGroup').addEventListener('click', e => {
@@ -319,7 +404,112 @@ function bindMenu() {
     G.voice = b.dataset.v;
     saveSettings({ voice: G.voice });
     AUDIO.voiceOn = G.voice === 'on';
+    if (!AUDIO.voiceOn && typeof AUDIO.stopPA === 'function') AUDIO.stopPA();
     [...$('voiceGroup').children].forEach(x => x.classList.toggle('on', x === b));
+  });
+  const paMountBtn = $('paMountBtn'), paDirInput = $('paDirInput'), paMountStatus = $('paMountStatus');
+  if (paMountBtn && paDirInput) {
+    paMountBtn.addEventListener('click', () => paDirInput.click());
+    paDirInput.addEventListener('change', () => {
+      const files = paDirInput.files;
+      if (!files || !files.length || typeof AUDIO.mountPaFiles !== 'function') return;
+      const res = AUDIO.mountPaFiles(files);
+      if (paMountStatus) paMountStatus.textContent = res.count ? `已挂载 ${res.count} 条音频` : '未识别到音频';
+      if (typeof toast === 'function') toast(res.count ? `已挂载 ${res.count} 条本地报站音频` : '所选目录中未包含 MP3/音频文件', res.count ? 'good' : 'warn', 3600);
+      paDirInput.value = '';
+    });
+  }
+
+  function refreshBriefing() {
+    const def = ROUTES[G.routeIdx];
+    const l = LINES[def.line];
+    const variants = (typeof routeVariantsFor === 'function')
+      ? routeVariantsFor(def)
+      : [{ id: 'std', kind: def.loop ? '环线' : (def.stopPlan ? '大站车' : '大交路'), title: def.title, seg: def.seg, segEn: def.segEn }];
+    if (!variants.some(v => v.id === G.briefVariant)) G.briefVariant = variants[0].id;
+
+    const svcGroup = $('brServiceGroup');
+    if (svcGroup) {
+      svcGroup.innerHTML = variants.map(v => {
+        const endName = v.title ? v.title.split(/\s+/).pop() : '';
+        const lbl = v.id === 'std' ? v.kind : `${v.kind}·${endName}`;
+        return `<button type="button" data-v="${v.id}" title="${v.title || v.kind}" class="${v.id === G.briefVariant ? 'on' : ''}">${lbl}</button>`;
+      }).join('');
+    }
+
+    const fwdEff = (typeof buildEffectiveRouteDef === 'function')
+      ? buildEffectiveRouteDef(def, l, G.briefVariant, false, LINES)
+      : { def, line: l, reverse: false, serviceKind: def.loop ? '环线' : '大交路' };
+    const canRev = !(fwdEff.def.loop || fwdEff.def.stopPlan);
+    if (!canRev) G.briefReverse = false;
+
+    const fwdSt = fwdEff.def.stations || l.stations;
+    const revEff = (canRev && typeof buildEffectiveRouteDef === 'function')
+      ? buildEffectiveRouteDef(def, l, G.briefVariant, true, LINES)
+      : null;
+    const fwdCov = (typeof routePaCoverage === 'function')
+      ? routePaCoverage(l.badge, fwdSt, { isLoop: fwdEff.def.loop, isExpress: !!fwdEff.def.stopPlan, stopPlan: fwdEff.def.stopPlan })
+      : null;
+    const revCov = (revEff && typeof routePaCoverage === 'function')
+      ? routePaCoverage(l.badge, revEff.def.stations, { isLoop: false, isExpress: false })
+      : null;
+
+    const dirGroup = $('brDirGroup');
+    if (dirGroup) {
+      if (!canRev) {
+        dirGroup.innerHTML = `<button type="button" data-v="fwd" class="on">${fwdEff.def.loop ? '环线正向' : '正向'}</button>`;
+      } else {
+        const s0 = fwdSt[0] ? fwdSt[0].zh : '', s1 = fwdSt[fwdSt.length - 1] ? fwdSt[fwdSt.length - 1].zh : '';
+        const fwdFull = fwdCov && fwdCov.total > 0 && fwdCov.nextHit / fwdCov.total >= 0.8;
+        const revFull = revCov && revCov.total > 0 && revCov.nextHit / revCov.total >= 0.8;
+        dirGroup.innerHTML = `<button type="button" data-v="fwd" class="${!G.briefReverse ? 'on' : ''}">正向 (${s0}→${s1}${fwdFull && !revFull ? ' ★全原音' : ''})</button>`
+          + `<button type="button" data-v="rev" class="${G.briefReverse ? 'on' : ''}">反向 (${s1}→${s0}${revFull && !fwdFull ? ' ★全原音' : ''})</button>`;
+      }
+    }
+
+    const eff = G.briefReverse && revEff ? revEff : fwdEff;
+    const st = eff.def.stations || l.stations;
+    $('brTitle').textContent = '出乘简报';
+    $('brSub').textContent = `${l.name} · ${eff.serviceKind} · ${eff.def.title}`;
+    $('brTrain').textContent = l.badge + '014';
+    const sp = typeof lineConsistSpec === 'function' ? lineConsistSpec(l) : { label: l.stock, cars: l.cars, vmax: l.vmax || 80 };
+    const fam = typeof CONSIST_FAMILIES !== 'undefined' ? CONSIST_FAMILIES[sp.family] : null;
+    const cap = sp.cars * (fam ? fam.aw2PaxPerCar : 310);
+    if ($('brStock')) $('brStock').textContent = `${sp.label} · 定员 ${cap} 人 · 最高 ${sp.vmax} km/h`;
+    if ($('brAtoHint')) $('brAtoHint').textContent = sp.goa4 ? 'GoA4 全自动驾驶（FAO 自动折返运行 · 支持手动接管）' : 'ATO 自动运行 · 自动停站开门（按 A）';
+    if ($('brShiftRow')) $('brShiftRow').style.display = G.playMode === 'day' ? '' : 'none';
+    $('brDepart').textContent = eff.def.start;
+    const hasOfficial = eff.def.officialRunTimes
+      || (G.briefVariant === 'std' && !eff.reverse && (
+        (typeof OFFICIAL_RUN !== 'undefined' && OFFICIAL_RUN[def.id])
+        || (typeof OFFICIAL_RUN_NETWORK !== 'undefined' && OFFICIAL_RUN_NETWORK[def.id])));
+    $('brTimes').textContent = hasOfficial ? '官方首末班车推导' : '物理曲线估算';
+    $('brDay').textContent = G.playMode === 'day'
+      ? `运营日 · 约 ${G.sessionMinutes / 60} 小时 · 按图行车`
+      : '单趟值乘';
+    $('brDist').textContent = routeTT(eff.def).toFixed(1) + ' km';
+    $('brStops').textContent = (eff.def.stopPlan ? eff.def.stopPlan.length - 1 : (st.length - 1 + (eff.def.loop ? 1 : 0))) + ' 站';
+    $('brShift').textContent = 'SHIFT ' + (l.badge === '1' ? '0118' : l.badge === '3' ? '0306' : '0214');
+    const paHint = $('brPaHint');
+    if (paHint && typeof routePaCoverage === 'function') {
+      const cov = routePaCoverage(l.badge, st, { isLoop: eff.def.loop, isExpress: !!eff.def.stopPlan, stopPlan: eff.def.stopPlan });
+      paHint.textContent = (cov.nextHit > 0 || cov.arrHit > 0)
+        ? `真声 MP3：下站 ${cov.nextHit}/${cov.total} · 到站 ${cov.arrHit}/${cov.total}${cov.nextHit === cov.total && cov.arrHit === cov.total ? '（全程原声）' : '（缺录站仅显示字幕）'}`
+        : '暂无该线原声录音（仅显示字幕）';
+    }
+  }
+
+  const brSvcGroup = $('brServiceGroup');
+  if (brSvcGroup) brSvcGroup.addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    G.briefVariant = b.dataset.v;
+    refreshBriefing();
+  });
+  const brDirGroup = $('brDirGroup');
+  if (brDirGroup) brDirGroup.addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    G.briefReverse = b.dataset.v === 'rev';
+    refreshBriefing();
   });
 
   $('startBtn').addEventListener('click', () => {
@@ -327,22 +517,9 @@ function bindMenu() {
     AUDIO.setVolume(AUDIO.volume);
     AUDIO.voiceOn = G.voice === 'on';
     theme = THEMES[G.tod];
-    const def = ROUTES[G.routeIdx];
-    const l = LINES[def.line];
-    const st = def.stations || l.stations;
-    $('brTitle').textContent = '出乘简报';
-    $('brSub').textContent = `${l.name} · ${def.title}`;
-    $('brTrain').textContent = l.badge + '014';
-    $('brDepart').textContent = def.start;
-    const hasOfficial = (typeof OFFICIAL_RUN !== 'undefined' && OFFICIAL_RUN[def.id])
-      || (typeof OFFICIAL_RUN_NETWORK !== 'undefined' && OFFICIAL_RUN_NETWORK[def.id]);
-    $('brTimes').textContent = hasOfficial ? '官方首末班车推导' : '物理曲线估算';
-    $('brDay').textContent = G.playMode === 'day'
-      ? `运营日 · 约 ${G.sessionMinutes / 60} 小时 · 按图行车`
-      : '单趟值乘';
-    $('brDist').textContent = routeTT(def).toFixed(1) + ' km';
-    $('brStops').textContent = (def.stopPlan ? def.stopPlan.length - 1 : (st.length - 1 + (def.loop ? 1 : 0))) + ' 站';
-    $('brShift').textContent = 'SHIFT ' + (l.badge === '1' ? '0118' : l.badge === '3' ? '0306' : '0214');
+    G.briefVariant = 'std';
+    G.briefReverse = false;
+    refreshBriefing();
     $('briefing').classList.remove('hidden');
   });
   $('brBack').addEventListener('click', () => $('briefing').classList.add('hidden'));
@@ -354,7 +531,7 @@ function bindMenu() {
     G.mode = 'loading';
     G.session = null;
     try {
-      await buildService(G.routeIdx);
+      await buildService(G.routeIdx, !!G.briefReverse, { variantId: G.briefVariant });
       /* 运营日：建时段编排与事件时间轴；单趟/考试保持原流程 */
       if (G.playMode === 'day' && !G.exam && typeof sessionStart === 'function') {
         sessionStart(G.routeIdx);
@@ -418,6 +595,15 @@ function bindMenu() {
     [...$('shakeGroup').children].forEach(x => x.classList.toggle('on', x === b));
   });
   $('resAgain').addEventListener('click', () => {
+    G.singleSeed = null;
+    $('results').classList.add('hidden');
+    $('hud').classList.add('on');
+    G.mode = 'driving';
+    clock.getDelta();
+    resetService();
+  });
+  $('resReplaySeed') && $('resReplaySeed').addEventListener('click', () => {
+    G.singleSeed = G.runSeed;
     $('results').classList.add('hidden');
     $('hud').classList.add('on');
     G.mode = 'driving';
@@ -489,7 +675,23 @@ function bindMenu() {
     });
   }
 
-  window.addEventListener('beforeunload', () => { if (window.speechSynthesis) window.speechSynthesis.cancel(); });
+  window.addEventListener('beforeunload', () => {
+    if (typeof AUDIO !== 'undefined' && AUDIO.stopPA) AUDIO.stopPA();
+  });
+}
+
+/* 换乘面板只在玩家点击「换乘通道」时打开，页面加载不再自动弹出；
+   线路按钮触发换乘，关闭按钮收起面板。 */
+function bindTransferPanelUI() {
+  if (G._tpUiBound) return;
+  G._tpUiBound = true;
+  const list = $('transferList');
+  if (list) list.addEventListener('click', e => {
+    const b = e.target.closest('button[data-line]');
+    if (b) performTransfer(b.dataset.line);
+  });
+  const back = $('transferBack');
+  if (back) back.addEventListener('click', () => { if (typeof hideTransferPanel === 'function') hideTransferPanel(); });
 }
 
 /* ---------------------------------------------------------------- 启动 */
@@ -519,6 +721,7 @@ function boot() {
   bindInput();
   ATS.init();
   IX.init();
+  bindTransferPanelUI();
   /* 音量在 AUDIO.init 之前只是记下数值；真正出声要等首次点击（浏览器自动播放策略） */
   if (saved && typeof AUDIO !== 'undefined') {
     AUDIO.volume = saved.volume;
@@ -539,6 +742,12 @@ try { boot(); } catch (e) {
 /* 调试接口（便于自动化测试） */
 window.__sim = {
   G,
+  store: STORE,
+  get world() { return STORE.world; },
+  get consist() { return STORE.consist; },
+  get signaling() { return STORE.signaling; },
+  get duty() { return STORE.duty; },
+  get sandbox() { return STORE.sandbox; },
   get path() { return path; }, get train() { return train; }, get stationObjs() { return stationObjs; },
   get renderer() { return renderer; }, get scene() { return scene; }, get hero() { return hero; },
   get composer() { return composer; }, get bloomPass() { return bloomPass; },
@@ -548,7 +757,7 @@ window.__sim = {
   get routes() { return ROUTES; },
   get lines() { return LINES; },
   showTransferPanel, clampWalk,
-  walkInteractE, enterTrainCar, takeOverTrain, findOpenTrainsAtStation,
+  walkInteractE, alightPassengerTrain, enterTrainCar, takeOverTrain, findOpenTrainsAtStation,
   get signals() { return signals; },
   get IX() { return IX; },
   get interlockTable() { return IX.table || null; },
@@ -562,38 +771,45 @@ window.__sim = {
   get sigMeshes() { return sigLampMeshes; },
   snapCam() { updateCamera(0, true); },
   /* 调试：从相机沿视线打射线，返回前几个命中物体的概要（用于排查「看不到窗外」等遮挡问题） */
-  pickCenter(n = 8) {
+  pickCenter(n = 8, nx = 0, ny = 0) {
+    if (renderer && scene && camera) { camera.updateMatrixWorld(true); }
     const rc = new THREE.Raycaster();
-    rc.setFromCamera(new THREE.Vector2(0, 0), camera);
-    return rc.intersectObjects(scene.children, true).slice(0, n).map(h => {
+    rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    return rc.intersectObjects(scene.children, true).filter(h => {
+      let cur = h.object;
+      while (cur) { if (!cur.visible) return false; cur = cur.parent; }
+      return true;
+    }).slice(0, n).map(h => {
       const o = h.object, m = o.material || {};
       return {
         d: +h.distance.toFixed(2), type: o.type, geo: o.geometry ? o.geometry.type : '',
+        pt: h.point ? [+h.point.x.toFixed(2), +h.point.y.toFixed(2), +h.point.z.toFixed(2)] : null,
+        col: m.color && m.color.getHexString ? m.color.getHexString() : null,
+        em: m.emissive && m.emissive.getHexString ? m.emissive.getHexString() : null,
+        emI: m.emissiveIntensity,
         map: !!m.map, at: m.alphaTest || 0, tr: !!m.transparent, side: m.side,
         inst: !!o.isInstancedMesh, parent: o.parent ? (o.parent.name || o.parent.type) : '',
         uv: h.uv ? [+h.uv.x.toFixed(3), +h.uv.y.toFixed(3)] : null
       };
     });
   },
-  snapTrain() { if (train) train.update(G.s, G.v, 0); },
+  snapTrain() { if (train) { if (train.chain) train.chain.reset(G.s, G.v, playerDirection()); train.chainOffsets = null; train.update(G.s, G.v, 0); } },
+  refreshPis: updatePisDisplays,
+  updateStationCulling,
   advance(sec) {
-    const h = 0.02; const n = Math.round(sec / h);
-    for (let i = 0; i < n; i++) {
-      physics(h);
-      for (const ai of aiTrains) ai.update(h);
-      G.clock += h;
-      if (typeof sessionTick === 'function') sessionTick();
-      /* 与主循环一致：终到开门后的 6 s 倒计时也要在固定步长推进里结算 */
-      if (G.finishTimer > 0) {
-        G.finishTimer -= h;
-        if (G.finishTimer <= 0) finishService();
-      }
-    }
-    train.update(G.s, G.v, 0); updateHUD(true); return { s: G.s, v: G.v, state: G.stopState, target: G.targetIdx, doors: G.doorT };
+    advanceSimulation(Number.isFinite(sec) ? Math.max(0, sec) : 0);
+    train.update(G.s, G.v, 0); updateCamera(0, true); updateHUD(true); return { s: G.s, v: G.v, state: G.stopState, target: G.targetIdx, doors: G.doorT };
   },
-  setLever(v) { G.lever = v; },
+  setLever(v) { setManualLever(v); },
   setTouchMode, maybeShowOnboard, onboardNext, onboardFinish,
-  openDoors, closeDoors, finishService, clearFault, releaseEB, triggerEB, toggleATO,
+  openDoors, closeDoors, finishService, clearFault, releaseEB, triggerEB, toggleATO, syncCabDisplay,
+  setControlMode, authorizeReverseSpot, toggleSignalMode,
+  triggerFaultCase, stepFaultAction, handleCabControlClick, handleTcmsCanvasClick, setTcmsTab,
+  toggleDoorBypassCover, toggleDoorBypass, togglePantograph, closeHscb, callDispatcherRadio, confirmCabDispatch,
+  cycleReverser, cycleWiperMode, toggleHeadlight, toggleCabLamp,
+  cbtcBadgeOf, logTargetBarRatio, tailClearStaticLimit, computeAxleBlocks, computeAtpEnvelope, evaluateStopSpot,
+  carLoadProfile, refreshTrainPassengerLoads, difficultyProfile, calcSingleRunScore, stopPrecisionScore,
+  playerDirection, playerStopPos, stationDist, playerPlatformPsd, planStopOf, currentDelay,
   installBloomChain, makeComposer,
   startTurnback, performTransfer,
   advanceTurnback(sec) {
@@ -613,12 +829,13 @@ window.__sim = {
   applyRenderScale, rebuildPostChain, tuneDRS, applyDiag, cycleDiag,
   get ttStats() { return G.ttStats || null; },
   get timetable() { return path && path.timetable ? path.timetable : null; },
-  get playerService() { return path && path.playerService ? path.playerService : null; },
+  get playerService() { return G.activeService || (path && path.playerService) || null; },
   /* 运营日（P2）：调试与回归入口 */
   get session() { return G.session; },
   sessionStart, sessionSave, sessionResume, sessionResumePrompt, sessionTick,
   sessionNextLeg, sessionFinishEarly, sessionCommitLeg, sessionShowFinal,
   sessionReadSave, sessionClearSave, buildSessionPlan, scoreSession,
+  buildService, beginDriving,
   get renderScale() { return G.renderScale == null ? 1 : G.renderScale; },
   get autoDRS() { return G.autoDRS !== false; },
   pollGamepad(dt) { if (window.__pollGamepad) window.__pollGamepad(dt); },
