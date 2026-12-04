@@ -1,0 +1,316 @@
+{
+  "schema": 1,
+  "source": "User-provided Shanghai Metro pack v1.51 (RTM)",
+  "permission": "Local integration requested by user; public redistribution license not supplied.",
+  "stocks": {
+    "AC-01": "L1",
+    "AC-02": "L2",
+    "AC-05": "L4",
+    "AC-09": "L7",
+    "AC-10": "L9",
+    "AC-09B": "L12",
+    "AC-18": "L13"
+  },
+  "retainedMissingStock": "AC-03: existing GTA L3 retained because original atlas is absent",
+  "missing": [
+    "assets/minecraft/textures/train/AC-03/AC-03.png",
+    "assets/minecraft/textures/train/AC-03/AC-03m3.png"
+  ],
+  "files": [
+    {
+      "path": "assets/minecraft/models/ModelBogie_AC-01.obj",
+      "bytes": 1099134,
+      "sha256": "c1b03397c9e61e589f579406194584c9c806338f644e81ac5e4352915016c0d9"
+    },
+    {
+      "path": "assets/minecraft/models/ModelBogie_AC-18.obj",
+      "bytes": 2406195,
+      "sha256": "acc9ab6473703eacce84d24431318d4bf7bc5a222b1d8289b5e63395e249e3c3"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-01HD.obj",
+      "bytes": 2758830,
+      "sha256": "981cb81a6dc79e5076b4a50a40a76157dcb4f5d6a8305f6905a4d8eda2447ada"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-01M.obj",
+      "bytes": 2061221,
+      "sha256": "a816b694cdec3c54de138333a9e7e659349540b11719f582b50803f5e0ba3ee1"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-01MC.obj",
+      "bytes": 2255940,
+      "sha256": "60bfa339b13854345d9b6ebc021c5ca846348f3607c44fa65d8fd6cf8ae403d2"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-03HD.obj",
+      "bytes": 10101421,
+      "sha256": "c42b2d645d7292fde78362ac180ace5827c18b88bcdb2850e532985acc638927"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-03M.obj",
+      "bytes": 8688255,
+      "sha256": "b4f57ad008c22fd1ab60d1f9a9fdf31e64d24dd28bf5502f91fa172c0c0fd5ab"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-03MC.obj",
+      "bytes": 9160711,
+      "sha256": "43703eb4cf53aa6302c8ba2b0ce8032312557b114d092fa245c7ad1cdc16cb96"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-05HD.obj",
+      "bytes": 8962864,
+      "sha256": "d068747d30c5fbde2011af8c3244c100f8e2bc6d8e1e097791b84a3c065d5862"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-05M.obj",
+      "bytes": 7034144,
+      "sha256": "7840b2d1767cc0e408912bf7e33ce735b019293d2a448d468543f27d603593cb"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-05MC.obj",
+      "bytes": 7433570,
+      "sha256": "43b255ea768b7eb17cb5e8354bcbfdb927f2bdedd1e0e9d84c529268034ead21"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-09BHD.obj",
+      "bytes": 4923467,
+      "sha256": "776e91fad8071315cd36a7beef553ccab14e0f924e02ab570ed4f73c27bd06eb"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-10HD.obj",
+      "bytes": 9330415,
+      "sha256": "80faa18897d2829ce9686167f9986b4bca4b7c852b5700bd24e065640afaf1e7"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-10M.obj",
+      "bytes": 3964525,
+      "sha256": "868166c9c82ec0799c08feb3d6bc00676ce1913520faf17756189d2c8df996e3"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-10MC.obj",
+      "bytes": 4150265,
+      "sha256": "8c897a27d9a2a80fc6cc43d89d210ba976f334acff995c4ba403e92389f94fc6"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-18HD.obj",
+      "bytes": 4175900,
+      "sha256": "6c117b5b68226fe490c07fc8404a32804d9aa078eb8e7537ac4fe376d3caf0ae"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-18HD2.obj",
+      "bytes": 4173623,
+      "sha256": "b8ffc17ae2a413faaa08bfeb813d632d8169299a9840aa6ba3c97cc0e3efeae0"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-18M.obj",
+      "bytes": 6620982,
+      "sha256": "1c4d142961d34399c7041bdd16f77e4a20e40656d85f281d5fd2bd08b1063f3c"
+    },
+    {
+      "path": "assets/minecraft/models/ModelTrain_AC-18MC.obj",
+      "bytes": 6956790,
+      "sha256": "a7da5933ad7c1bf9d063767476d7700363dfd6595b0ad13bb265980a7daaca74"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-01HD.json",
+      "bytes": 4716,
+      "sha256": "dc4904104afca51c1e7932a1379700cb7c1f5e939a80e9047b66bb92f1426308"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-01M.json",
+      "bytes": 2679,
+      "sha256": "527e107bf71ef3a97c1ae404d5cf15d88bc840a8edadf96c0464449232a06a4a"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-01MC.json",
+      "bytes": 2683,
+      "sha256": "53881b71480f44ac711e0b5f57ad6d5174e4e59c3a76f14d3d729e2de4ce8572"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-02HD.json",
+      "bytes": 4737,
+      "sha256": "ad105f559403c644aa2aee6343800d3246c16989f0f6d7493c26e9c3a1d0c235"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-02M.json",
+      "bytes": 2679,
+      "sha256": "30f2e6c0de23283d581f073cd75b0871316807800b2894794cd0694abfff178e"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-02MC.json",
+      "bytes": 2681,
+      "sha256": "7c840fa58f84ea1ba39fa23b3387a2809848b18b7efb2058d8d432594ad705f9"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-03HD.json",
+      "bytes": 4535,
+      "sha256": "014bd8e7b4e407a87a76a0313fe364719f4ce3c9d723a33ae990781ea98a2d59"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-03M.json",
+      "bytes": 3124,
+      "sha256": "e62d9799157f6faf66cd76cbcd3c6c484950a8509b8077c3a8356d2cbcb72f1c"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-03MC.json",
+      "bytes": 3127,
+      "sha256": "70ce267c55511d87a7044e1cf1d64d3ecd44284868f6b186fe9c253bf91fc669"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-05HD.json",
+      "bytes": 4687,
+      "sha256": "161715a58c1e136208c392623ef8c5a4be61735bcf2381cb6a71cb70d8f43884"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-05M.json",
+      "bytes": 3279,
+      "sha256": "e1c666c857f45459bd18e22ccfb214f692c6d5ca2bc3da0c1f5773c6678641cb"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-05MC.json",
+      "bytes": 3282,
+      "sha256": "328037e59e258c30ebd115190f3f212a2b1ee24f558e1ad515bb4f96ca51920e"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-09BHD.json",
+      "bytes": 5146,
+      "sha256": "e787d574cadf6374d7b8ddfb9f263afe34e07a03fd63017815c0645cc2835b1c"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-09BM.json",
+      "bytes": 3652,
+      "sha256": "53735900e5aec8b8235d4bebe5708eee66afbc4a41298d4a9ceed842e9d54520"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-09HD.json",
+      "bytes": 5136,
+      "sha256": "57e31756f31695dbfff8659e7455c6ae8d6bd9933d9009722bbc4a398b574c40"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-09M.json",
+      "bytes": 3642,
+      "sha256": "27478ec2c3c0befa52b7c9ef9b1517de5576a4df51b2b51a68e54b699d0bbe0a"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-09MC.json",
+      "bytes": 3646,
+      "sha256": "fa5cb6d5f09511c538f5753e29a56e9d7ed979f9d481c4740fb1e159016a92ca"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-09bMC.json",
+      "bytes": 3655,
+      "sha256": "a53ac1bde44a59c1c5a535ee6a105bc9075e03491bba558167aed06587a50b55"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-10HD.json",
+      "bytes": 10514,
+      "sha256": "1b791bea69494661ce2c91d939df811c9177617a122074e74700fd62dab1c0fa"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-10M.json",
+      "bytes": 3640,
+      "sha256": "a4218c0067e3b1a02cb64bb47081e111d95b30dc334e3a2d7258155f3d7bee0d"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-10MC.json",
+      "bytes": 3644,
+      "sha256": "06b45589ae122bbb0e6af99b074d5b0c290c92c3997ec9b2ec6677db12678683"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-18HD.json",
+      "bytes": 4641,
+      "sha256": "632a781a8ec48750edf5d60633cac92e4ca9eaba0c057e6a876182881d6ba11e"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-18HD2.json",
+      "bytes": 4643,
+      "sha256": "5b93a4a34dab14ac16b41cf6a6e73724bdb35cd35da3a1e2e364b8b017d9b398"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-18M.json",
+      "bytes": 3223,
+      "sha256": "278e8b4ee611d8e85bb2239bf598f1082b044e4e28e64f8c44f3fcefcf282b1d"
+    },
+    {
+      "path": "assets/minecraft/models/json/ModelTrain_AC-18MC.json",
+      "bytes": 3225,
+      "sha256": "1d430c879a7700c4a8da8584001c5d46a6471ff0d6d96018f65fddcadc3d5ce0"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-01/AC-01.png",
+      "bytes": 643470,
+      "sha256": "59b442e413fb9469e4a006f15b63a984f92f3d25580b5c35917f4d0cb54dce15"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-01/AC-01m3.png",
+      "bytes": 360236,
+      "sha256": "4ab13e479c9ab214e87625b37142c8995baef736f43d93655563ac1426cac226"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-02/AC-02.png",
+      "bytes": 455381,
+      "sha256": "29699a2d7a57e3339def067d4e6878d047138ac6bed8b4694c05f907944ac2cb"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-02/AC-02m3.png",
+      "bytes": 352967,
+      "sha256": "1b39ae73632512a13b339ed2f362ef59836f21690c492470eb069ba6f622644f"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-05/AC-05.png",
+      "bytes": 764877,
+      "sha256": "66e442f9e5345d5faab14e38c6ae72472e0f2cca70be4e62f1b39f5ea0a03908"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-05/AC-05m3.png",
+      "bytes": 227454,
+      "sha256": "02b2e1dc4f26c146da80437f5b2eea4e96ffeeb9599877d4c3e18c9248f424fa"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-09/AC-09.png",
+      "bytes": 769404,
+      "sha256": "1894ea86b1f829fd094cfe2a433b20641877ff5093325b12f5343e278ca0da5b"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-09/AC-09m3.png",
+      "bytes": 263300,
+      "sha256": "4f2d236a1b77db560bd173d2c75f9cf629266d0f3a09c54dc741cb4477f379d6"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-09B/AC-09B.png",
+      "bytes": 759402,
+      "sha256": "2e6e92273a08d16ba91f54749832f55a2e5221040ccdd0efa69e6fb905ca3a62"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-09B/AC-09Bm3.png",
+      "bytes": 263022,
+      "sha256": "5265b5387a2472c7387ff1f30999a61cc5a1a704cdcb7f79218943039a512929"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-10/AC-10.png",
+      "bytes": 810275,
+      "sha256": "316dd455bae308f8091ccde5d77a7e6df25506ca0cc03475c16c31f51c4f22b4"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-10/AC-10m3.png",
+      "bytes": 262264,
+      "sha256": "a3fe7aa5c21cd6d750ccfc492cf5161010dae8f8c3164820ee0803aaf40850cd"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-18/AC-18.png",
+      "bytes": 788210,
+      "sha256": "b3fdd4efcf205e6c968311c5ae4c4c0f2b0f90a679c8ad2dc68e6765645e35bf"
+    },
+    {
+      "path": "assets/minecraft/textures/train/AC-18/AC-18m3.png",
+      "bytes": 252118,
+      "sha256": "1e8ed0369aea89d9effb8299379c559ca579c7df91424981e8f5c7cd23dbb5e7"
+    },
+    {
+      "path": "readme.txt",
+      "bytes": 1633,
+      "sha256": "cdd19a52284269e2ad05d0b7562552d6f5a34cef04e514743a1f99cfdf8bb980"
+    }
+  ]
+}

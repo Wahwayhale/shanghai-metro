@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "archive": "mtc2轨道1435.3.0重制.mcaddon",
+  "archiveSha256": "7523c784627d9a72e36dfdec5ac560b0f3cdd11886a793a092f6206b8538335a",
+  "author": "一个很普通的铁锭",
+  "resource": "MTC2 1435准轨轨道追加3.0",
+  "permission": "User-provided local development source; public redistribution permission is unconfirmed.",
+  "files": {
+    "R/models/entity/rail_1435wu4.json": "431c629e63a92be48019cd717cb260a9e462e46ebcd26cbf357ed880ce953b18",
+    "R/textures/entity/1435rail1.png": "953b4f1a81f7a23e03752993b6e56619274b1e76ff2912de44284ee8e00cefc7",
+    "R/entity/rail_1435wu4.json": "7a5475d9238b7238d6a72b8a58c23ed660087440b2762224c3806e697b9c53c8",
+    "R/manifest.json": "80c92d22925c00fb3af56d1243f8ddf08d03719850dac33cbdb0e650e94189fe",
+    "R/texts/en_US.lang": "4bdd36f03864cf96af2d7b2bb2b98458e7626d1615de98f265c362fbd7036dff"
+  }
+}

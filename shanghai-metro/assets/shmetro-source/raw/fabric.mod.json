@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "shmetro",
+  "version": "1.19.4-1.0.0",
+  "name": "The Shanghai Wetro Mod",
+  "description": "Provide some decorations in Shanghai Metro for Minecraft Transit Railway.",
+  "authors": [
+    "TKP30",
+    "DF11Z-003A",
+    "MMCJelly"
+  ],
+  "contact": {
+    "homepage": "https://tkp30.top",
+    "sources": "https://github.com/TKP30/The-Shanghai-Wetro-Mod"
+  },
+  "license": "Not Common",
+  "icon": "icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.xhg78999.shmetro.fabric.MainFabric"
+    ],
+    "client": [
+      "com.xhg78999.shmetro.fabric.MainFabricClient"
+    ],
+    "modmenu": [
+      "com.xhg78999.shmetro.fabric.ModMenuApiImpl"
+    ]
+  },
+  "mixins": [
+    "shmetro.mixins.json"
+  ],
+  "depends": {
+    "fabric": "*",
+    "minecraft": "*",
+    "mtr": "*"
+  },
+  "jars": [
+    {
+      "file": "META-INF/jars/mixinextras-fabric-0.2.2.jar"
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "upstream": "Minecraft-Transit-Railway/Minecraft-Transit-Railway",
+  "commit": "2525e231c97a973af6272ff8a125606b64a5ace6",
+  "branchTag": "3.x.x",
+  "compatibility": "Pinned upstream 3.x with Minecraft 1.19.4 support; original addon declares mtr:* rather than an exact installed version",
+  "license": "MIT; original license bytes included",
+  "purpose": "Explicit missing PSD parent-model and texture dependencies; original SHMETRO raw bytes and source manifest remain unchanged",
+  "files": [
+    {
+      "path": "assets/mtr/models/block/psd_glass_left_base.json",
+      "upstreamPath": "common/src/main/resources/assets/mtr/models/block/psd_glass_left_base.json",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/common/src/main/resources/assets/mtr/models/block/psd_glass_left_base.json?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "f22421267810c7b3fbe9e204e9470ef73f28fbcf929e2bb528c9250c7df6956d",
+      "gitBlobSha": "239d1b5ecdd9e5c6e0b261f3f3578277b381d134",
+      "bytes": 506,
+      "base64": "ewoJInBhcmVudCI6ICJibG9jay9ibG9jayIsCgkidGV4dHVyZXMiOiB7CgkJImxpZ2h0IjogIm10cjpibG9jay9wc2Rfc2lkZV9saWdodCIsCgkJInBhcnRpY2xlIjogIm10cjppdGVtL3BzZF9nbGFzc18xIgoJfSwKCSJlbGVtZW50cyI6IFsKCQl7CgkJCSJmcm9tIjogWyAyLCAwLCAwIF0sCgkJCSJ0byI6IFsgNCwgMTYsIDE2IF0sCgkJCSJmYWNlcyI6IHsKCQkJCSJkb3duIjogeyAidGV4dHVyZSI6ICIjYm90dG9tIiwgImN1bGxmYWNlIjogImRvd24iIH0sCgkJCQkidXAiOiB7ICJ0ZXh0dXJlIjogIiN0b3AiLCAiY3VsbGZhY2UiOiAidXAiIH0sCgkJCQkiZWFzdCI6IHsgInV2IjogWyAwLCAwLCAxNiwgMTYgXSwgInRleHR1cmUiOiAiI2Zyb250IiB9LAoJCQkJIndlc3QiOiB7ICJ1diI6IFsgMCwgMCwgMTYsIDE2IF0sICJ0ZXh0dXJlIjogIiNiYWNrIiB9LAoJCQkJInNvdXRoIjogeyAidGV4dHVyZSI6ICIjbGlnaHQiLCAiY3VsbGZhY2UiOiAic291dGgiIH0KCQkJfQoJCX0KCV0KfQo="
+    },
+    {
+      "path": "assets/mtr/models/block/psd_glass_middle_base.json",
+      "upstreamPath": "common/src/main/resources/assets/mtr/models/block/psd_glass_middle_base.json",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/common/src/main/resources/assets/mtr/models/block/psd_glass_middle_base.json?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "267cccdaeeed4130d475203a7811a0d2d71ea8df7976af0310ccc01dc98da746",
+      "gitBlobSha": "be288d8c76b84ec3b6bd7b4b550de99e739b2eff",
+      "bytes": 712,
+      "base64": "ewoJInBhcmVudCI6ICJibG9jay9ibG9jayIsCgkidGV4dHVyZXMiOiB7CgkJInBhcnRpY2xlIjogIm10cjppdGVtL3BzZF9nbGFzc18xIgoJfSwKCSJlbGVtZW50cyI6IFsKCQl7CgkJCSJmcm9tIjogWyAyLCAwLCA4IF0sCgkJCSJ0byI6IFsgNCwgMTYsIDE2IF0sCgkJCSJmYWNlcyI6IHsKCQkJCSJkb3duIjogeyAidGV4dHVyZSI6ICIjYm90dG9tIiwgImN1bGxmYWNlIjogImRvd24iIH0sCgkJCQkidXAiOiB7ICJ0ZXh0dXJlIjogIiN0b3AiLCAiY3VsbGZhY2UiOiAidXAiIH0sCgkJCQkiZWFzdCI6IHsgInV2IjogWyA0LCAwLCAxMiwgMTYgXSwgInRleHR1cmUiOiAiI2Zyb250IiB9LAoJCQkJIndlc3QiOiB7ICJ1diI6IFsgMTIsIDAsIDQsIDE2IF0sICJ0ZXh0dXJlIjogIiNiYWNrIiB9CgkJCX0KCQl9LAoJCXsKCQkJImZyb20iOiBbIDIsIDAsIDAgXSwKCQkJInRvIjogWyA0LCAxNiwgOCBdLAoJCQkiZmFjZXMiOiB7CgkJCQkiZG93biI6IHsgInRleHR1cmUiOiAiI2JvdHRvbSIsICJjdWxsZmFjZSI6ICJkb3duIiB9LAoJCQkJInVwIjogeyAidGV4dHVyZSI6ICIjdG9wIiwgImN1bGxmYWNlIjogInVwIiB9LAoJCQkJImVhc3QiOiB7ICJ1diI6IFsgMTIsIDAsIDQsIDE2IF0sICJ0ZXh0dXJlIjogIiNmcm9udCIgfSwKCQkJCSJ3ZXN0IjogeyAidXYiOiBbIDQsIDAsIDEyLCAxNiBdLCAidGV4dHVyZSI6ICIjYmFjayIgfQoJCQl9CgkJfQoJXQp9Cg=="
+    },
+    {
+      "path": "assets/mtr/models/block/psd_glass_right_base.json",
+      "upstreamPath": "common/src/main/resources/assets/mtr/models/block/psd_glass_right_base.json",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/common/src/main/resources/assets/mtr/models/block/psd_glass_right_base.json?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "583ab147dd4085c2d500a2c444472ca8cebe715120826e7ccd28d5f40d4d7922",
+      "gitBlobSha": "2fda5b1e5d7dbe112bb43ff0ebfdea89b5435264",
+      "bytes": 506,
+      "base64": "ewoJInBhcmVudCI6ICJibG9jay9ibG9jayIsCgkidGV4dHVyZXMiOiB7CgkJImxpZ2h0IjogIm10cjpibG9jay9wc2Rfc2lkZV9saWdodCIsCgkJInBhcnRpY2xlIjogIm10cjppdGVtL3BzZF9nbGFzc18xIgoJfSwKCSJlbGVtZW50cyI6IFsKCQl7CgkJCSJmcm9tIjogWyAyLCAwLCAwIF0sCgkJCSJ0byI6IFsgNCwgMTYsIDE2IF0sCgkJCSJmYWNlcyI6IHsKCQkJCSJkb3duIjogeyAidGV4dHVyZSI6ICIjYm90dG9tIiwgImN1bGxmYWNlIjogImRvd24iIH0sCgkJCQkidXAiOiB7ICJ0ZXh0dXJlIjogIiN0b3AiLCAiY3VsbGZhY2UiOiAidXAiIH0sCgkJCQkiZWFzdCI6IHsgInV2IjogWyAxNiwgMCwgMCwgMTYgXSwgInRleHR1cmUiOiAiI2Zyb250IiB9LAoJCQkJIndlc3QiOiB7ICJ1diI6IFsgMTYsIDAsIDAsIDE2IF0sICJ0ZXh0dXJlIjogIiNiYWNrIiB9LAoJCQkJIm5vcnRoIjogeyAidGV4dHVyZSI6ICIjbGlnaHQiLCAiY3VsbGZhY2UiOiAibm9ydGgiIH0KCQkJfQoJCX0KCV0KfQo="
+    },
+    {
+      "path": "assets/mtr/textures/block/light_on.png",
+      "upstreamPath": "resources/common/normal/assets/mtr/textures/block/light_on.png",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/resources/common/normal/assets/mtr/textures/block/light_on.png?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "561f9d7dd2a40d272be5d9bd205c9c8ae86f734cd0b7f5ca6f2cfd4c8f55f319",
+      "gitBlobSha": "911f6c9a011aa2bc3280c611bdd419e556d6556e",
+      "bytes": 165,
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAOdAAADnQBaySz1gAAAB50RVh0U29mdHdhcmUAQWRvYmUgRmlyZXdvcmtzIENTNS4xqx9I6wAAAB1JREFUOI1j/D+T4T8DBYCJEs2jBowaMGrAYDIAAMTpArd+qG5BAAAAAElFTkSuQmCC"
+    },
+    {
+      "path": "assets/mtr/textures/block/light_off.png",
+      "upstreamPath": "resources/common/normal/assets/mtr/textures/block/light_off.png",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/resources/common/normal/assets/mtr/textures/block/light_off.png?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "2b237f43c035d05e03e3d5899b436db59c13a321ed7bd34ddc950187e0a4185a",
+      "gitBlobSha": "cc46572fb477626b596278f4c031df17322d3b49",
+      "bytes": 165,
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAOdAAADnQBaySz1gAAAB50RVh0U29mdHdhcmUAQWRvYmUgRmlyZXdvcmtzIENTNS4xqx9I6wAAAB1JREFUOI1jnGnM8J+BAsBEieZRA0YNGDVgMBkAAIkuAesVggM3AAAAAElFTkSuQmCC"
+    },
+    {
+      "path": "assets/mtr/textures/block/psd_top.png",
+      "upstreamPath": "resources/common/normal/assets/mtr/textures/block/psd_top.png",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/resources/common/normal/assets/mtr/textures/block/psd_top.png?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "28afab5bc5b671a2df76f0ec12e5d61763cf4f353d39940b9fe77d5a780b2694",
+      "gitBlobSha": "95cb88fe4cbdf96882370b85d14e4a47d17ee789",
+      "bytes": 332,
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAALEgAACxIB0t1+/AAAAB50RVh0U29mdHdhcmUAQWRvYmUgRmlyZXdvcmtzIENTNS4xqx9I6wAAABZ0RVh0Q3JlYXRpb24gVGltZQAwMy8zMS8xNblYJYYAAACiSURBVHic7dlBDcBAEMPAXlX+zA7TFsY81oPAyjdnZuZZ7NUBWgPoAK0BdIDWADpAawAdoDWADtAaQAdoDaADtAbQAVoD6ACtAXSA1gA6QGsAHaA1gA7Q1g/w3Xt1A3V6h5drAB2gNYAO0BpAB2gNoAO0BtABWgPoAK0BdIDWADpAawAdoDWADtAaQAdoDaADtAbQAVoD6ACtAXSA1gA6QPsB4AsK4AOfKX4AAAAASUVORK5CYII="
+    },
+    {
+      "path": "assets/mtr/textures/block/psd_side_light.png",
+      "upstreamPath": "resources/common/normal/assets/mtr/textures/block/psd_side_light.png",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/resources/common/normal/assets/mtr/textures/block/psd_side_light.png?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "f9dfbca4d226446bb58a2d67ebbe6737a2b4c561f5e8e0c777f6c34f7c400b96",
+      "gitBlobSha": "8e1315dffe5f16bcf47e781d239f0eff1f0b7a1e",
+      "bytes": 199,
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAALEgAACxIB0t1+/AAAAB50RVh0U29mdHdhcmUAQWRvYmUgRmlyZXdvcmtzIENTNS4xqx9I6wAAABZ0RVh0Q3JlYXRpb24gVGltZQAwMy8zMS8xNblYJYYAAAAdSURBVDiNYzxz5sx/BgoAEyWaRw0YNWDUgMFkAAD/PwODvI94HwAAAABJRU5ErkJggg=="
+    },
+    {
+      "path": "LICENSE",
+      "upstreamPath": "LICENSE",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/LICENSE?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "4d52d2934d6a874ccbb3ece33566801c6796c86d0c86f1b27989b2710f30644b",
+      "gitBlobSha": "eb50b6cb20ef3615ee196fb0ea443bde1a06b1f7",
+      "bytes": 1068,
+      "base64": "TUlUIExpY2Vuc2UKCkNvcHlyaWdodCAoYykgMjAyMiBKb25hdGhhbiBIbwoKUGVybWlzc2lvbiBpcyBoZXJlYnkgZ3JhbnRlZCwgZnJlZSBvZiBjaGFyZ2UsIHRvIGFueSBwZXJzb24gb2J0YWluaW5nIGEgY29weQpvZiB0aGlzIHNvZnR3YXJlIGFuZCBhc3NvY2lhdGVkIGRvY3VtZW50YXRpb24gZmlsZXMgKHRoZSAiU29mdHdhcmUiKSwgdG8gZGVhbAppbiB0aGUgU29mdHdhcmUgd2l0aG91dCByZXN0cmljdGlvbiwgaW5jbHVkaW5nIHdpdGhvdXQgbGltaXRhdGlvbiB0aGUgcmlnaHRzCnRvIHVzZSwgY29weSwgbW9kaWZ5LCBtZXJnZSwgcHVibGlzaCwgZGlzdHJpYnV0ZSwgc3VibGljZW5zZSwgYW5kL29yIHNlbGwKY29waWVzIG9mIHRoZSBTb2Z0d2FyZSwgYW5kIHRvIHBlcm1pdCBwZXJzb25zIHRvIHdob20gdGhlIFNvZnR3YXJlIGlzCmZ1cm5pc2hlZCB0byBkbyBzbywgc3ViamVjdCB0byB0aGUgZm9sbG93aW5nIGNvbmRpdGlvbnM6CgpUaGUgYWJvdmUgY29weXJpZ2h0IG5vdGljZSBhbmQgdGhpcyBwZXJtaXNzaW9uIG5vdGljZSBzaGFsbCBiZSBpbmNsdWRlZCBpbiBhbGwKY29waWVzIG9yIHN1YnN0YW50aWFsIHBvcnRpb25zIG9mIHRoZSBTb2Z0d2FyZS4KClRIRSBTT0ZUV0FSRSBJUyBQUk9WSURFRCAiQVMgSVMiLCBXSVRIT1VUIFdBUlJBTlRZIE9GIEFOWSBLSU5ELCBFWFBSRVNTIE9SCklNUExJRUQsIElOQ0xVRElORyBCVVQgTk9UIExJTUlURUQgVE8gVEhFIFdBUlJBTlRJRVMgT0YgTUVSQ0hBTlRBQklMSVRZLApGSVRORVNTIEZPUiBBIFBBUlRJQ1VMQVIgUFVSUE9TRSBBTkQgTk9OSU5GUklOR0VNRU5ULiBJTiBOTyBFVkVOVCBTSEFMTCBUSEUKQVVUSE9SUyBPUiBDT1BZUklHSFQgSE9MREVSUyBCRSBMSUFCTEUgRk9SIEFOWSBDTEFJTSwgREFNQUdFUyBPUiBPVEhFUgpMSUFCSUxJVFksIFdIRVRIRVIgSU4gQU4gQUNUSU9OIE9GIENPTlRSQUNULCBUT1JUIE9SIE9USEVSV0lTRSwgQVJJU0lORyBGUk9NLApPVVQgT0YgT1IgSU4gQ09OTkVDVElPTiBXSVRIIFRIRSBTT0ZUV0FSRSBPUiBUSEUgVVNFIE9SIE9USEVSIERFQUxJTkdTIElOIFRIRQpTT0ZUV0FSRS4K"
+    },
+    {
+      "path": "assets/mtr/models/block/psd_top_left_edge.json",
+      "upstreamPath": "common/src/main/resources/assets/mtr/models/block/psd_top_left_edge.json",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/common/src/main/resources/assets/mtr/models/block/psd_top_left_edge.json?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "876630651b9d5b0a6d1e3afb52df3dae97b9e6af91a5d64d1098a40bb29cb8c0",
+      "gitBlobSha": "83eff2acf64191d6adc37c2cb2e7b81dd290a340",
+      "bytes": 102,
+      "base64": "ewoJInBhcmVudCI6ICJtdHI6YmxvY2svcHNkX3RvcF9sZWZ0X2Jhc2UiLAoJInRleHR1cmVzIjogewoJCSJwYXJ0aWNsZSI6ICJtdHI6YmxvY2svcHNkX3RvcF9lZGdlIgoJfQp9"
+    },
+    {
+      "path": "assets/mtr/models/block/psd_top_right_edge.json",
+      "upstreamPath": "common/src/main/resources/assets/mtr/models/block/psd_top_right_edge.json",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/common/src/main/resources/assets/mtr/models/block/psd_top_right_edge.json?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "2bf0701da047902874ec0809b4962c9a34a98b67e8e23ef9aa022b0a0c41a748",
+      "gitBlobSha": "5a37a2512ef8cf6c645e61f3ed35b7059eda934b",
+      "bytes": 103,
+      "base64": "ewoJInBhcmVudCI6ICJtdHI6YmxvY2svcHNkX3RvcF9yaWdodF9iYXNlIiwKCSJ0ZXh0dXJlcyI6IHsKCQkicGFydGljbGUiOiAibXRyOmJsb2NrL3BzZF90b3BfZWRnZSIKCX0KfQ=="
+    },
+    {
+      "path": "assets/mtr/models/block/psd_top_left.json",
+      "upstreamPath": "common/src/main/resources/assets/mtr/models/block/psd_top_left.json",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/common/src/main/resources/assets/mtr/models/block/psd_top_left.json?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "6e57ba24d95459606ed8b9d3d7e6c449b421fc877660ae70eb34026dfd4dc409",
+      "gitBlobSha": "2d4cf1c91e5f5b8b581941ab88bd51a6686a0073",
+      "bytes": 97,
+      "base64": "ewoJInBhcmVudCI6ICJtdHI6YmxvY2svcHNkX3RvcF9sZWZ0X2Jhc2UiLAoJInRleHR1cmVzIjogewoJCSJwYXJ0aWNsZSI6ICJtdHI6YmxvY2svcHNkX3RvcCIKCX0KfQ=="
+    },
+    {
+      "path": "assets/mtr/models/block/psd_top_right.json",
+      "upstreamPath": "common/src/main/resources/assets/mtr/models/block/psd_top_right.json",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/common/src/main/resources/assets/mtr/models/block/psd_top_right.json?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "1d2f328b5ea015b7e3a591aea5c6d8fd0782b2ea6d45bc0b344c2296538c9fed",
+      "gitBlobSha": "bb180586714e6de536b87e209f2464ee95c88174",
+      "bytes": 98,
+      "base64": "ewoJInBhcmVudCI6ICJtdHI6YmxvY2svcHNkX3RvcF9yaWdodF9iYXNlIiwKCSJ0ZXh0dXJlcyI6IHsKCQkicGFydGljbGUiOiAibXRyOmJsb2NrL3BzZF90b3AiCgl9Cn0="
+    },
+    {
+      "path": "assets/mtr/models/block/psd_top_left_base.json",
+      "upstreamPath": "common/src/main/resources/assets/mtr/models/block/psd_top_left_base.json",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/common/src/main/resources/assets/mtr/models/block/psd_top_left_base.json?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "63a96c8e1ece540c040ebe390d7f2d5e6b7a15cdd060ca31e1f0a9bfbae1921e",
+      "gitBlobSha": "478bdeeecd522ceab50df5df0307c94d69c67c8e",
+      "bytes": 1549,
+      "base64": "ewoJInBhcmVudCI6ICJibG9jay9ibG9jayIsCgkiZWxlbWVudHMiOiBbCgkJewoJCQkiX19jb21tZW50IjogIk1haW4gcGFydGljbGUiLAoJCQkiZnJvbSI6IFsgMCwgMSwgOCBdLAoJCQkidG8iOiBbIDYsIDE2LCAxNiBdLAoJCQkiZmFjZXMiOiB7CgkJCQkidXAiOiB7ICJ1diI6IFsgMiwgMiwgMywgMyBdLCAidGV4dHVyZSI6ICIjcGFydGljbGUiLCAiY3VsbGZhY2UiOiAidXAiIH0sCgkJCQkiZWFzdCI6IHsgInV2IjogWyAwLCAwLCAxNiwgMTUgXSwgInRleHR1cmUiOiAiI3BhcnRpY2xlIiB9LAoJCQkJIndlc3QiOiB7ICJ1diI6IFsgMTYsIDAsIDAsIDE1IF0sICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIsICJjdWxsZmFjZSI6ICJ3ZXN0IiB9LAoJCQkJIm5vcnRoIjogeyAidGV4dHVyZSI6ICIjcGFydGljbGUiIH0sCgkJCQkic291dGgiOiB7ICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIsICJjdWxsZmFjZSI6ICJzb3V0aCIgfQoJCQl9CgkJfSwKCQl7CgkJCSJfX2NvbW1lbnQiOiAiQm90dG9tIHBhcnQiLAoJCQkiZnJvbSI6IFsgMCwgMCwgOCBdLAoJCQkidG8iOiBbIDUsIDEsIDE2IF0sCgkJCSJmYWNlcyI6IHsKCQkJCSJkb3duIjogeyAidXYiOiBbIDIsIDIsIDMsIDMgXSwgInRleHR1cmUiOiAiI3BhcnRpY2xlIiB9LAoJCQkJIndlc3QiOiB7ICJ1diI6IFsgMTYsIDE1LCAwLCAxNiBdLCAidGV4dHVyZSI6ICIjcGFydGljbGUiLCAiY3VsbGZhY2UiOiAid2VzdCIgfSwKCQkJCSJub3J0aCI6IHsgInRleHR1cmUiOiAiI3BhcnRpY2xlIiB9LAoJCQkJInNvdXRoIjogeyAidGV4dHVyZSI6ICIjcGFydGljbGUiLCAiY3VsbGZhY2UiOiAic291dGgiIH0KCQkJfQoJCX0sCgkJewoJCQkiX19jb21tZW50IjogIkJvdHRvbSBjdXJ2ZSBsb3dlciIsCgkJCSJmcm9tIjogWyA1LCAwLCA4IF0sCgkJCSJ0byI6IFsgNS43NjU0LCAxLCAxNiBdLAoJCQkicm90YXRpb24iOiB7ICJvcmlnaW4iOiBbIDUsIDAsIDggXSwgImF4aXMiOiAieiIsICJhbmdsZSI6IDIyLjUgfSwKCQkJImZhY2VzIjogewoJCQkJImRvd24iOiB7ICJ1diI6IFsgMiwgMiwgMywgMyBdLCAidGV4dHVyZSI6ICIjcGFydGljbGUiIH0sCgkJCQkibm9ydGgiOiB7ICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIgfSwKCQkJCSJzb3V0aCI6IHsgInRleHR1cmUiOiAiI3BhcnRpY2xlIiwgImN1bGxmYWNlIjogInNvdXRoIiB9CgkJCX0KCQl9LAoJCXsKCQkJIl9fY29tbWVudCI6ICJCb3R0b20gY3VydmUgdXBwZXIiLAoJCQkiZnJvbSI6IFsgNSwgMC4yMzQ2LCA4IF0sCgkJCSJ0byI6IFsgNiwgMSwgMTYgXSwKCQkJInJvdGF0aW9uIjogeyAib3JpZ2luIjogWyA2LCAxLCA4IF0sICJheGlzIjogInoiLCAiYW5nbGUiOiAtMjIuNSB9LAoJCQkiZmFjZXMiOiB7CgkJCQkiZWFzdCI6IHsgInV2IjogWyAwLCAxNSwgMTYsIDE1LjUgXSwgInRleHR1cmUiOiAiI3BhcnRpY2xlIiB9LAoJCQkJIm5vcnRoIjogeyAidGV4dHVyZSI6ICIjcGFydGljbGUiIH0sCgkJCQkic291dGgiOiB7ICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIsICJjdWxsZmFjZSI6ICJzb3V0aCIgfQoJCQl9CgkJfQoJXQp9Cg=="
+    },
+    {
+      "path": "assets/mtr/models/block/psd_top_right_base.json",
+      "upstreamPath": "common/src/main/resources/assets/mtr/models/block/psd_top_right_base.json",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/common/src/main/resources/assets/mtr/models/block/psd_top_right_base.json?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "59986452a29e246e446d9c382ea7b251f998f6f9b83a051731c78ada75c95bcc",
+      "gitBlobSha": "218dd52ba3aa0eff68732847225350200134700a",
+      "bytes": 1545,
+      "base64": "ewoJInBhcmVudCI6ICJibG9jay9ibG9jayIsCgkiZWxlbWVudHMiOiBbCgkJewoJCQkiX19jb21tZW50IjogIk1haW4gcGFydGljbGUiLAoJCQkiZnJvbSI6IFsgMCwgMSwgMCBdLAoJCQkidG8iOiBbIDYsIDE2LCA4IF0sCgkJCSJmYWNlcyI6IHsKCQkJCSJ1cCI6IHsgInV2IjogWyAyLCAyLCAzLCAzIF0sICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIsICJjdWxsZmFjZSI6ICJ1cCIgfSwKCQkJCSJlYXN0IjogeyAidXYiOiBbIDE2LCAwLCAwLCAxNSBdLCAidGV4dHVyZSI6ICIjcGFydGljbGUiIH0sCgkJCQkid2VzdCI6IHsgInV2IjogWyAwLCAwLCAxNiwgMTUgXSwgInRleHR1cmUiOiAiI3BhcnRpY2xlIiwgImN1bGxmYWNlIjogIndlc3QiIH0sCgkJCQkibm9ydGgiOiB7ICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIsICJjdWxsZmFjZSI6ICJub3J0aCIgfSwKCQkJCSJzb3V0aCI6IHsgInRleHR1cmUiOiAiI3BhcnRpY2xlIiB9CgkJCX0KCQl9LAoJCXsKCQkJIl9fY29tbWVudCI6ICJCb3R0b20gcGFydCIsCgkJCSJmcm9tIjogWyAwLCAwLCAwIF0sCgkJCSJ0byI6IFsgNSwgMSwgOCBdLAoJCQkiZmFjZXMiOiB7CgkJCQkiZG93biI6IHsgInV2IjogWyAyLCAyLCAzLCAzIF0sICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIgfSwKCQkJCSJ3ZXN0IjogeyAidXYiOiBbIDAsIDE1LCAxNiwgMTYgXSwgInRleHR1cmUiOiAiI3BhcnRpY2xlIiwgImN1bGxmYWNlIjogIndlc3QiIH0sCgkJCQkibm9ydGgiOiB7ICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIsICJjdWxsZmFjZSI6ICJub3J0aCIgfSwKCQkJCSJzb3V0aCI6IHsgInRleHR1cmUiOiAiI3BhcnRpY2xlIiB9CgkJCX0KCQl9LAoJCXsKCQkJIl9fY29tbWVudCI6ICJCb3R0b20gY3VydmUgbG93ZXIiLAoJCQkiZnJvbSI6IFsgNSwgMCwgMCBdLAoJCQkidG8iOiBbIDUuNzY1NCwgMSwgOCBdLAoJCQkicm90YXRpb24iOiB7ICJvcmlnaW4iOiBbIDUsIDAsIDggXSwgImF4aXMiOiAieiIsICJhbmdsZSI6IDIyLjUgfSwKCQkJImZhY2VzIjogewoJCQkJImRvd24iOiB7ICJ1diI6IFsgMiwgMiwgMywgMyBdLCAidGV4dHVyZSI6ICIjcGFydGljbGUiIH0sCgkJCQkibm9ydGgiOiB7ICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIsICJjdWxsZmFjZSI6ICJub3J0aCIgfSwKCQkJCSJzb3V0aCI6IHsgInRleHR1cmUiOiAiI3BhcnRpY2xlIiB9CgkJCX0KCQl9LAoJCXsKCQkJIl9fY29tbWVudCI6ICJCb3R0b20gY3VydmUgdXBwZXIiLAoJCQkiZnJvbSI6IFsgNSwgMC4yMzQ2LCAwIF0sCgkJCSJ0byI6IFsgNiwgMSwgOCBdLAoJCQkicm90YXRpb24iOiB7ICJvcmlnaW4iOiBbIDYsIDEsIDggXSwgImF4aXMiOiAieiIsICJhbmdsZSI6IC0yMi41IH0sCgkJCSJmYWNlcyI6IHsKCQkJCSJlYXN0IjogeyAidXYiOiBbIDE2LCAxNSwgMCwgMTUuNSBdLCAidGV4dHVyZSI6ICIjcGFydGljbGUiIH0sCgkJCQkibm9ydGgiOiB7ICJ0ZXh0dXJlIjogIiNwYXJ0aWNsZSIsICJjdWxsZmFjZSI6ICJub3J0aCIgfSwKCQkJCSJzb3V0aCI6IHsgInRleHR1cmUiOiAiI3BhcnRpY2xlIiB9CgkJCX0KCQl9CgldCn0K"
+    },
+    {
+      "path": "assets/mtr/textures/block/psd_top_edge.png",
+      "upstreamPath": "resources/common/normal/assets/mtr/textures/block/psd_top_edge.png",
+      "url": "https://api.github.com/repos/Minecraft-Transit-Railway/Minecraft-Transit-Railway/contents/resources/common/normal/assets/mtr/textures/block/psd_top_edge.png?ref=2525e231c97a973af6272ff8a125606b64a5ace6",
+      "sha256": "2e1dc89cfb10ee2a240387a24c6845acb63a3aaf3f1c182d35f178c9f9b6644b",
+      "gitBlobSha": "e59d6fc1b379a88665c92c00c13d4c6fb8c0f6a6",
+      "bytes": 341,
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAALEgAACxIB0t1+/AAAAB50RVh0U29mdHdhcmUAQWRvYmUgRmlyZXdvcmtzIENTNS4xqx9I6wAAABZ0RVh0Q3JlYXRpb24gVGltZQAwMy8zMS8xNblYJYYAAACrSURBVHic7dlBEcMwEATBs8uMxJ+BhCmB0Q9NI5ja7z57799aa2716gCtAXSA1gA6QGsAHaA1gA7QGkAHaA2gA7QG0AFaA+gArQF0gNYAOkBrAB2gNYAO0BpAB2jXD/DNzJxzdAfzzcz0Dl+sAXSA1gA6QGsAHaA1gA7QGkAHaA2gA7QG0AFaA+gArQF0gNYAOkBrAB2gNYAO0BpAB2gNoAO0BtABWgPoAO0PoO4HgMDfCYkAAAAASUVORK5CYII="
+    }
+  ]
+}

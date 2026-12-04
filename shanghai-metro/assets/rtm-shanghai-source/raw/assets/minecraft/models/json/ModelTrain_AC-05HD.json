@@ -1,0 +1,219 @@
+{
+  "trainName": "AC-05HD",
+  "trainType": "EC",
+
+  "trainModel2": {
+      "modelFile": "ModelTrain_AC-05HD.obj",
+      "textures": [["default","textures/train/AC-05/AC-05.png","Light,AlphaBlend"]]
+  },
+  "bogieModel3": [
+			{
+      		"modelFile": "ModelBogie_AC-01.obj",
+      		"textures": [["default", "textures/train/AC-01/AC-01.png"]]
+  		},
+			{
+      		"modelFile": "ModelBogie_AC-01.obj",
+      		"textures": [["default", "textures/train/AC-01/AC-01.png"]]
+  		}
+	],
+
+  "buttonTexture": "textures/train/AC-05/button_AC-05HD.png",
+	"sound_Stop": "sound_ac-01:train.ac-01_air",
+ 	"sound_BrakeRelease": "sound_ac-01:train.ac-01_airbrake",
+ 	"sound_BrakeRelease2": "sound_ac-01:train.ac-01_airbrake",
+  	"sound_DoorOpen": "sound_ac-01:train.ac-01_dooropen",
+  	"sound_DoorClose": "sound_ac-01:train.ac-01_doorclose",
+  	"sound_Horn": "sound_ac-01:train.ac-01_horn",
+  	"soundScriptPath": "scripts/sound_ac-01.js",
+  "rollsignTexture": "textures/train/AC-05/AC-05m3.png",
+  "rollsignNames": ["InRing","OutRing","none","none","none","none","none","none","Duel","TestRun"],
+  "rollsigns": [
+    {
+      "uv": [0.68, 1.0, 0.0, 1.0],
+      "pos": [[[1.2, 2.12, 9.42], [1.2, 1.95, 9.42], [0.53, 1.95, 9.42], [0.53, 2.12, 9.42]]
+		],
+      "doAnimation": false,
+    	"disableLighting": true
+    },
+     {
+      "uv": [0.0, 0.63, 0.0, 1.0],
+      "pos": [[[0.33, 2.41, -8.15], [0.33, 2.28, -8.15], [-0.33, 2.28, -8.15], [-0.33, 2.41, -8.15]],[[-0.33, 2.41, 7.60], [-0.33, 2.28, 7.60], [0.33, 2.28, 7.60], [0.33, 2.41, 7.60]]
+		],
+      "doAnimation": false,
+    	"disableLighting": true
+    }
+  ],
+  "seatPos": [
+	[12, 0, 95, 2], 
+	[12, 0, 75, 2],
+	[12, 0, 42, 2],
+	[12, 0, 22, 2],
+	[12, 0, -90, 2], 
+	[12, 0, -70, 2],
+	[12, 0, -35, 2],
+	[12, 0, -15, 2],
+	[-12, 0, 95, 2], 
+	[-12, 0, 75, 2],
+	[-12, 0, 42, 2],
+	[-12, 0, 22, 2],
+	[-12, 0, -90, 2], 
+	[-12, 0, -70, 2],
+	[-12, 0, -35, 2],
+	[-12, 0, -15, 2]
+	],
+  "playerPos": [
+    [
+      -0.8, 0.25, 8.7
+    ],
+    [
+      -0.8, 0.22, -8.5
+    ]
+  ],
+  "bogiePos": [
+    [
+      0.0,
+      0.0,
+      6.2
+    ],
+    [
+      0.0,
+      0.0,
+      -6.1
+    ]
+  ],
+
+	"door_left": [
+	  {
+          "objects": ["LCDL"],
+          "pos": [0.0, 0.0, 0.0],
+          "transform": [
+              [0.01, 0.0, 0.0]
+          ],
+          "childParts": []
+      },
+      {
+          "objects": ["door_LF"],
+          "pos": [0.0, 0.0, 0.0],
+          "transform": [
+              [-0.05, 0.0, 0.5]
+          ],
+          "childParts": []
+      },
+      {
+          "objects": ["door_LB"],
+          "pos": [0.0, 0.0, 0.0],
+          "transform": [
+              [-0.05, 0.0, -0.5]
+          ],
+          "childParts": []
+      }
+  ],
+
+  "door_right": [
+	 {
+          "objects": ["LCDR"],
+          "pos": [0.0, 0.0, 0.0],
+          "transform": [
+              [-0.01, 0.0, 0.0]
+          ],
+          "childParts": []
+      },
+      {
+          "objects": ["door_RF"],
+          "pos": [0.0, 0.0, 0.0],
+          "transform": [
+              [0.05, 0.0, 0.5]
+          ],
+          "childParts": []
+      },
+      {
+          "objects": ["door_RB"],
+          "pos": [-0.1, 0.0, 0.0],
+          "transform": [
+              [0.05, 0.0, -0.5]
+          ],
+          "childParts": []
+      }
+  ],
+	"accelerateion": 0.0017,
+  	"maxSpeed": [0.40, 0.84, 1.08, 1.39, 1.67],
+  	"rolling": 0.4,
+
+	 "headLights":[
+        {
+            "type":0,
+            "color":14677759,
+            "pos":[
+                1.19,
+                0.7,
+                9.8
+            ],
+            "r":0.5
+        },
+        {
+            "type":0,
+            "color":14677759,
+            "pos":[
+                -1.19,
+                0.7,
+                9.8
+            ],
+            "r":0.5
+        },
+        {
+            "type":1,
+            "color":14677759,
+            "pos":[
+                1.19,
+                0.7,
+                9.8
+            ],
+            "r":1.25
+        },
+        {
+            "type":1,
+            "color":14677759,
+            "pos":[
+                -1.19,
+                0.7,
+                9.8
+            ],
+            "r":1.25
+        }
+    ],
+    "tailLights":[
+        {
+            "type":0,
+            "color":16711760,
+            "pos":[
+                0.89,
+                0.62,
+                9.8
+            ],
+            "r":0.4
+        },
+        {
+            "type":0,
+            "color":16711760,
+            "pos":[
+                -0.89,
+                0.62,
+                9.8
+            ],
+            "r":0.4
+        }
+    ],
+	
+	"interiorLights": [
+		{
+			"pos": [0.0, 2.5, 9.0]
+		},
+		{
+			"pos": [0.0, 2.5, -9.0]
+		}
+	],
+
+	"trainDistance":9.0,
+  	"doCulling": true,
+	"smoothing": true
+}

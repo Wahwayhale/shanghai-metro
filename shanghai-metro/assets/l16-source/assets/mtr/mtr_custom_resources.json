@@ -1,0 +1,58 @@
+{
+    "custom_trains": {
+        "16a02_n": {
+            "base_train_type": "base_24_2",
+            "name": "[LCD] 上海地铁16号线-16A02抹茶二世-普通车",
+            "description": "恭喜你发现宝藏[doge](logo是倒的屑抹二),车号16052,班次类型为普通车,必须是6节编组！(ps:16052是上海地铁第6000节车厢仪式用车)",
+            "color": "8ed1c0",
+            "door_animation_type": "PLUG_FAST",
+            "render_door_overlay": false,
+            "speed_sound_count": 27,
+            "speed_sound_base_id": "16a02",
+            "door_sound_base_id": "ac19",
+            "script_texts": [ "include(Resources.id(\"mtrsteamloco:scripts/display_helper.js\"));", 
+                "var slotCfg = JSON.parse(Resources.readString(Resources.id(\"mtr:16a02/slots.json\")));",
+                "var dhBase = new DisplayHelper(slotCfg);" ],
+            "script_files": [ "mtr:shlcd/main.js" ],
+            "texture_id": "mtr:16a02/16a02_n",
+            "model": "mtr:16a02/16a02.bbmodel",
+            "model_properties": "mtr:16a02/16a02.json"
+        },
+        "16a02_e": {
+            "base_train_type": "base_24_2",
+            "name": "[LCD] 上海地铁16号线-16A02抹茶二世-大站车",
+            "description": "车号16048,班次类型为大站车,为16号线二期车辆首列交付列车,必须是6节编组！",
+            "color": "8ed1c0",
+            "door_animation_type": "PLUG_FAST",
+            "render_door_overlay": false,
+            "speed_sound_count": 27,
+            "speed_sound_base_id": "16a02",
+            "door_sound_base_id": "ac19",
+            "script_texts": [ "include(Resources.id(\"mtrsteamloco:scripts/display_helper.js\"));", 
+                "var slotCfg = JSON.parse(Resources.readString(Resources.id(\"mtr:16a02/slots.json\")));",
+                "var dhBase = new DisplayHelper(slotCfg);" ],
+            "script_files": [ "mtr:shlcd/main.js" ],
+            "texture_id": "mtr:16a02/16a02_e",
+            "model": "mtr:16a02/16a02.bbmodel",
+            "model_properties": "mtr:16a02/16a02.json"
+        },
+        "16a02_d": {
+            "base_train_type": "base_24_2",
+            "name": "[LCD] 上海地铁16号线-16A02抹茶二世-直达车",
+            "description": "车号16055,班次类型为直达车,必须是6节编组！",
+            "color": "8ed1c0",
+            "door_animation_type": "PLUG_FAST",
+            "render_door_overlay": false,
+            "speed_sound_count": 27,
+            "speed_sound_base_id": "16a02",
+            "door_sound_base_id": "ac19",
+            "script_texts": [ "include(Resources.id(\"mtrsteamloco:scripts/display_helper.js\"));", 
+                "var slotCfg = JSON.parse(Resources.readString(Resources.id(\"mtr:16a02/slots.json\")));",
+                "var dhBase = new DisplayHelper(slotCfg);" ],
+            "script_files": [ "mtr:shlcd/main.js" ],
+            "texture_id": "mtr:16a02/16a02_d",
+            "model": "mtr:16a02/16a02.bbmodel",
+            "model_properties": "mtr:16a02/16a02.json"
+        }
+    }
+}

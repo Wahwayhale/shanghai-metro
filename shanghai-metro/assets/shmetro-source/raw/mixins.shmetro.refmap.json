@@ -1,0 +1,28 @@
+{
+  "mappings": {
+    "com/xhg78999/shmetro/mixin/MTRSignMixin": {
+      "Lmtr/client/IDrawing;drawStringWithFont(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/gui/Font;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Ljava/lang/String;Lmtr/data/IGui$HorizontalAlignment;Lmtr/data/IGui$VerticalAlignment;FFFFFIZILmtr/client/IDrawing$DrawingCallback;)V": "Lmtr/client/IDrawing;drawStringWithFont(Lnet/minecraft/class_4587;Lnet/minecraft/class_327;Lnet/minecraft/class_4597$class_4598;Ljava/lang/String;Lmtr/data/IGui$HorizontalAlignment;Lmtr/data/IGui$VerticalAlignment;FFFFFIZILmtr/client/IDrawing$DrawingCallback;)V",
+      "Lmtr/render/RenderRailwaySign$DrawTexture;drawTexture(Lnet/minecraft/resources/ResourceLocation;FFFZ)V": "Lmtr/render/RenderRailwaySign$DrawTexture;drawTexture(Lnet/minecraft/class_2960;FFFZ)V",
+      "drawSign(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lmtr/render/StoredMatrixTransformations;Lnet/minecraft/client/gui/Font;Lnet/minecraft/core/BlockPos;Ljava/lang/String;FFFFFLjava/util/Set;Lnet/minecraft/core/Direction;ILmtr/render/RenderRailwaySign$DrawTexture;)V": "Lmtr/render/RenderRailwaySign;drawSign(Lnet/minecraft/class_4587;Lnet/minecraft/class_4597;Lmtr/render/StoredMatrixTransformations;Lnet/minecraft/class_327;Lnet/minecraft/class_2338;Ljava/lang/String;FFFFFLjava/util/Set;Lnet/minecraft/class_2350;ILmtr/render/RenderRailwaySign$DrawTexture;)V"
+    },
+    "com/xhg78999/shmetro/mixin/StitchTextureSizeFixMixin": {
+      "_getTexImage(IIIIJ)V": "Lcom/mojang/blaze3d/platform/GlStateManager;_getTexImage(IIIIJ)V",
+      "_texImage2D(IIIIIIIILjava/nio/IntBuffer;)V": "Lcom/mojang/blaze3d/platform/GlStateManager;_texImage2D(IIIIIIIILjava/nio/IntBuffer;)V",
+      "_texSubImage2D(IIIIIIIIJ)V": "Lcom/mojang/blaze3d/platform/GlStateManager;_texSubImage2D(IIIIIIIIJ)V"
+    }
+  },
+  "data": {
+    "named:intermediary": {
+      "com/xhg78999/shmetro/mixin/MTRSignMixin": {
+        "Lmtr/client/IDrawing;drawStringWithFont(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/gui/Font;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Ljava/lang/String;Lmtr/data/IGui$HorizontalAlignment;Lmtr/data/IGui$VerticalAlignment;FFFFFIZILmtr/client/IDrawing$DrawingCallback;)V": "Lmtr/client/IDrawing;drawStringWithFont(Lnet/minecraft/class_4587;Lnet/minecraft/class_327;Lnet/minecraft/class_4597$class_4598;Ljava/lang/String;Lmtr/data/IGui$HorizontalAlignment;Lmtr/data/IGui$VerticalAlignment;FFFFFIZILmtr/client/IDrawing$DrawingCallback;)V",
+        "Lmtr/render/RenderRailwaySign$DrawTexture;drawTexture(Lnet/minecraft/resources/ResourceLocation;FFFZ)V": "Lmtr/render/RenderRailwaySign$DrawTexture;drawTexture(Lnet/minecraft/class_2960;FFFZ)V",
+        "drawSign(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lmtr/render/StoredMatrixTransformations;Lnet/minecraft/client/gui/Font;Lnet/minecraft/core/BlockPos;Ljava/lang/String;FFFFFLjava/util/Set;Lnet/minecraft/core/Direction;ILmtr/render/RenderRailwaySign$DrawTexture;)V": "Lmtr/render/RenderRailwaySign;drawSign(Lnet/minecraft/class_4587;Lnet/minecraft/class_4597;Lmtr/render/StoredMatrixTransformations;Lnet/minecraft/class_327;Lnet/minecraft/class_2338;Ljava/lang/String;FFFFFLjava/util/Set;Lnet/minecraft/class_2350;ILmtr/render/RenderRailwaySign$DrawTexture;)V"
+      },
+      "com/xhg78999/shmetro/mixin/StitchTextureSizeFixMixin": {
+        "_getTexImage(IIIIJ)V": "Lcom/mojang/blaze3d/platform/GlStateManager;_getTexImage(IIIIJ)V",
+        "_texImage2D(IIIIIIIILjava/nio/IntBuffer;)V": "Lcom/mojang/blaze3d/platform/GlStateManager;_texImage2D(IIIIIIIILjava/nio/IntBuffer;)V",
+        "_texSubImage2D(IIIIIIIIJ)V": "Lcom/mojang/blaze3d/platform/GlStateManager;_texSubImage2D(IIIIIIIIJ)V"
+      }
+    }
+  }
+}

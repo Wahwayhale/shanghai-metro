@@ -1,0 +1,398 @@
+{
+  "format": 1,
+  "source": "shLCD-16A02-16号线",
+  "policy": "Original bytes; all supplied files retained. Only bundled font licenses were supplied; no train-model license was included.",
+  "treeSha256": "7dea7bc44b94ccb0ea70823c17c3edbb9f3e1877dcc493a2d1c05b238781e60c",
+  "files": [
+    {
+      "path": "assets/mtr/16a02/16a02_d.png",
+      "bytes": 274817,
+      "sha256": "5b617b542b38084f68e6be4ae50440fb8c828a682c30e717276a98ed1c9e4ec2"
+    },
+    {
+      "path": "assets/mtr/16a02/16a02_e.png",
+      "bytes": 274760,
+      "sha256": "5f45b12e6eea9d579caeafbb20560e6c676e77eaa9ad5a3c0e188b028c6fa8a5"
+    },
+    {
+      "path": "assets/mtr/16a02/16a02_n.png",
+      "bytes": 274881,
+      "sha256": "e1dd44dec07cbe47e18f3a759f3f22d74102a7833b92a8a2f189620af64bc75d"
+    },
+    {
+      "path": "assets/mtr/16a02/16a02.bbmodel",
+      "bytes": 1394423,
+      "sha256": "7cb677535b6146d1b73b6fcdb962705b8fbe02bf2e8aaccd0d45d0098ccb9860"
+    },
+    {
+      "path": "assets/mtr/16a02/16a02.json",
+      "bytes": 68482,
+      "sha256": "e7e999e88889837e113bc84272fa2d13de7533346ebf34a6d449aa74e3da1965"
+    },
+    {
+      "path": "assets/mtr/16a02/slots.json",
+      "bytes": 2617,
+      "sha256": "325f9705c106e6c75993616ca874e36be60514e37bf4c72a41f23745adf77f83"
+    },
+    {
+      "path": "assets/mtr/lang/zh_cn.json",
+      "bytes": 42598,
+      "sha256": "88447e69af21e22d8a228d6bb40c0ba600fa7d4636f0ad65e482d2ab55b3400f"
+    },
+    {
+      "path": "assets/mtr/mtr_custom_resources.json",
+      "bytes": 3118,
+      "sha256": "392f450fd8e27a093ea317aa22211037468d8c5331017491fb482d667a18667b"
+    },
+    {
+      "path": "assets/mtr/shlcd/config.json",
+      "bytes": 401,
+      "sha256": "a923d9dc195cdc65e068e27b47a22e8b4db858d5ec629378d701952ce29474d3"
+    },
+    {
+      "path": "assets/mtr/shlcd/draw.js",
+      "bytes": 37519,
+      "sha256": "a08f44cedd5724ac515c95a973fe3a025af13347e1f126a499f1b95a95c68f20"
+    },
+    {
+      "path": "assets/mtr/shlcd/font_util.js",
+      "bytes": 4521,
+      "sha256": "b6e2cf8d258364fc525c02d90eb78cbb0012977f883b1dd68b67334920d93d14"
+    },
+    {
+      "path": "assets/mtr/shlcd/fonts/roboto/LICENSE.txt",
+      "bytes": 11560,
+      "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"
+    },
+    {
+      "path": "assets/mtr/shlcd/fonts/roboto/roboto-bold.ttf",
+      "bytes": 167336,
+      "sha256": "ec685a46105296fe46c8744da4a11cf8118ba6c11271941766f7a546df6aa7c7"
+    },
+    {
+      "path": "assets/mtr/shlcd/fonts/roboto/roboto-regular.ttf",
+      "bytes": 168260,
+      "sha256": "4e147ab64b9fdf6d89d01f6b8c3ca0b3cddc59d608a8e2218f9a2504b5c98e14"
+    },
+    {
+      "path": "assets/mtr/shlcd/fonts/source-han-sans-cn/LICENSE.txt",
+      "bytes": 4463,
+      "sha256": "f55c2d43dd905011515f5e46ba78d180027e314ef8ccaaf53a9e88fe316767cd"
+    },
+    {
+      "path": "assets/mtr/shlcd/fonts/source-han-sans-cn/source-han-sans-cn-bold.otf",
+      "bytes": 8543504,
+      "sha256": "997dd673efde3a7cc7410da3ccde2a729f26dc9e1a81ad659a2d6666d36b7974"
+    },
+    {
+      "path": "assets/mtr/shlcd/fonts/source-han-sans-cn/source-han-sans-cn-regular.otf",
+      "bytes": 8331636,
+      "sha256": "c0aa89a70f92a820ff95490fea6d472cd19621a71c9a748a4950eb2eafe6438e"
+    },
+    {
+      "path": "assets/mtr/shlcd/js_util.js",
+      "bytes": 3044,
+      "sha256": "850878292a25dfee05cf7c5d646a21aecb5555a21947e8183aead36832cf5019"
+    },
+    {
+      "path": "assets/mtr/shlcd/lang.js",
+      "bytes": 1623,
+      "sha256": "20c9bd5aba44437b970d72b69d12ddc88de0b25cacbf52312db4e39716751d2c"
+    },
+    {
+      "path": "assets/mtr/shlcd/main.js",
+      "bytes": 6893,
+      "sha256": "adeadd4d9cb16882706d2edc690ca0f483c4fa9b6689e2af8d96e43bcd3d1bb5"
+    },
+    {
+      "path": "assets/mtr/shlcd/mtr_util.js",
+      "bytes": 11988,
+      "sha256": "fbb3958651d2bc6451601dbb350a3da1bf130ed57b035a033ec262c84d932d5f"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_0a.ogg",
+      "bytes": 8385,
+      "sha256": "5a213aabb3633d693186d01b92a882d40387776fc4a087caed9611cf2adb8179"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_0b.ogg",
+      "bytes": 6266,
+      "sha256": "a8cb32cbc1ddd4bf14038b49f15d637e06b8212ac02917089a5628654c5c8bb7"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_0c.ogg",
+      "bytes": 6312,
+      "sha256": "4233fec4ca3aabeca6ffe75b5f261bb3b24cdb8723196e8a78564a9ff9464f04"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_1a.ogg",
+      "bytes": 6334,
+      "sha256": "90c398cdf29f3931b30701e679e2ed0292286c37843618676a72fd4d47d59713"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_1b.ogg",
+      "bytes": 6341,
+      "sha256": "2cdc9701e2a07c7287a624f77fd544189e2f89e0419e2598167693fdd5e37dec"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_1c.ogg",
+      "bytes": 6341,
+      "sha256": "1ce147598047624b7d71333aaee30dd7e550a5232fbdd838057405e77e01987b"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_2a.ogg",
+      "bytes": 6324,
+      "sha256": "e510154fc8a50664ecce100f48b0e32c6e20aa1b82f028bfb815395697f39119"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_2b.ogg",
+      "bytes": 6337,
+      "sha256": "5b8a35f1dd969627d189b0d95249c6158bed20ca86571d1955f8f8ab54ad9fa0"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_2c.ogg",
+      "bytes": 6329,
+      "sha256": "47716d1ee9ffcb520d24d0299c8a09acd56abebca1fbd3432e8810fad3dd6447"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_3a.ogg",
+      "bytes": 6366,
+      "sha256": "6352aa163a194cfa980e076a847b1573cc22581b2a515ce3979ab46690d5c7e7"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_3b.ogg",
+      "bytes": 6367,
+      "sha256": "f6af987c2992eef049c09397bf20142fee734d80fc496170f42f8dcc3e0e5149"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_3c.ogg",
+      "bytes": 6361,
+      "sha256": "87f9c413cc7279828d0c3cd02e8ace7361cd4685c92ff9b1bcda9452593acc3b"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_4a.ogg",
+      "bytes": 6349,
+      "sha256": "9a382fb199ec8781372ca419162dd8768f1897a796f67bd1aa111f21810f74c7"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_4b.ogg",
+      "bytes": 6350,
+      "sha256": "d39475a200fd282742d200a36a9c0db22ed832f716803844c584ce65163c0d57"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_4c.ogg",
+      "bytes": 6374,
+      "sha256": "a2d53fb3dc9a6d97da7f59e12382536fb640ae8ee424810ffec6fb928480b2e8"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_5a.ogg",
+      "bytes": 6360,
+      "sha256": "2c4021487c61e0e2bc16a8720a5c4cbd937aeaad585e4d8597869a19a539fd9d"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_5b.ogg",
+      "bytes": 6358,
+      "sha256": "f1715a04a056b2d2aa52d1232d89f3e050063d0ae02d627665078d05970996c5"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_5c.ogg",
+      "bytes": 6379,
+      "sha256": "e110c1fe84bcf55176e90c1160195a3843c6cc5372e07429554a4918a4b6d712"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_6a.ogg",
+      "bytes": 6329,
+      "sha256": "7eb9a27744b742cab818cbff1205623d44f9e0f8b90063285320a1d863633919"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_6b.ogg",
+      "bytes": 6391,
+      "sha256": "e5f458f91c40719ef72305a368885ef525605b7453e43c90f07f7b3848a0cd67"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_6c.ogg",
+      "bytes": 6382,
+      "sha256": "112afc6952d25a6208d18cc972c6ea7c3e3fb130eb1ac2e11feb068e70fa0a5f"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_7a.ogg",
+      "bytes": 6354,
+      "sha256": "01cd1ce71ff71b61fe3b0141260c633609aef889054454cfdd56c1d3c9c653c0"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_7b.ogg",
+      "bytes": 6385,
+      "sha256": "b6f360271a4034e1b485b83ed8ef51edff7a837744efe15042c31ba2d65ebdbc"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_7c.ogg",
+      "bytes": 6320,
+      "sha256": "d82cd818bde0d800dbf85bae0b4802fb7c3d344c9eed02c5d7bc8971629e1d82"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_8a.ogg",
+      "bytes": 6351,
+      "sha256": "97cad4499e49150e45a7c76a5f26fc72c014515162b3c85b162e70c173b50e51"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_8b.ogg",
+      "bytes": 6279,
+      "sha256": "35ba7be5804d62558a26c3452f6cbafcb715974cb0a83457df783e88c7a74d44"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/acceleration/speed_8c.ogg",
+      "bytes": 6269,
+      "sha256": "27de6a20a3d4fd2757e0a1fa3d550827066589fc7048308e08e6154641cfcf64"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_0a.ogg",
+      "bytes": 6311,
+      "sha256": "303b881b642b100f3db397d995ab3d1f62a6db4cdcdacd5aa2f39c4741dfd7c4"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_0b.ogg",
+      "bytes": 8247,
+      "sha256": "95dabd452b08a3d1a7bd513e293b9ed7c9a499e6a9df1134d1b935e54cab1b97"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_0c.ogg",
+      "bytes": 8289,
+      "sha256": "87e4bc29b34fc111e2569efd3104ed528440e29c89d6e51c295ad4c8a93399e9"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_1a.ogg",
+      "bytes": 8360,
+      "sha256": "e7860d6723a2dc96d7ff9c1e5fe34b01b4dfa47044a8e5ba8fef6bd0395afb01"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_1b.ogg",
+      "bytes": 8361,
+      "sha256": "62c7b1a15c282b8ee77d73d0e842f99b9415956d31d74ea11b168a4b94a6c6dc"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_1c.ogg",
+      "bytes": 8449,
+      "sha256": "6ccb1353ce7ea944477ccd197affdee8dfe3182a869ca0e7b89b4495d4096c68"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_2a.ogg",
+      "bytes": 8429,
+      "sha256": "ff595eeec620858a99c93ca6733e0c6f087908210422cc1fb53f686247ad7b57"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_2b.ogg",
+      "bytes": 8419,
+      "sha256": "a31435f3608b2727c36118883189a55bd45087d41c8874499e4cfeb3df21e5ba"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_2c.ogg",
+      "bytes": 8455,
+      "sha256": "b193dbee55ed1283f2929f9442e92eaeba19fd50212a787ed27448f9771965fb"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_3a.ogg",
+      "bytes": 8439,
+      "sha256": "490fc62da89439fb50171c27b9e7acddcf20892f9305d8187500aba176875b65"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_3b.ogg",
+      "bytes": 8405,
+      "sha256": "30c55855d2013485858b99e5256d34cc845c9bfaec1af7ba5563c21e0b2446e4"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_3c.ogg",
+      "bytes": 8379,
+      "sha256": "1ae40482667c6e0136b6810f8ba557dd308184b3401a47bf85bd6deec2b25484"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_4a.ogg",
+      "bytes": 8373,
+      "sha256": "acf56586aac32181d476012ae27e84513b7aa7f51870b93c6c2a187e266ab3c4"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_4b.ogg",
+      "bytes": 8409,
+      "sha256": "de7db8ed6739b1d5f0cfc249658d09fa47f6147cca8cf3fecc08d8f2d466b4c2"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_4c.ogg",
+      "bytes": 8467,
+      "sha256": "bbdd41820cb57a94c0fa593c3d7f436993e453497fe8e6c9dce0884a3fcc8eff"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_5a.ogg",
+      "bytes": 8428,
+      "sha256": "c15b15128a49144ea672ad42e9838fcc55d733fade9e2d7e80f92b0a62934ae3"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_5b.ogg",
+      "bytes": 8404,
+      "sha256": "e3b30ef0f1311cf25bc1b08ca40a4482df53068e21e1906c4119bdda8b84c316"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_5c.ogg",
+      "bytes": 8457,
+      "sha256": "06a3647b35e9368d0cf5caa701d6cf8a78ada76ffdda2733ce8c68fa66787fc6"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_6a.ogg",
+      "bytes": 8407,
+      "sha256": "1c4bb5ec9326e5faa24df237b9d3b2d0ffe379c21433ccaf4a7a06c8f70af448"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_6b.ogg",
+      "bytes": 8485,
+      "sha256": "b1cd368fd68b0cb8790c24122e2ee194c232f85f2f8f470929bf288ce0855e90"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_6c.ogg",
+      "bytes": 8455,
+      "sha256": "f5e943450308ae9cfe1f962b5cc97077a5120b70af290c947344fa02996c232b"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_7a.ogg",
+      "bytes": 8409,
+      "sha256": "ddba43494420850caac409673598fe7f24bdf6cd5a622678c6371415634bb489"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_7b.ogg",
+      "bytes": 8482,
+      "sha256": "b14746a2a5e7cccf7e6365ab3e12db442745533c91b448e44eb0d2599ae71b55"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_7c.ogg",
+      "bytes": 8370,
+      "sha256": "7eb3cae066eb52780db3da4390455f92ca30f95864c72bd75ebf8a2ae10a4c49"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_8a.ogg",
+      "bytes": 8420,
+      "sha256": "cee05c9f2b04437c4e3938acecc474135198c4dabe797dbe4b06f709bce5fe12"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_8b.ogg",
+      "bytes": 8274,
+      "sha256": "207bb35b1d40191a75b19383833bb1863bc80b52db7d0905c60dbfb252aba5f0"
+    },
+    {
+      "path": "assets/mtr/sounds/16a02/deceleration/speed_8c.ogg",
+      "bytes": 8207,
+      "sha256": "a5649cab7b2e16c05617f5846307eb49f452f25373ebeb0ec9b3431a020cd641"
+    },
+    {
+      "path": "assets/mtr/sounds.json",
+      "bytes": 9031,
+      "sha256": "8bb2f9da1b2e35f8c7720ad2d8ad241a45a43b883b442849af9db3b85f60b959"
+    },
+    {
+      "path": "pack.mcmeta",
+      "bytes": 151,
+      "sha256": "48943eb7f3e906da031b76250ff98e00cb5e14a7b3e4a7e784829b422eef0e96"
+    },
+    {
+      "path": "pack.png",
+      "bytes": 64296,
+      "sha256": "7bcd259e2defceb1f9c711ee9a0b11f3a678d9ff8d13ec3821e95ef62ca2a8de"
+    }
+  ]
+}

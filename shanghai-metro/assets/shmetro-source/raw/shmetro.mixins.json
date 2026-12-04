@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.xhg78999.shmetro.mixin",
+  "plugin": "",
+  "compatibilityLevel": "JAVA_16",
+  "server": [],
+  "client": [
+    "DynamicRefreshMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "refmap": "mixins.shmetro.refmap.json"
+}

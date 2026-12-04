@@ -1,0 +1,4260 @@
+{
+  "schema": 1,
+  "converterSha256": "def5ae1b395e5174609482556cd6b4651b316a8577fe771df711eff2b62122cc",
+  "validatorSha256": "c5d94969cf9bfc4655a77d5620946145e4c85d9da8f4c07bf21b949caf305ca6",
+  "manifestSha256": "b3802ef7193bb38d7ff5ad6846b327b869ff8fb8ea66af2fa9b926d5d687578e",
+  "generatedTextSha256": "926071842735a94e4723bfe4ee4bd6e3c22fee171e83281bc732d1d56d036112",
+  "generatedHash": "ce5a22d21b0ede18ba40059f3701ef74ff8f4488e1690bc1e5f8e494dafa8057",
+  "budgets": {
+    "maxTrianglesPerAsset": 6000,
+    "maxMaterialBatchesPerAsset": 32,
+    "maxTrianglesTotal": 20000,
+    "maxTextures": 64,
+    "maxTexturePixels": 16777216,
+    "maxEmbeddedBytes": 8388608
+  },
+  "stats": {
+    "assets": 69,
+    "excluded": 0,
+    "triangles": 9224,
+    "vertices": 18448,
+    "batches": 137,
+    "textures": 56,
+    "embeddedBytes": 1447795
+  },
+  "exclusions": {
+    "sign_exit": [],
+    "tvm_line1": [
+      {
+        "model": "shmetro:block/ticket_machine_line1",
+        "element": 11,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line1",
+        "element": 11,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line1",
+        "element": 11,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line1",
+        "element": 11,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line1",
+        "element": 12,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line1",
+        "element": 12,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line1",
+        "element": 12,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line1",
+        "element": 12,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "tvm_line2": [
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 7,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 7,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 7,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 7,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 8,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 8,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 8,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 8,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 9,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 9,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 9,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 9,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 10,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 10,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 10,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 10,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 11,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 11,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 11,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 11,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 12,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 12,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 12,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 12,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 17,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 17,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 17,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/ticket_machine_line2",
+        "element": 17,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "tvm_line3": [],
+    "tvm_line4": [],
+    "tvm_line9": [
+      {
+        "model": "shmetro:block/ticket_machine_line9",
+        "element": 15,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "ticket_barrier_closed": [],
+    "security_machine": [
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 11,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 11,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 11,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 11,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 12,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 12,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 12,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 12,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 13,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 13,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 13,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 13,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 14,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 14,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 14,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 14,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 15,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 15,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 15,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 15,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 16,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 16,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 16,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 16,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 17,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 17,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 17,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 17,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 18,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 18,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 18,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 18,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 19,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 19,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 19,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 19,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 20,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 20,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 20,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 20,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 21,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 21,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 21,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 21,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 22,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 22,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 22,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 22,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 23,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 23,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 23,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 23,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 24,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 24,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 24,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 24,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 25,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 25,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 25,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 25,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 26,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 26,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 26,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 26,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 27,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 27,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 27,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 27,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 28,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 28,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 28,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 28,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 29,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 29,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 29,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 29,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 30,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 30,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 30,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 30,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 31,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 31,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 31,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 31,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 32,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 32,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 32,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 32,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 33,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 33,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 33,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 33,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 34,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 34,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 34,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 34,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 35,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 35,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 35,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 35,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 36,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 36,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 36,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 36,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 56,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 56,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 56,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 56,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 57,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 57,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 57,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 57,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 58,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 58,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 58,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 58,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 59,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 59,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 59,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 59,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 60,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 60,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 60,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 60,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 61,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 61,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 61,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 61,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 62,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 62,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 62,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 62,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 63,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 63,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 63,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 63,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 64,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 64,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 64,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 64,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 65,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 65,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 65,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 65,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 66,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 66,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 66,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 66,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 67,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 67,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 67,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 67,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 68,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 68,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 68,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 68,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 69,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 69,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 69,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 69,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 70,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 70,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 70,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 70,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 71,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 71,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 71,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 71,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 72,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 72,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 72,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 72,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 73,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 73,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 73,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 73,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 74,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 74,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 74,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 74,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 75,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 75,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 75,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 75,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 76,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 76,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 76,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 76,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 77,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 77,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 77,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 77,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 78,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 78,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 78,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 78,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 79,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 79,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 79,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 79,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 80,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 80,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 80,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 80,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 81,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 81,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 81,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 81,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 82,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 82,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 82,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 82,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 83,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 83,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 83,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 83,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 84,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 84,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 84,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 84,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 85,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 85,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 85,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 85,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 86,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 86,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 86,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 86,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 87,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 87,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 87,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 87,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 88,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 88,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 88,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 88,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 89,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 89,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 89,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 89,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 90,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 90,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 90,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 90,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 91,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 91,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 91,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 91,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 92,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 92,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 92,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 92,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 93,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 93,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 93,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 93,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 94,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 94,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 94,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 94,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 95,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 95,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 95,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 95,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 96,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 96,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 96,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 96,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 97,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 97,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 97,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 97,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 98,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 98,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 98,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 98,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 99,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 99,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 99,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 99,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 100,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 100,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 100,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 100,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 101,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 101,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 101,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 101,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 102,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 102,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 102,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 102,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 103,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 103,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 103,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 103,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 104,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 104,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 104,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 104,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 105,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 105,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 105,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 105,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 106,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 106,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 106,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 106,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 107,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 107,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 107,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 107,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 108,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 108,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 108,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 108,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 109,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 109,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 109,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 109,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 110,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 110,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 110,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 110,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 111,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 111,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 111,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 111,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 112,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 112,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 112,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 112,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 113,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 113,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 113,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 113,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 114,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 114,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 114,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 114,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 115,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 115,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 115,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 115,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 116,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 116,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 116,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 116,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 117,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 117,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 117,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 117,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 118,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 118,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 118,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 118,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 119,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 119,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 119,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 119,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 120,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 120,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 120,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 120,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 121,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 121,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 121,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 121,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 122,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 122,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 122,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 122,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 123,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 123,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 123,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 123,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 124,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 124,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 124,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 124,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 125,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 125,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 125,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 125,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 126,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 126,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 126,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 126,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 127,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 127,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 127,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 127,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 128,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 128,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 128,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 128,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 129,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 129,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 129,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 129,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 130,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 130,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 130,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 130,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 131,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 131,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 131,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 131,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 132,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 132,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 132,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 132,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 133,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 133,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 133,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 133,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 134,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 134,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 134,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 134,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 135,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 135,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 135,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 135,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 136,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 136,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 136,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 136,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 137,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 137,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 137,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 137,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 138,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 138,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 138,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 138,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 139,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 139,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 139,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 139,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 140,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 140,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 140,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 140,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 141,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 141,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 141,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 141,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 142,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 142,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 142,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 142,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 143,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 143,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 143,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 143,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 144,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 144,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 144,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 144,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 145,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 145,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 145,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 145,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 146,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 146,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 146,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 146,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 147,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 147,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 147,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 147,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 148,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 148,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 148,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 148,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 149,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 149,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 149,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 149,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 150,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 150,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 150,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 150,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 151,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 151,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 151,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/security_check_machine",
+        "element": 151,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "psd_glass_railmap": [],
+    "psd_glass_bottom_single": [],
+    "psd_glass_top_single": [],
+    "psd_erailing_bottom_left": [
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 2,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 2,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 2,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 2,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 5,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 5,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 5,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 5,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 9,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 9,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 9,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 9,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 10,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 10,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 10,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_left",
+        "element": 10,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "psd_erailing_bottom_right": [
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 2,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 2,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 2,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 2,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 7,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 7,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 7,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 7,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 8,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 8,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 8,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 8,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 20,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 20,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 20,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/erailing_glass_bottom_right",
+        "element": 20,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "security_pole_bbmodel": [
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "8b44fe5c-10cb-f21c-4f6b-ef9534b710eb",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "8b44fe5c-10cb-f21c-4f6b-ef9534b710eb",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "8b44fe5c-10cb-f21c-4f6b-ef9534b710eb",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "8b44fe5c-10cb-f21c-4f6b-ef9534b710eb",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "029fd2e3-eda2-bd40-5707-daf52b1f51a1",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "029fd2e3-eda2-bd40-5707-daf52b1f51a1",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "029fd2e3-eda2-bd40-5707-daf52b1f51a1",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "029fd2e3-eda2-bd40-5707-daf52b1f51a1",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "ea6f88b8-0f73-c6d6-154b-a7557eadfe47",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "ea6f88b8-0f73-c6d6-154b-a7557eadfe47",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "ea6f88b8-0f73-c6d6-154b-a7557eadfe47",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "ea6f88b8-0f73-c6d6-154b-a7557eadfe47",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "f60e2e71-14dd-67e5-5ec8-c7b20e3b00bb",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "f60e2e71-14dd-67e5-5ec8-c7b20e3b00bb",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "f60e2e71-14dd-67e5-5ec8-c7b20e3b00bb",
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/security_check_pole.bbmodel",
+        "element": "f60e2e71-14dd-67e5-5ec8-c7b20e3b00bb",
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "sign_shell": [],
+    "surface_wall": [],
+    "surface_floor": [],
+    "gate_2000_side": [],
+    "gate_2010_side": [],
+    "gate_2020_side": [
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "3878f723-cd96-dc34-f9b0-1329ca5dfa43",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "3878f723-cd96-dc34-f9b0-1329ca5dfa43",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "3878f723-cd96-dc34-f9b0-1329ca5dfa43",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "3878f723-cd96-dc34-f9b0-1329ca5dfa43",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "d34a8eb6-35f1-8769-bb42-c16d24903711",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "d34a8eb6-35f1-8769-bb42-c16d24903711",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "d34a8eb6-35f1-8769-bb42-c16d24903711",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "d34a8eb6-35f1-8769-bb42-c16d24903711",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "179b627d-a9c7-6dcc-12ec-0551cb9a72c2",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "179b627d-a9c7-6dcc-12ec-0551cb9a72c2",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "179b627d-a9c7-6dcc-12ec-0551cb9a72c2",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "179b627d-a9c7-6dcc-12ec-0551cb9a72c2",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "cfc5f147-16c0-cbf8-ca7c-f101ff536682",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "cfc5f147-16c0-cbf8-ca7c-f101ff536682",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "cfc5f147-16c0-cbf8-ca7c-f101ff536682",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "cfc5f147-16c0-cbf8-ca7c-f101ff536682",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "b5f915bc-48a6-9199-089c-24445dd66d7f",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "b5f915bc-48a6-9199-089c-24445dd66d7f",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "b5f915bc-48a6-9199-089c-24445dd66d7f",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "b5f915bc-48a6-9199-089c-24445dd66d7f",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "896d9241-8287-fee4-ead4-2231ac79f2ab",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "896d9241-8287-fee4-ead4-2231ac79f2ab",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "896d9241-8287-fee4-ead4-2231ac79f2ab",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "896d9241-8287-fee4-ead4-2231ac79f2ab",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "5df69484-e6c6-1391-f245-fbf26c480d68",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "5df69484-e6c6-1391-f245-fbf26c480d68",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "5df69484-e6c6-1391-f245-fbf26c480d68",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "5df69484-e6c6-1391-f245-fbf26c480d68",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "dddabe54-2912-2e8d-e5d3-a68f1b766ae8",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "dddabe54-2912-2e8d-e5d3-a68f1b766ae8",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "dddabe54-2912-2e8d-e5d3-a68f1b766ae8",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "dddabe54-2912-2e8d-e5d3-a68f1b766ae8",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "12072dab-ec22-3bec-a215-620c02e21207",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "12072dab-ec22-3bec-a215-620c02e21207",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "12072dab-ec22-3bec-a215-620c02e21207",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "12072dab-ec22-3bec-a215-620c02e21207",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "f04cad04-80b5-f000-f344-48a888854ceb",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "f04cad04-80b5-f000-f344-48a888854ceb",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "f04cad04-80b5-f000-f344-48a888854ceb",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "f04cad04-80b5-f000-f344-48a888854ceb",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "26fa93a2-532b-8ec7-f053-e856c30ee275",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "26fa93a2-532b-8ec7-f053-e856c30ee275",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "26fa93a2-532b-8ec7-f053-e856c30ee275",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "26fa93a2-532b-8ec7-f053-e856c30ee275",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "b79b8588-9433-b94f-fb17-658613346270",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "b79b8588-9433-b94f-fb17-658613346270",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "b79b8588-9433-b94f-fb17-658613346270",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "b79b8588-9433-b94f-fb17-658613346270",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "34805ae3-3dc9-f8ea-d660-b7336755a5d9",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "34805ae3-3dc9-f8ea-d660-b7336755a5d9",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "34805ae3-3dc9-f8ea-d660-b7336755a5d9",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "34805ae3-3dc9-f8ea-d660-b7336755a5d9",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "936eae00-0297-c73e-6ec0-bcbbd3ca9179",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "936eae00-0297-c73e-6ec0-bcbbd3ca9179",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "936eae00-0297-c73e-6ec0-bcbbd3ca9179",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "936eae00-0297-c73e-6ec0-bcbbd3ca9179",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "8d28a188-696b-8128-7b44-0b41822767e5",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "8d28a188-696b-8128-7b44-0b41822767e5",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "8d28a188-696b-8128-7b44-0b41822767e5",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "8d28a188-696b-8128-7b44-0b41822767e5",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "53dff25c-1252-d923-3228-5b15a3762cc9",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "53dff25c-1252-d923-3228-5b15a3762cc9",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "53dff25c-1252-d923-3228-5b15a3762cc9",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "53dff25c-1252-d923-3228-5b15a3762cc9",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "f92e709e-4a30-1132-79a5-a4555491fcc2",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "f92e709e-4a30-1132-79a5-a4555491fcc2",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "f92e709e-4a30-1132-79a5-a4555491fcc2",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "f92e709e-4a30-1132-79a5-a4555491fcc2",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "c0abb564-2729-f0f5-ad75-ec4f0ef12c76",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "c0abb564-2729-f0f5-ad75-ec4f0ef12c76",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "c0abb564-2729-f0f5-ad75-ec4f0ef12c76",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "c0abb564-2729-f0f5-ad75-ec4f0ef12c76",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "adadb94a-e982-1f7e-061f-0d0f29cb3a65",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "adadb94a-e982-1f7e-061f-0d0f29cb3a65",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "adadb94a-e982-1f7e-061f-0d0f29cb3a65",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "adadb94a-e982-1f7e-061f-0d0f29cb3a65",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "183c01e7-13f8-ad8f-c4ff-522b55afa4b5",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "183c01e7-13f8-ad8f-c4ff-522b55afa4b5",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "183c01e7-13f8-ad8f-c4ff-522b55afa4b5",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "183c01e7-13f8-ad8f-c4ff-522b55afa4b5",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "e3b9610f-a210-d794-7b2f-3ef3d738cebb",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "e3b9610f-a210-d794-7b2f-3ef3d738cebb",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "e3b9610f-a210-d794-7b2f-3ef3d738cebb",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "e3b9610f-a210-d794-7b2f-3ef3d738cebb",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "325025c0-d989-14be-0268-73ec277333c4",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "325025c0-d989-14be-0268-73ec277333c4",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "325025c0-d989-14be-0268-73ec277333c4",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "325025c0-d989-14be-0268-73ec277333c4",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "4ea60ec5-f93c-0cde-0b95-737de7925982",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "4ea60ec5-f93c-0cde-0b95-737de7925982",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "4ea60ec5-f93c-0cde-0b95-737de7925982",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "4ea60ec5-f93c-0cde-0b95-737de7925982",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "194276c9-6430-597a-4b5c-b3f697f70296",
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "194276c9-6430-597a-4b5c-b3f697f70296",
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "194276c9-6430-597a-4b5c-b3f697f70296",
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "assets/shmetro/models/dynamic/passing_2020_side.bbmodel",
+        "element": "194276c9-6430-597a-4b5c-b3f697f70296",
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "platform_monitor_shell": [
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 3,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 3,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 3,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 3,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 9,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 9,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 9,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 9,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 10,
+        "face": "north",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 10,
+        "face": "south",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 10,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/platform_monitor",
+        "element": 10,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "aed": [
+      {
+        "model": "shmetro:block/aed",
+        "element": 1,
+        "face": "down",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/aed",
+        "element": 1,
+        "face": "up",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/aed",
+        "element": 1,
+        "face": "west",
+        "reason": "mathematically-zero-area"
+      },
+      {
+        "model": "shmetro:block/aed",
+        "element": 1,
+        "face": "east",
+        "reason": "mathematically-zero-area"
+      }
+    ],
+    "psd_door_bottom_left": [],
+    "psd_door_end_bottom_left_1": [],
+    "psd_door_end_bottom_left_2": [],
+    "psd_door_bottom_right": [],
+    "psd_door_end_bottom_right_1": [],
+    "psd_door_end_bottom_right_2": [],
+    "psd_door_top_left": [],
+    "psd_door_end_top_left_1": [],
+    "psd_door_end_top_left_2": [],
+    "psd_door_top_right": [],
+    "psd_door_end_top_right_1": [],
+    "psd_door_end_top_right_2": [],
+    "psd_fixed_bottom_left": [],
+    "psd_fixed_bottom_middle": [],
+    "psd_fixed_bottom_right": [],
+    "psd_fixed_bottom_single": [],
+    "psd_end_bottom_single": [],
+    "psd_end_bottom_left": [],
+    "psd_end_bottom_middle": [],
+    "psd_end_bottom_right": [],
+    "psd_end_bottom_both": [],
+    "psd_end_bottom_left_air": [],
+    "psd_end_bottom_right_air": [],
+    "psd_end_bottom_left_door": [],
+    "psd_end_bottom_right_door": [],
+    "psd_fixed_top_left": [],
+    "psd_fixed_top_middle": [],
+    "psd_fixed_top_right": [],
+    "psd_fixed_top_single": [],
+    "psd_end_top_single": [],
+    "psd_end_top_left": [],
+    "psd_end_top_middle": [],
+    "psd_end_top_right": [],
+    "psd_end_top_both": [],
+    "psd_end_top_left_air": [],
+    "psd_end_top_right_air": [],
+    "psd_end_top_left_door": [],
+    "psd_end_top_right_door": [],
+    "psd_header_source": [],
+    "psd_header_left_end": [],
+    "psd_header_right_end": [],
+    "psd_top_left_end_source": [],
+    "psd_top_right_end_source": [],
+    "psd_door_light_left_on": [],
+    "psd_door_light_left_off": [],
+    "psd_door_light_right_on": [],
+    "psd_door_light_right_off": []
+  },
+  "adaptations": {
+    "gate_2000_side": {
+      "sourceBinding": {
+        "texture": "shmetro:block/passing_2000_entrance_open",
+        "texturePath": "assets/shmetro/textures/block/passing_2000_entrance_open.png",
+        "rendererPath": "com/xhg78999/shmetro/render/RenderSpecialPassing.class",
+        "reason": "Original renderer atlas bound explicitly to texture-less source BB model; static entrance-open art only",
+        "inflate": true
+      },
+      "faceMaterialOverrides": []
+    },
+    "gate_2010_side": {
+      "sourceBinding": {
+        "texture": "shmetro:block/passing_2010_entrance_open",
+        "texturePath": "assets/shmetro/textures/block/passing_2010_entrance_open.png",
+        "rendererPath": "com/xhg78999/shmetro/render/RenderSpecialPassing.class",
+        "reason": "Original renderer atlas bound explicitly to texture-less source BB model; static entrance-open art only",
+        "inflate": true
+      },
+      "faceMaterialOverrides": []
+    },
+    "gate_2020_side": {
+      "sourceBinding": {
+        "texture": "shmetro:block/passing_2020_entrance_open",
+        "texturePath": "assets/shmetro/textures/block/passing_2020_entrance_open.png",
+        "rendererPath": "com/xhg78999/shmetro/render/RenderSpecialPassing.class",
+        "reason": "Original renderer atlas bound explicitly to texture-less source BB model; static entrance-open art only",
+        "inflate": true
+      },
+      "faceMaterialOverrides": []
+    },
+    "platform_monitor_shell": {
+      "sourceBinding": null,
+      "faceMaterialOverrides": [
+        {
+          "model": "shmetro:block/platform_monitor",
+          "element": 2,
+          "face": "north",
+          "material": "project:shmetro-inactive-screen",
+          "reason": "Retain the source monitor housing and screen geometry without displaying the archived static camera image"
+        }
+      ]
+    }
+  }
+}
