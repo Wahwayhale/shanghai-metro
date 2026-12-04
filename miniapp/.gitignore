@@ -1,0 +1,11 @@
+node_modules/
+dist/
+shots/
+public/pa/
+public/assets/pa*.mp3
+public/assets/pa*.js
+public/assets/opus-dec.js
+public/assets/data-*.js
+src/pa-map.generated.json
+src/parts.bundle.js
+index.html

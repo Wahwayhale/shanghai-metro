@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 154 154" width="154" height="154" role="img" aria-label="上海地铁 模拟驾驶">
+  <title>上海地铁 · 模拟驾驶</title>
+  <defs>
+    <linearGradient id="bgG" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1317"/>
+      <stop offset="0.55" stop-color="#112027"/>
+      <stop offset="1" stop-color="#1A2E36"/>
+    </linearGradient>
+    <linearGradient id="ringG" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#FF5159"/>
+      <stop offset="0.55" stop-color="#E4002B"/>
+      <stop offset="1" stop-color="#A80E24"/>
+    </linearGradient>
+    <linearGradient id="bodyG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCE7ED"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="154" height="154" rx="34" fill="url(#bgG)"/>
+  <circle cx="77" cy="70.8" r="48.5" fill="#E4002B" opacity="0.055"/>
+  <circle cx="77" cy="70.8" r="48.5" fill="none" stroke="url(#ringG)" stroke-width="9.6"/>
+
+  <g>
+    <rect x="56.2" y="42.4" width="41.6" height="37" rx="10" fill="url(#bodyG)"/>
+    <rect x="62" y="48.1" width="30" height="14.6" rx="4.2" fill="#0B1317"/>
+    <path d="M66.2 60.1 L75.8 50.1" stroke="#4E6B7C" stroke-width="2.3" stroke-linecap="round" opacity="0.5"/>
+    <circle cx="65.8" cy="71.6" r="2.3" fill="#8CC63F"/>
+    <circle cx="88.2" cy="71.6" r="2.3" fill="#8CC63F"/>
+  </g>
+
+  <g stroke-linecap="round">
+    <path d="M58.5 87 H95.5" stroke="#8CC63F" stroke-width="3.1" opacity="0.95"/>
+    <path d="M63.1 93.2 H90.9" stroke="#7AB52F" stroke-width="3.1" opacity="0.5"/>
+    <path d="M67.8 87 V93.2" stroke="#8CC63F" stroke-width="1.85" opacity="0.7"/>
+    <path d="M77 87 V93.2" stroke="#8CC63F" stroke-width="1.85" opacity="0.7"/>
+    <path d="M86.2 87 V93.2" stroke="#8CC63F" stroke-width="1.85" opacity="0.7"/>
+  </g>
+</svg>

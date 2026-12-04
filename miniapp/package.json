@@ -1,0 +1,58 @@
+{
+  "name": "shanghai-metro-miniapp",
+  "version": "1.5.0",
+  "private": true,
+  "type": "module",
+  "heybox": {
+    "name": "上海地铁模拟驾驶",
+    "desc": "21 条上海地铁运营线路、39 条值乘交路，亲手开一趟车：牵引制动手柄、屏蔽门、CBTC／ATP 信号与停站对标全程手动；还能下车在站台步行、换乘、进车厢就座乘车。Three.js 实时 3D，离线可玩。",
+    "category": "game",
+    "icon": "assets/icon.png",
+    "coverImages": [
+      "assets/cover.png"
+    ],
+    "platforms": [
+      "android",
+      "ios",
+      "ohos",
+      "windows",
+      "macos"
+    ],
+    "permissions": {
+      "storage": {
+        "enabled": true
+      },
+      "cloud_storage": {
+        "enabled": true
+      },
+      "clipboard": {
+        "enabled": true
+      }
+    },
+    "window": {
+      "defaultWidth": 1280,
+      "defaultHeight": 800,
+      "minWidth": 960,
+      "minHeight": 600,
+      "resizable": true
+    },
+    "miniProgramId": "01a21133-02ef-7d5e-ae26-845b32bafce0"
+  },
+  "scripts": {
+    "build:opus": "node scripts/build-opus-decoder.mjs",
+    "build:pa": "node scripts/build-pa-audio.mjs",
+    "sync": "node scripts/build-opus-decoder.mjs && node scripts/build-pa-audio.mjs && node scripts/sync-parts.mjs",
+    "dev": "npm run sync && hb-sdk dev",
+    "build": "npm run sync && hb-sdk build",
+    "hb-sdk": "hb-sdk",
+    "deploy": "hb-sdk remote deploy"
+  },
+  "dependencies": {
+    "@heybox/hb-sdk": "^0.9.9",
+    "three": "0.160.1"
+  },
+  "devDependencies": {
+    "opusscript": "0.1.1",
+    "vite": "^8.0.12"
+  }
+}
