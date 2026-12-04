@@ -16,7 +16,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   p.on('pageerror', e => errs.push(e.message));
   await p.goto(file, { waitUntil: 'load', timeout: 120000 });
   await sleep(2500);
-  await p.evaluate(() => document.querySelectorAll('.route-card')[0].click());
+  /* 夹具固定用 6 号线（通用车壳）。1/2/4/7/9/12/13 号线已换成 RTM 原车壳，
+     其可视座位网格为空、就座由 L065 逻辑载荷守卫拒绝（缺口见 L081），不适用通用内饰断言。 */
+  await p.evaluate(() => {
+    const card = [...document.querySelectorAll('.route-card')].find(c => (c.getAttribute('aria-label') || '').startsWith('6号线'));
+    if (!card) throw new Error('6号线线路卡缺失，无法建立通用车壳夹具');
+    card.click();
+  });
   await sleep(400);
   await p.click('#startBtn'); await sleep(400); await p.click('#brGo');
   for (let i = 0; i < 120; i++) { await sleep(1000); if (await p.evaluate(() => window.__sim.G.mode) === 'driving') break; }
@@ -26,6 +32,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const res = {};
   const fail = [];
   const check = (name, ok, info) => { res[name] = info === undefined ? ok : info; if (!ok) fail.push(name); };
+  const fixture = await p.evaluate(() => { const S = window.__sim; return { route: S.routeDef && S.routeDef.id, lineNo: S.train.line && S.train.line.lineNo, model: S.train.line && S.train.line.model, rtm: !!S.train._rtmProfile }; });
+  check('genericShellFixture', fixture.lineNo === '6' && !fixture.rtm, fixture);
 
   /* 开门停稳后下车 */
   await p.evaluate(() => { const S = window.__sim; S.G.s = S.path.stations[0].stopS; S.G.v = 0; S.G.doorsOpen = true; S.G.doorT = 1; S.G.stopState = 'dwell'; });

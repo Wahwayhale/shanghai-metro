@@ -13,8 +13,11 @@ const { PAGE_URL, CHROME, launchArgs } = require('./testenv');
 
 const out = { passed: false, checks: {} };
 
+let browser;
+let phase = 'launch';
+
 (async () => {
-  const browser = await puppeteer.launch({
+  browser = await puppeteer.launch({
     executablePath: CHROME, headless: 'new', args: launchArgs(),
     defaultViewport: { width: 1280, height: 720 }
   });
@@ -24,10 +27,12 @@ const out = { passed: false, checks: {} };
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
+  phase = 'load';
   await page.goto(PAGE_URL, { waitUntil: 'load', timeout: 120000 });
   await wait(2500);
 
   /* 选一条非环线、非跳停的短线，折返条件成立 */
+  phase = 'select-route';
   const idx = await page.evaluate(() => {
     const R = window.__sim.routes;
     return R.findIndex(r => r.id === 'full1');
@@ -37,6 +42,7 @@ const out = { passed: false, checks: {} };
   await page.evaluate(() => document.getElementById('startBtn').click());
   await wait(300);
   await page.evaluate(() => document.getElementById('brGo').click());
+  phase = 'wait-driving';
   let ok = false;
   for (let k = 0; k < 300; k++) {
     await wait(250);
@@ -47,6 +53,7 @@ const out = { passed: false, checks: {} };
   /* 列车直接置于终到站（合法：这就是值乘结束时的真实位置），
      然后走真实的「结算 → 折返」入口。这样测的是渡线逻辑本身，
      不必先跑完 30 km。 */
+  phase = 'terminal-setup';
   const setup = await page.evaluate(() => {
     const S = window.__sim, G = S.G;
     Math.random = () => 1;
@@ -65,6 +72,7 @@ const out = { passed: false, checks: {} };
   out.checks.arrived = setup;
 
   /* ---- A. 正线通过时横向偏移 ---- */
+  phase = 'main-line';
   out.checks.mainLine = await page.evaluate(() => {
     const S = window.__sim;
     const TRACK_LAT = 5.72;
@@ -80,6 +88,7 @@ const out = { passed: false, checks: {} };
   });
 
   /* ---- B/C/D. 触发折返，检查横移 ---- */
+  phase = 'turnout';
   const tbInfo = await page.evaluate(() => {
     const S = window.__sim, G = S.G;
     const tB = S.IX.turnouts.find(t => t.key === 'B');
@@ -87,6 +96,7 @@ const out = { passed: false, checks: {} };
   });
   out.checks.turnoutB = tbInfo;
 
+  phase = 'turnback';
   const crossed = await page.evaluate(async () => {
     const S = window.__sim, G = S.G;
     const TRACK_LAT = 5.72;
@@ -139,6 +149,7 @@ const out = { passed: false, checks: {} };
 
   /* ---- E. 折返完成后清空 ---- */
   await wait(500);
+  phase = 'after-turnback';
   out.checks.afterReload = await page.evaluate(() => {
     const S = window.__sim;
     return { mode: S.G.mode, crossovers: (S.path.xo || []).length, lat: +S.path.lateralAt(S.G.s, -5.72).toFixed(3) };
@@ -158,4 +169,10 @@ const out = { passed: false, checks: {} };
   console.log(JSON.stringify(out, null, 1));
   await browser.close();
   process.exit(out.passed ? 0 : 1);
-})().catch(e => { console.error('FATAL', e.stack || e.message); process.exit(1); });
+})().catch(async e => {
+  console.error('FATAL [crossover:' + phase + ']', e.stack || e.message);
+  if (browser) {
+    try { await browser.close(); } catch (closeError) { console.error('Browser cleanup:', closeError.message); }
+  }
+  process.exit(1);
+});

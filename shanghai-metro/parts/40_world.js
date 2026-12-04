@@ -17,7 +17,8 @@ function initMaterials(renderer, theme) {
     return MAT;
   }
 
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const anisoCap = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU) ? 4 : 8;
+  const aniso = Math.min(anisoCap, renderer.capabilities.getMaxAnisotropy());
   const setAniso = t => { t.anisotropy = aniso; return t; };
 
   MAT.tunnel = new THREE.MeshStandardMaterial({
@@ -200,6 +201,11 @@ function initMaterials(renderer, theme) {
     color: 0xbcd4dc, roughness: 0.08, metalness: 0.14, transparent: true, opacity: 0.28,
     envMapIntensity: 1.45, side: THREE.DoubleSide, depthWrite: false
   });
+  /* 站厅 3D 玻璃栏板/客服台平玻璃用轻量单面材质：无切线法线开销且避免前后双面重复过绘 */
+  MAT.concourseGlass = new THREE.MeshStandardMaterial({
+    color: 0xcfe6ee, roughness: 0.10, metalness: 0.08, transparent: true, opacity: 0.22,
+    envMapIntensity: 1.25, side: THREE.FrontSide, depthWrite: false
+  });
   MAT.vaultCeil = new THREE.MeshStandardMaterial({
     color: 0xd0d6d8, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide,
     emissive: new THREE.Color('#3c4246'), emissiveIntensity: 0.34
@@ -252,7 +258,7 @@ function texGround() {
 /* 分块阈值：单段挤出几何超过这个长度（米）就切开，
    让每块有自己的包围球，视锥外的块可以被 three.js 整体跳过。
    1.3 km 的线路按 150 m 切 = 9 块，可见时通常只有 2–3 块在视野内。 */
-const EXTRUDE_CHUNK = 720;
+const EXTRUDE_CHUNK = 260;
 
 /* 原 extrudeAlong 的实现（生成单块）。extrudeAlong 会在它之上做分块。 */
 function extrudeAlongChunk(route, i0, i1, profile, mat, opts = {}) {
@@ -263,7 +269,7 @@ function extrudeAlongChunk(route, i0, i1, profile, mat, opts = {}) {
   for (let k = 1; k < prof.length; k++) {
     cum.push(cum[k - 1] + Math.hypot(prof[k][0] - prof[k - 1][0], prof[k][1] - prof[k - 1][1]));
   }
-  const rings = Math.max(2, Math.floor((i1 - i0) / step) + 1);
+  const rings = Math.max(2, Math.ceil((i1 - i0) / step) + 1);
   const vc = prof.length;
   const pos = new Float32Array(rings * vc * 3);
   const uv = new Float32Array(rings * vc * 2);
@@ -317,7 +323,7 @@ function extrudeAlong(route, i0, i1, profile, mat, opts = {}) {
   const sStart = route.S ? route.S[Math.max(0, Math.min(route.N, i0))] : 0;
   const sEnd = route.S ? route.S[Math.max(0, Math.min(route.N, i1))] : 0;
   const spanM = Math.abs(sEnd - sStart);
-  if (!(spanM > EXTRUDE_CHUNK * 1.6) || !route.S) {
+  if (!(spanM > 360) || !route.S) {
     return extrudeAlongChunk(route, i0, i1, profile, mat, opts);
   }
   const g = new THREE.Group();
@@ -374,13 +380,13 @@ function buildTrack(route, group, quality) {
   }
   if (curBed) bedRuns.push(curBed);
 
-  // 地面有砟道床顶面抬至 -0.27，使轨枕底面 (-0.33) 真实嵌入道砟 6cm、彻底消除悬空感
-  const bedProfile = [[-7.3, -0.98], [-5.9, -0.27], [5.9, -0.27], [7.3, -0.98]];
+  // 地面有砟道床顶面抬至 -0.27 且顶宽延至 ±7.05 m，使 ±5.72 正线外侧钢轨 (±6.44) 与轨枕 (±6.97) 完整落座于道床之上
+  const bedProfile = [[-7.35, -0.98], [-7.05, -0.27], [7.05, -0.27], [7.35, -0.98]];
   const dustProfile = [[-2.55, -0.268], [2.55, -0.268], [2.55, -0.256], [-2.55, -0.256]];
-  // 地下与高架整体道床：混凝土整浇道床 + 中心排水沟 + 随曲线超高倾斜的双排混凝土承轨台
+  // 地下与高架整体道床：顶宽延至 ±7.24 m 完整承托双线外轨承轨台 (±6.64)，且保留外侧余量不侵占高架桥缘 (±7.40) 与侧式站台 (±7.44)
   const slabProfile = [
-    [-6.6, -0.44], [-5.9, -0.29], [-0.55, -0.29], [-0.36, -0.37],
-    [0.36, -0.37], [0.55, -0.29], [5.9, -0.29], [6.6, -0.44]
+    [-7.34, -0.44], [-7.24, -0.29], [-0.55, -0.29], [-0.36, -0.37],
+    [0.36, -0.37], [0.55, -0.29], [7.24, -0.29], [7.34, -0.44]
   ];
   const plinthBaseProf = [[-0.20, -0.31], [-0.15, -0.172], [0.15, -0.172], [0.20, -0.31]];
   const trackTroughProf = [[-0.24, -0.286], [0.24, -0.286], [0.24, -0.276], [-0.24, -0.276]];
@@ -415,9 +421,14 @@ function buildTrack(route, group, quality) {
 
   // 轨枕（仅铺设于地面有砟段；地下/高架段采用上方整体道床承轨台，无木枕/碎石）
   const stepM = 1.75;
-  const CHUNK_LEN = 1000;
-  const chunkCount = Math.max(1, Math.ceil(route.length / CHUNK_LEN));
   const sleeperGeo = new THREE.BoxGeometry(2.5, 0.16, 0.26);
+  const trackDetail = createMtcTrackDetailFactory(THREE, MTC_TRACK_DATA, {
+    mobile: typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU,
+    railHalf: RAIL_HALF, quality,
+    getQuality: () => typeof G !== 'undefined' ? G.quality : quality
+  });
+  const CHUNK_LEN = trackDetail ? trackDetail.chunkLength : 1000;
+  const chunkCount = Math.max(1, Math.ceil(route.length / CHUNK_LEN));
   const basisM = new THREE.Matrix4();
   const rVec = new THREE.Vector3(), uVec = new THREE.Vector3();
   for (let ci = 0; ci < chunkCount; ci++) {
@@ -430,7 +441,7 @@ function buildTrack(route, group, quality) {
     let n = 0;
     for (let tr = 0; tr < 2; tr++) {
       const lat = tr === 0 ? -TRACK_LAT : TRACK_LAT;
-      for (let s = s0 + 0.5; s < s1; s += stepM) {
+      for (let s = mtcTrackFirstSample(s0, 0.5, stepM); s < s1; s += stepM) {
         const f = route.frameAt(s);
         if (isSlabY(f.pos.y)) continue;
         const cAngle = f.cant || 0;
@@ -452,7 +463,7 @@ function buildTrack(route, group, quality) {
     chunk.instanceMatrix.needsUpdate = true;
     chunk.frustumCulled = true;
     chunk.computeBoundingSphere();
-    group.add(chunk);
+    group.add(trackDetail ? trackDetail.wrap(chunk, route.frameAt((s0 + s1) / 2).pos) : chunk);
   }
 
   // 双岛四线越行站侧线轨道（±12.92 m 慢车外侧线 + 渡线过渡段；按高程匹配整体道床/有砟道床）
@@ -480,23 +491,28 @@ function buildTrack(route, group, quality) {
         group.add(extrudeTrackAligned(route, ia, ib, latFn, rp, MAT.rail, { step: 2, uScale: 1, vScale: 2 }));
       }
       if (!sideSlab) {
-        const sCnt = Math.max(1, Math.floor((sr.sExit1 - sr.sEnter0) / stepM));
-        const sSleepers = new THREE.InstancedMesh(sleeperGeo, MAT.sleeper, sCnt);
-        let sn = 0;
-        for (let s = sr.sEnter0 + 0.5; s < sr.sExit1 && sn < sCnt; s += stepM) {
-          const fp = route.poseAt(s, side * TRACK_LAT, true);
-          dummy.position.copy(fp.pos).addScaledVector(fp.up, -0.25);
-          basisM.makeBasis(fp.right, fp.up, fp.tan);
-          dummy.quaternion.setFromRotationMatrix(basisM);
-          dummy.scale.set(1, 1, 1);
-          dummy.updateMatrix();
-          sSleepers.setMatrixAt(sn++, dummy.matrix);
+        for (let s0 = sr.sEnter0; s0 < sr.sExit1; s0 += CHUNK_LEN) {
+          const s1 = Math.min(sr.sExit1, s0 + CHUNK_LEN);
+          const sCnt = Math.max(1, Math.ceil((s1 - s0) / stepM) + 1);
+          const sSleepers = new THREE.InstancedMesh(sleeperGeo, MAT.sleeper, sCnt);
+          let sn = 0;
+          for (let s = mtcTrackFirstSample(s0, sr.sEnter0 + 0.5, stepM); s < s1 && sn < sCnt; s += stepM) {
+            const fp = route.poseAt(s, side * TRACK_LAT, true);
+            dummy.position.copy(fp.pos).addScaledVector(fp.up, -0.25);
+            basisM.makeBasis(fp.right, fp.up, fp.tan);
+            dummy.quaternion.setFromRotationMatrix(basisM);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            sSleepers.setMatrixAt(sn++, dummy.matrix);
+          }
+          if (!sn) { sSleepers.dispose(); continue; }
+          sSleepers.count = sn;
+          sSleepers.instanceMatrix.needsUpdate = true;
+          sSleepers.frustumCulled = true;
+          sSleepers.computeBoundingSphere();
+          const mid = route.poseAt((s0 + s1) / 2, side * TRACK_LAT, true).pos;
+          group.add(trackDetail ? trackDetail.wrap(sSleepers, mid) : sSleepers);
         }
-        sSleepers.count = sn;
-        sSleepers.instanceMatrix.needsUpdate = true;
-        sSleepers.frustumCulled = true;
-        sSleepers.computeBoundingSphere();
-        group.add(sSleepers);
       }
     }
   }
@@ -516,9 +532,10 @@ function buildAtGradeCorridors(route, group) {
   });
   const runs = [];
   let cur = null;
+  const openCuts = (route._openCutRuns && route._openCutRuns.length) ? route._openCutRuns : openCutRanges(route);
   for (let i = 0; i <= route.N; i++) {
     const y = route.P[i].y, s = route.S[i];
-    const inSkip = skip.some(([a, b]) => s > a && s < b);
+    const inSkip = skip.some(([a, b]) => s > a && s < b) || openCuts.some(oc => i >= oc.a && i <= oc.b);
     const on = y >= -1.7 && y <= 3.2 && !inSkip;
     if (on && !cur) cur = { a: i, b: i };
     else if (on && cur) cur.b = i;
@@ -536,8 +553,8 @@ function buildAtGradeCorridors(route, group) {
   const d = new THREE.Object3D();
   for (const run of runs) {
     for (const side of [-1, 1]) {
-      const curbProf = [[side * 7.25, -0.95], [side * 7.25, 0.48], [side * 7.58, 0.48], [side * 7.58, -0.95]];
-      const wallProf = [[side * 7.50, 0.48], [side * 7.52, 2.55], [side * 7.36, 3.12], [side * 7.46, 3.14], [side * 7.62, 2.55], [side * 7.60, 0.48]];
+      const curbProf = [[side * 8.50, -0.95], [side * 8.50, 0.48], [side * 8.82, 0.48], [side * 8.82, -0.95]];
+      const wallProf = [[side * 8.74, 0.48], [side * 8.76, 2.55], [side * 8.60, 3.12], [side * 8.70, 3.14], [side * 8.86, 2.55], [side * 8.84, 0.48]];
       group.add(extrudeAlong(route, run.a, run.b, curbProf, MAT.concreteDark, { step: 2, uScale: 3, vScale: 5 }));
       group.add(extrudeAlong(route, run.a, run.b, wallProf, barrierMat, { step: 2, uScale: 3, vScale: 4 }));
     }
@@ -549,7 +566,7 @@ function buildAtGradeCorridors(route, group) {
       const s = route.S[run.a] + k * 4 + 2;
       const f = route.frameAt(s);
       for (const side of [-1, 1]) {
-        d.position.copy(f.pos).addScaledVector(f.right, side * 7.62).addScaledVector(f.up, 1.52);
+        d.position.copy(f.pos).addScaledVector(f.right, side * 8.86).addScaledVector(f.up, 1.52);
         d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
         d.updateMatrix();
         posts.setMatrixAt(pi++, d.matrix);
@@ -621,14 +638,15 @@ function buildCatenary(route, group) {
     const g = new THREE.BufferGeometry().setFromPoints(pts[tr]);
     group.add(new THREE.Line(g, wireMat));
   }
-  // 吊弦
+  // 吊弦（地下隧道内采用刚性/短吊弦 0.85 m，避免刺穿盾构拱顶）
   const drop = [];
   for (let s = 0; s <= route.length; s += 24) {
     const f = route.frameAt(s);
+    const dropH = f.pos.y < -1.7 ? 0.85 : 1.15;
     for (let tr = 0; tr < 2; tr++) {
       const lat = tr === 0 ? -TRACK_LAT : TRACK_LAT;
       const a = f.pos.clone().addScaledVector(f.right, lat).addScaledVector(f.up, 4.85);
-      const b = a.clone().add(new THREE.Vector3(0, 1.15, 0));
+      const b = a.clone().add(new THREE.Vector3(0, dropH, 0));
       drop.push(a, b);
     }
   }
@@ -638,15 +656,21 @@ function buildCatenary(route, group) {
   const poleGeo = new THREE.CylinderGeometry(0.12, 0.16, 7.4, 6);
   const armGeo = new THREE.BoxGeometry(4.4, 0.09, 0.09);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x565b5d, roughness: 0.6, metalness: 0.5 });
+  const tunnelList = (route._tunnelRuns && route._tunnelRuns.length) ? route._tunnelRuns : tunnelRanges(route);
+  const inTunnelS = (s) => tunnelList.some(r => s >= route.S[r.a] - 2 && s <= route.S[r.b] + 2);
+  const noPoleStList = (route.stations || []).filter(st => st.y < -2 || isOpenCutStation(st));
+  const phSt = (route.platHalf || PLATFORM_HALF) + 6;
   const positions = [];
   for (let s = 30; s < route.length; s += 26) {
     const i = Math.round(s / route.ds);
-    if (route.P[i].y < -2.2) continue;
+    if (route.P[i].y < -2.2 && !isOpenCutAtS(route, s)) continue;
+    if (inTunnelS(s)) continue;
+    if (noPoleStList.some(st => Math.abs(s - st.s) <= phSt)) continue;
     for (const side of [-1, 1]) {
       positions.push({ s, side });
     }
   }
-  const CAT_CHUNK = 120;
+  const CAT_CHUNK = 40;
   const d = new THREE.Object3D();
   const armBasis = new THREE.Matrix4();
   const basePos = new THREE.Vector3();
@@ -658,8 +682,10 @@ function buildCatenary(route, group) {
     for (let j = 0; j < cnt; j++) {
       const p = positions[c0 + j];
       const f = route.frameAt(p.s);
-      basePos.copy(f.pos).addScaledVector(f.right, p.side * (TRACK_LAT + 3.4));
-      basePos.y = Math.max(0, basePos.y - 0.5);
+      const inOpenCut = isOpenCutAtS(route, p.s);
+      const poleLat = inOpenCut ? (TRACK_LAT + 2.85) : (TRACK_LAT + 3.4);
+      basePos.copy(f.pos).addScaledVector(f.right, p.side * poleLat);
+      basePos.y = inOpenCut ? (f.pos.y - 0.5) : Math.max(0, basePos.y - 0.5);
       d.position.set(basePos.x, basePos.y + 3.7, basePos.z);
       d.rotation.set(0, 0, 0);
       d.scale.set(1, 1, 1);
@@ -681,15 +707,65 @@ function buildCatenary(route, group) {
   }
 }
 
+/* ---------------- 下沉式露天切土站判定与引道区间 ---------------- */
+function isOpenCutStation(st) {
+  return !!(st && st.elevType === 'at_grade' && st.y < -0.5);
+}
+
+function openCutRanges(route) {
+  if (!route || !route.P || !route.stations) return [];
+  const raw = [];
+  const ph = (route.platHalf || PLATFORM_HALF) + 6;
+  for (let si = 0; si < route.stations.length; si++) {
+    const st = route.stations[si];
+    if (!isOpenCutStation(st)) continue;
+    const center = clamp(Math.round(st.s / route.ds), 0, route.N);
+    let a = center, b = center;
+    while (a > 0) {
+      const yPrev = route.P[a - 1].y;
+      if (yPrev < -4.5) break;
+      if (yPrev >= 0.30 && Math.abs(route.S[a - 1] - st.s) > ph) break;
+      a--;
+    }
+    while (b < route.N) {
+      const yNext = route.P[b + 1].y;
+      if (yNext < -4.5) break;
+      if (yNext >= 0.30 && Math.abs(route.S[b + 1] - st.s) > ph) break;
+      b++;
+    }
+    raw.push({ a, b, stationIndices: [si] });
+  }
+  if (!raw.length) return [];
+  raw.sort((x, y) => x.a - y.a);
+  const merged = [];
+  for (const r of raw) {
+    const last = merged[merged.length - 1];
+    if (last && r.a <= last.b + 2) {
+      last.b = Math.max(last.b, r.b);
+      last.stationIndices.push(...r.stationIndices);
+    } else {
+      merged.push({ a: r.a, b: r.b, stationIndices: r.stationIndices.slice() });
+    }
+  }
+  return merged;
+}
+
+function isOpenCutAtS(route, s) {
+  const list = (route && route._openCutRuns) || [];
+  return list.some(oc => s >= route.S[oc.a] - 0.5 && s <= route.S[oc.b] + 0.5);
+}
+
 /* ---------------- 隧道 ---------------- */
 function tunnelRanges(route) {
+  const openCuts = openCutRanges(route);
+  route._openCutRuns = openCuts;
   const runs = [];
   let cur = null;
-  const skipHalf = (route.platHalf || PLATFORM_HALF) + 4;
-  const skip = route.stations.filter(s => s.y < -2).map(s => [s.s - skipHalf, s.s + skipHalf]);
+  const skipHalf = (route.platHalf || PLATFORM_HALF) + 2;
+  const skip = route.stations.filter(s => s.y < -2 && !isOpenCutStation(s)).map(s => [s.s - skipHalf, s.s + skipHalf]);
   for (let i = 0; i <= route.N; i += 1) {
     const s = route.S[i];
-    const inSkip = skip.some(([a, b]) => s > a && s < b);
+    const inSkip = skip.some(([a, b]) => s > a && s < b) || openCuts.some(oc => i >= oc.a && i <= oc.b);
     const isT = route.P[i].y < -1.7 && !inSkip;
     if (isT && !cur) cur = { a: i, b: i };
     else if (isT && cur) cur.b = i;
@@ -760,17 +836,117 @@ function tunnelSootBand(route, a, b, R, y0, y1, mat, step) {
   return new THREE.Mesh(g, mat);
 }
 
-/* ---------------- 隧道：双洞单线圆形盾构 + 车站折返明挖矩形箱涵 + U 型槽洞口坡道 ---------------- */
-function buildPortals(route, group, runs) {
+/* ---------------- 隧道统一断面参数（供隧道、洞门、信号灯与照明共用） ---------------- */
+function tunnelGeometrySpec(route) {
+  const carW = (route && route.spec && route.spec.carW) || CAR_W;
+  const extraCarHalf = Math.max(0, (carW - 3.0) * 0.5);
+  const boreR = +(3.55 + extraCarHalf * 1.4).toFixed(3);      // 标准内径 7.10 m（R=3.55），CRHC 宽体 7.52 m（R=3.76）
+  const boreCy = +(2.48 + extraCarHalf * 0.4).toFixed(3);     // 圆心 y=2.48 m，拱顶 6.03 m（CRHC 6.30 m）
+  const boxHalfW = +(9.65 + extraCarHalf * 1.4).toFixed(3);   // 明挖矩形箱涵半宽 9.65 m（右墙距轨中 3.93 m），CRHC 9.86 m
+  const boxH = +(6.45 + extraCarHalf * 0.4).toFixed(3);       // 明挖矩形箱涵净高 6.45 m（拱顶上方留足 0.42 m 实体隔墙过梁）
+  const floorY = -0.298;                                      // 洞内满铺底板顶面（紧贴道床 -0.290 无暗沟与 Z-fighting）
+  const sigOffTunnel = +(boreR - 0.50).toFixed(3);            // 隧道信号灯紧贴右壁（标准 3.05 m / CRHC 3.26 m，壁挂悬臂约 0.31 m）
+  const sigOffOpen = +(2.08 + extraCarHalf).toFixed(3);       // 地面/高架信号灯中心距轨中 2.08 m（CRHC 2.23 m，磁浮 2.43 m）
+  return { carW, extraCarHalf, boreR, boreCy, boxHalfW, boxH, floorY, sigOffTunnel, sigOffOpen };
+}
+
+function tunnelPortalBoxLen() { return 38; }
+
+function isDaylightPortalEnd(route, idx, dir) {
+  if (!route || !route.P) return false;
+  if ((dir < 0 && idx <= 4) || (dir > 0 && idx >= route.N - 4)) return false;
+  const adj = clamp(idx + dir, 0, route.N);
+  return route.P[adj].y >= -1.7;
+}
+
+function isTunnelBoxAtS(route, s, runs) {
+  if (!route) return false;
+  if (isOpenCutAtS(route, s)) return false;
+  if (s < 210 || s > route.length - 210) return true;
+  for (const st of (route.stations || [])) {
+    if (st.y < -2 && !isOpenCutStation(st) && Math.abs(s - st.s) <= 155) return true;
+  }
+  const pLen = tunnelPortalBoxLen();
+  const list = runs || route._tunnelRuns || [];
+  for (const run of list) {
+    const sA = route.S[run.a], sB = route.S[run.b];
+    if (s < sA - 1 || s > sB + 1) continue;
+    if (isDaylightPortalEnd(route, run.a, -1) && s - sA <= pLen) return true;
+    if (isDaylightPortalEnd(route, run.b, 1) && sB - s <= pLen) return true;
+  }
+  return false;
+}
+
+function tunnelContextAt(route, s) {
+  const spec = tunnelGeometrySpec(route);
+  if (!route) return { kind: 'atgrade', spec, station: null };
+  const ph = route.platHalf || PLATFORM_HALF;
+  for (const st of (route.stations || [])) {
+    const half = Math.max(ph, (st.platformLen || 0) * 0.5) + 4;
+    if (Math.abs(s - st.s) <= half) {
+      const outer = st.topology === 'side' || st.topology === 'double_island';
+      return { kind: outer ? 'station_outer' : 'station_island', spec, station: st };
+    }
+  }
+  const f = route.frameAt(s);
+  const runs = route._tunnelRuns || [];
+  for (const run of runs) {
+    if (s >= route.S[run.a] - 0.5 && s <= route.S[run.b] + 0.5) {
+      return { kind: isTunnelBoxAtS(route, s, runs) ? 'box' : 'bore', spec, station: null };
+    }
+  }
+  if (f.pos.y < -1.7) return { kind: isTunnelBoxAtS(route, s, runs) ? 'box' : 'bore', spec, station: null };
+  if (f.pos.y > 3.2) return { kind: 'elevated', spec, station: null };
+  return { kind: 'atgrade', spec, station: null };
+}
+
+/* 盾构始发/接收端头隔墙（明挖矩形箱涵 → 双洞圆形盾构过渡封口，消除空洞与悬空管片边） */
+function boreBulkheadGeo(spec) {
+  const { boxHalfW, boxH, boreR, boreCy, floorY } = spec;
+  const key = `BORE_BULK|${boxHalfW}|${boxH}|${boreR}|${boreCy}|${floorY}`;
+  return shapeCached(key, () => {
+    const shape = new THREE.Shape();
+    const ox = boxHalfW + 0.28, oy0 = floorY - 0.16, oy1 = boxH + 0.24;
+    shape.moveTo(-ox, oy0);
+    shape.lineTo(ox, oy0);
+    shape.lineTo(ox, oy1);
+    shape.lineTo(-ox, oy1);
+    shape.closePath();
+    const rHole = boreR - 0.04;
+    const yBot = floorY - 0.02;
+    const sinA = clamp((yBot - boreCy) / rHole, -0.96, 0.96);
+    const aBot = Math.asin(sinA);
+    const aLeft = Math.PI - aBot;
+    const aRight = aBot;
+    for (const side of [-1, 1]) {
+      const cx = side * TRACK_LAT;
+      const hole = new THREE.Path();
+      hole.moveTo(cx + rHole * Math.cos(aLeft), yBot);
+      hole.absarc(cx, boreCy, rHole, aLeft, aRight, true);
+      hole.lineTo(cx + rHole * Math.cos(aLeft), yBot);
+      hole.closePath();
+      shape.holes.push(hole);
+    }
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 1.15, bevelEnabled: false, curveSegments: 24 });
+    geo.translate(0, 0, -0.575);
+    return geo;
+  });
+}
+
+/* ---------------- 隧道：双洞单线圆形盾构 + 车站/洞口明挖矩形箱涵 + U 型槽洞口坡道 ---------------- */
+function buildPortals(route, group, runs, spec) {
+  const sp = spec || tunnelGeometrySpec(route);
+  const { boxHalfW, boxH, floorY } = sp;
   const portalGantryMat = sharedMat('portal_gantry', () => new THREE.MeshStandardMaterial({
     color: 0x3b444a, roughness: 0.55, metalness: 0.45
   }));
   const railPipeMat = MAT.metal;
   for (const run of runs) {
     for (const [idx, dir] of [[run.a, -1], [run.b, 1]]) {
-      // 若贴近全线端头（起始于地下或结束于地下且未出洞），只封端墙，不加 U 型槽
+      // 仅在地面明挖出入洞口或全线地下端头建洞门；地下车站端头已有车站端墙，不叠建露天洞门与 U 型槽
       const nearBoundary = (dir < 0 && idx <= 4) || (dir > 0 && idx >= route.N - 4);
-      const R = TUNNEL_R;
+      const isDaylight = isDaylightPortalEnd(route, idx, dir);
+      if (!nearBoundary && !isDaylight) continue;
       const f = route.frameAt(route.S[idx]);
       const frame = new THREE.Group();
       frame.position.copy(f.pos);
@@ -780,28 +956,33 @@ function buildPortals(route, group, runs) {
         b.position.set(x, y, z);
         frame.add(b);
       };
-      addPart(ARCH_FRAME(2 * R + 0.12, 3.45, 1.8, 2.35, 1.45), MAT.concrete, 0, -0.35, 0);
-      addPart(ARCH_FRAME(2 * R + 0.04, 3.45, 0.44, 2.35, 0.28), MAT.concreteDark, 0, -0.35, dir * 0.72);
-      addPart(RBOX(2 * R + 3.8, 0.62, 2.15, 0.08), MAT.concreteDark, 0, 7.25, 0);
+      // 明挖矩形敞口门框（净宽 2*boxHalfW、净高 boxH，与洞内明挖箱涵严丝合缝无漏空）
+      const pierH = boxH + 1.35;
+      addPart(RBOX(2 * boxHalfW + 3.0, 1.45, 2.5, 0.08), MAT.concrete, 0, boxH + 0.62, 0);
+      addPart(RBOX(2 * boxHalfW + 3.3, 0.34, 2.75, 0.06), MAT.concreteDark, 0, boxH + 1.44, 0);
+      addPart(RBOX(2 * boxHalfW + 0.16, 0.36, 0.45, 0.04), MAT.concreteDark, 0, boxH + 0.02, dir * 1.06);
       for (const side of [-1, 1]) {
-        addPart(RBOX(1.05, 6.9, 2.0, 0.08), MAT.concrete, side * (R + 1.15), 3.1, 0);
-        addPart(RBOX(0.24, 2.8, 0.14, 0.03), MAT.safety, side * (R + 0.32), 1.45, dir * 0.96);
+        addPart(RBOX(1.35, pierH, 2.4, 0.08), MAT.concrete, side * (boxHalfW + 0.68), pierH * 0.5 - 0.42, 0);
+        addPart(RBOX(0.32, boxH + 0.35, 0.45, 0.04), MAT.concreteDark, side * (boxHalfW + 0.12), boxH * 0.5 - 0.15, dir * 1.06);
+        addPart(RBOX(0.24, 2.8, 0.14, 0.03), MAT.safety, side * (boxHalfW + 0.30), 1.45, dir * 1.24);
       }
       group.add(frame);
 
       if (nearBoundary) continue;
 
-      // U 型槽明挖敞开段挡土墙（向外延伸约 90 m 直至地面标高以上防淹挡坎）
+      // U 型槽明挖敞开段挡土墙（与洞口明挖箱涵同宽，向外延伸约 90 m 直至地面标高以上防淹挡坎）
       const iFrom = clamp(idx, 0, route.N);
       const stepN = clamp(Math.round(90 / route.ds), 6, 48);
       const ia = dir > 0 ? iFrom : Math.max(0, iFrom - stepN);
       const ib = dir > 0 ? Math.min(route.N, iFrom + stepN) : iFrom;
       if (ib - ia >= 3) {
-        const uFloor = [[-8.6, -0.95], [-8.6, -0.38], [8.6, -0.38], [8.6, -0.95]];
+        const uHalf = boxHalfW + 0.55;
+        const wIn = boxHalfW - 0.08, wOut = boxHalfW + 0.52;
+        const uFloor = [[-uHalf, -0.95], [-uHalf, floorY - 0.08], [uHalf, floorY - 0.08], [uHalf, -0.95]];
         group.add(extrudeAlong(route, ia, ib, uFloor, MAT.concreteDark, { step: 2, uScale: 4, vScale: 5 }));
         for (const side of [-1, 1]) {
-          const wallProf = [[side * 7.85, -0.45], [side * 7.85, 3.4], [side * 8.45, 3.4], [side * 8.45, -0.45]];
-          const pipeProf = [[side * 8.05, 3.85], [side * 8.22, 3.85], [side * 8.22, 3.96], [side * 8.05, 3.96]];
+          const wallProf = [[side * wIn, -0.45], [side * wIn, 3.45], [side * wOut, 3.45], [side * wOut, -0.45]];
+          const pipeProf = [[side * (wIn + 0.20), 3.88], [side * (wIn + 0.38), 3.88], [side * (wIn + 0.38), 3.99], [side * (wIn + 0.20), 3.99]];
           group.add(extrudeAlong(route, ia, ib, wallProf, MAT.concrete, { step: 2, uScale: 4, vScale: 5 }));
           group.add(extrudeAlong(route, ia, ib, pipeProf, railPipeMat, { step: 3, uScale: 1, vScale: 2 }));
         }
@@ -811,8 +992,9 @@ function buildPortals(route, group, runs) {
         gate.position.copy(fGate.pos);
         gate.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fGate.right, fGate.up, fGate.tan));
         const addG = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); gate.add(m); };
-        addG(RBOX(17.2, 0.55, 0.65, 0.04), portalGantryMat, 0, 5.45, 0);
-        addG(RBOX(17.2, 0.14, 0.68, 0.02), MAT.safety, 0, 5.12, 0);
+        const gSpan = 2 * boxHalfW + 1.2;
+        addG(RBOX(gSpan, 0.55, 0.65, 0.04), portalGantryMat, 0, 5.75, 0);
+        addG(RBOX(gSpan, 0.14, 0.68, 0.02), MAT.safety, 0, 5.42, 0);
         group.add(gate);
       }
     }
@@ -821,51 +1003,84 @@ function buildPortals(route, group, runs) {
 
 function buildTunnels(route, group) {
   const runs = tunnelRanges(route);
+  route._tunnelRuns = runs;
   if (!runs.length) return;
 
-  // 双洞圆形盾构断面（±TRACK_LAT 居中，内径 R = 3.05 m，圆心 y = 2.55 m，下缘与道床平齐）
-  const boreR = 3.05, boreCy = 2.55;
-  const boreStep = 14;
+  const spec = tunnelGeometrySpec(route);
+  const { boreR, boreCy, boxHalfW, boxH, floorY, extraCarHalf } = spec;
+  const xAtY = (y) => {
+    const dy = y - boreCy;
+    return Math.sqrt(Math.max(0.01, boreR * boreR - dy * dy));
+  };
+  const boreFootX = xAtY(floorY);
+  const sinFoot = clamp((floorY - boreCy) / boreR, -0.96, 0.96);
+  const aBot = Math.asin(sinFoot);
+  const aLeft = Math.PI - aBot;
+  const aRight = aBot;
+  const boreStep = 20;
+
+  // 双洞圆形盾构断面（±TRACK_LAT 居中，沿完整圆弧落至道床底板 y = -0.298，左右完全对称）
   const makeBoreProf = (side) => {
-    const prof = [[side * TRACK_LAT - boreR * 0.62, -0.42]];
+    const prof = [];
     for (let k = 0; k <= boreStep; k++) {
-      const a = Math.PI * 1.18 - Math.PI * 1.36 * (k / boreStep);
-      const px = boreR * Math.cos(a), py = boreCy + boreR * Math.sin(a);
-      if (py >= -0.44) prof.push([side * TRACK_LAT + px, py]);
+      const a = aLeft + (aRight - aLeft) * (k / boreStep);
+      prof.push([side * TRACK_LAT + boreR * Math.cos(a), boreCy + boreR * Math.sin(a)]);
     }
-    prof.push([side * TRACK_LAT + boreR * 0.62, -0.42]);
     return prof;
   };
   const boreProfL = makeBoreProf(-1), boreProfR = makeBoreProf(1);
-
-  // 车站/渡线端头明挖矩形箱涵（宽 [-8.8..+8.8]，容纳渡线与站端咽喉）
-  const boxProf = [[-8.8, -0.42], [-8.8, 5.95], [8.8, 5.95], [8.8, -0.42]];
-  const isBoxIdx = (idx) => {
-    const s = route.S[idx];
-    if (s < 210 || s > route.length - 210) return true;
-    for (const st of route.stations) {
-      if (st.y < -2 && Math.abs(s - st.s) <= 155) return true;
-    }
-    return false;
+  // 每洞墙到墙满铺整体混凝土仰拱底板（消除外侧轨旁暗沟与道床落差，左右与钢轨对称）
+  const makeBoreFloorProf = (side) => {
+    const fh = boreFootX + 0.08;
+    return [
+      [side * TRACK_LAT - fh, floorY - 0.14],
+      [side * TRACK_LAT - fh, floorY],
+      [side * TRACK_LAT + fh, floorY],
+      [side * TRACK_LAT + fh, floorY - 0.14]
+    ];
   };
+  const boreFloorL = makeBoreFloorProf(-1), boreFloorR = makeBoreFloorProf(1);
 
-  const stripMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.2, 2.1, 1.7), toneMapped: false, fog: false, side: THREE.DoubleSide
-  });
+  // 车站/渡线/洞口咽喉明挖矩形箱涵（墙到墙满铺底板 + 对称宽净空）
+  const boxProf = [[-boxHalfW, floorY], [-boxHalfW, boxH], [boxHalfW, boxH], [boxHalfW, floorY]];
+  const boxFloorProf = [[-boxHalfW - 0.05, floorY - 0.14], [-boxHalfW - 0.05, floorY], [boxHalfW + 0.05, floorY], [boxHalfW + 0.05, floorY - 0.14]];
+
+  const stripMat = sharedMat('tunnel_led_strip', () => new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.45, 1.42, 1.28), toneMapped: false, fog: false, side: THREE.DoubleSide
+  }));
+  const stripSubtleMat = sharedMat('tunnel_led_subtle', () => new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0.95, 1.02, 1.08), toneMapped: false, fog: false, side: THREE.DoubleSide
+  }));
   const walkwayMat = MAT.concreteDark;
+  const cableMat = MAT.darkMetal;
   const lampGeo = new THREE.BoxGeometry(0.45, 0.08, 0.30);
-  const cpArchGeo = RBOX(5.6, 3.2, 1.8, 0.12);
-  const cpDoorGeo = RBOX(1.3, 2.2, 0.24, 0.04);
+  const cpInnerWallX = TRACK_LAT - xAtY(1.35);
+  const cpWidth = Math.max(2.6, cpInnerWallX * 2 + 0.20);
+  const cpArchGeo = RBOX(cpWidth, 3.0, 1.8, 0.12);
+  const cpFrameGeo = RBOX(0.18, 2.38, 1.50, 0.03);
+  const cpDoorGeo = RBOX(0.10, 2.20, 1.24, 0.03);
+  const bulkheadGeo = boreBulkheadGeo(spec);
+
+  const ledY = boreCy + boreR * 0.44; // 约 y=4.04 m，两侧拱腰对称贴壁导光带
+  const ledXWall = xAtY(ledY) - 0.04;
+  const walkInX = Math.min(boreFootX - 0.06, 2.12 + extraCarHalf);
+  const walkTopX = xAtY(0.72) + 0.05;
+  const benchInX = Math.min(boreFootX - 0.04, 2.16 + extraCarHalf);
+  const benchTopX = xAtY(0.32) + 0.05;
+  const cableY1 = 1.12, cableY2 = 1.46;
+  const cableX1 = xAtY(cableY1) - 0.06, cableX2 = xAtY(cableY2) - 0.06;
+  const signY = 2.05;
+  const signInnerX = xAtY(signY) - 0.05;
 
   for (const run of runs) {
-    // 把连续隧道切分为「箱涵咽喉段」与「标准双洞圆形盾构段」
+    // 把连续隧道切分为「箱涵咽喉段」与「标准双洞圆形盾构段」（共享精确边界点，由始发隔墙无缝衔接）
     const subSpans = [];
     let curSub = null;
     for (let i = run.a; i <= run.b; i++) {
-      const box = isBoxIdx(i);
+      const box = isTunnelBoxAtS(route, route.S[i], runs);
       if (!curSub || curSub.box !== box) {
         if (curSub) { curSub.b = i; subSpans.push(curSub); }
-        curSub = { a: Math.max(run.a, i - 1), b: i, box };
+        curSub = { a: i, b: i, box };
       } else {
         curSub.b = i;
       }
@@ -874,36 +1089,83 @@ function buildTunnels(route, group) {
 
     const lampPositions = [];
     const crossPassPositions = [];
+    const exitSignItems = [];
 
-    for (const sp of subSpans) {
+    for (let si = 0; si < subSpans.length; si++) {
+      const sp = subSpans[si];
       if (sp.b - sp.a < 2) continue;
+
+      // 箱涵 ↔ 圆形盾构边界：放置混凝土始发/接收端头隔墙封口
+      if (si > 0 && subSpans[si - 1].box !== sp.box) {
+        const fB = route.frameAt(route.S[sp.a]);
+        const bulk = new THREE.Mesh(bulkheadGeo, MAT.concreteDark);
+        bulk.position.copy(fB.pos);
+        bulk.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fB.right, fB.up, fB.tan));
+        group.add(bulk);
+      }
+
       if (sp.box) {
-        group.add(extrudeAlong(route, sp.a, sp.b, boxProf, MAT.tunnel, { step: 2, uScale: 4.5, vScale: 6.0 }));
-        group.add(ceilingRibbon(route, sp.a, sp.b, 0.20, 5.82, stripMat, 3));
+        group.add(extrudeAlong(route, sp.a, sp.b, boxProf, MAT.tunnel, { step: 2, uScale: 4.5, vScale: 6.0, closed: false }));
+        group.add(extrudeAlong(route, sp.a, sp.b, boxFloorProf, MAT.concrete, { step: 2, uScale: 4.0, vScale: 5.0 }));
+        // 双线正上方对称顶灯带（与双洞盾构拱顶视线对齐）
+        for (const side of [-1, 1]) {
+          const lx = side * TRACK_LAT;
+          const ribProf = [[lx - 0.11, boxH - 0.10], [lx + 0.11, boxH - 0.10], [lx + 0.11, boxH - 0.05], [lx - 0.11, boxH - 0.05]];
+          group.add(extrudeAlong(route, sp.a, sp.b, ribProf, stripMat, { step: 3, uScale: 1, vScale: 4 }));
+        }
         for (let s = route.S[sp.a] + 10; s < route.S[sp.b] - 6; s += 24) {
-          lampPositions.push({ s, lat: 0, y: 5.75 });
+          lampPositions.push({ s, lat: -TRACK_LAT, y: boxH - 0.16 });
+          lampPositions.push({ s, lat: TRACK_LAT, y: boxH - 0.16 });
         }
       } else {
-        // 标准区间：双洞圆形 TBM 管片衬砌 + 内侧疏散走道 + 拱腰灯带 + 500m 联络通道
-        group.add(extrudeAlong(route, sp.a, sp.b, boreProfL, MAT.tunnel, { step: 2, uScale: 4.0, vScale: 4.5 }));
-        group.add(extrudeAlong(route, sp.a, sp.b, boreProfR, MAT.tunnel, { step: 2, uScale: 4.0, vScale: 4.5 }));
+        // 标准区间：双洞圆形 TBM 管片衬砌 + 满铺混凝土仰拱底板 + 内侧疏散走道 + 外侧电缆检修台与桥架 + 双侧贴壁导光带
+        group.add(extrudeAlong(route, sp.a, sp.b, boreProfL, MAT.tunnel, { step: 2, uScale: 4.0, vScale: 4.5, closed: false }));
+        group.add(extrudeAlong(route, sp.a, sp.b, boreProfR, MAT.tunnel, { step: 2, uScale: 4.0, vScale: 4.5, closed: false }));
+        group.add(extrudeAlong(route, sp.a, sp.b, boreFloorL, MAT.concrete, { step: 2, uScale: 3.0, vScale: 4.5 }));
+        group.add(extrudeAlong(route, sp.a, sp.b, boreFloorR, MAT.concrete, { step: 2, uScale: 3.0, vScale: 4.5 }));
+
         for (const side of [-1, 1]) {
-          // 洞内应急疏散通道平台（靠中柱侧 + 侧墙 LED 带）
+          const cx = side * TRACK_LAT;
+          // 内侧应急疏散平台（紧贴内侧盾构管片弧面，距轨中 >=2.26 m 远离车体）
           const walkProf = [
-            [side * TRACK_LAT - side * 2.55, 0.0],
-            [side * TRACK_LAT - side * 2.55, 0.72],
-            [side * TRACK_LAT - side * 1.92, 0.72],
-            [side * TRACK_LAT - side * 1.92, 0.0]
+            [cx - side * (boreFootX + 0.04), floorY],
+            [cx - side * walkTopX, 0.72],
+            [cx - side * walkInX, 0.72],
+            [cx - side * walkInX, floorY]
           ];
           group.add(extrudeAlong(route, sp.a, sp.b, walkProf, walkwayMat, { step: 3, uScale: 2, vScale: 4 }));
-          const ledLat = side * TRACK_LAT - side * 2.15;
-          const ledProf = [[ledLat - 0.04, 3.55], [ledLat + 0.04, 3.55], [ledLat + 0.04, 3.68], [ledLat - 0.04, 3.68]];
-          group.add(extrudeAlong(route, sp.a, sp.b, ledProf, stripMat, { step: 3, uScale: 1, vScale: 4 }));
-          for (let s = route.S[sp.a] + 12; s < route.S[sp.b] - 10; s += 26) {
-            lampPositions.push({ s, lat: side * TRACK_LAT, y: boreCy + boreR - 0.22 });
+
+          // 外侧低矮电缆台座 + 双道贴壁电缆托架（对称勾勒右侧空间并给司机右侧清晰深度参照，不侵入信号灯高度）
+          const benchProf = [
+            [cx + side * benchInX, floorY],
+            [cx + side * benchInX, 0.32],
+            [cx + side * benchTopX, 0.32],
+            [cx + side * (boreFootX + 0.05), floorY]
+          ];
+          group.add(extrudeAlong(route, sp.a, sp.b, benchProf, walkwayMat, { step: 3, uScale: 2, vScale: 4 }));
+          for (const [cy, cxOff] of [[cableY1, cableX1], [cableY2, cableX2]]) {
+            const cLat = cx + side * cxOff;
+            const cProf = [[cLat - 0.045, cy - 0.04], [cLat + 0.045, cy - 0.04], [cLat + 0.045, cy + 0.04], [cLat - 0.045, cy + 0.04]];
+            group.add(extrudeAlong(route, sp.a, sp.b, cProf, cableMat, { step: 4, uScale: 1, vScale: 4 }));
+          }
+
+          // 左右拱腰贴壁导光带（内侧暖白主灯带 + 外侧柔和冷白轮廓带，彻底消除右侧黑洞压迫感）
+          const ledIn = cx - side * ledXWall;
+          const ledInProf = [[ledIn - 0.035, ledY - 0.055], [ledIn + 0.035, ledY - 0.055], [ledIn + 0.035, ledY + 0.055], [ledIn - 0.035, ledY + 0.055]];
+          group.add(extrudeAlong(route, sp.a, sp.b, ledInProf, stripMat, { step: 3, uScale: 1, vScale: 4 }));
+          const ledOut = cx + side * ledXWall;
+          const ledOutProf = [[ledOut - 0.03, ledY - 0.04], [ledOut + 0.03, ledY - 0.04], [ledOut + 0.03, ledY + 0.04], [ledOut - 0.03, ledY + 0.04]];
+          group.add(extrudeAlong(route, sp.a, sp.b, ledOutProf, stripSubtleMat, { step: 3, uScale: 1, vScale: 4 }));
+
+          for (let s = route.S[sp.a] + 12; s < route.S[sp.b] - 10; s += 24) {
+            lampPositions.push({ s, lat: cx, y: boreCy + boreR - 0.16 });
+          }
+          // 疏散绿标牌（仅设于圆洞段内侧管片贴壁处，上下行双洞均有，不悬空于箱涵段）
+          for (let s = route.S[sp.a] + 35; s < route.S[sp.b] - 30; s += 120) {
+            exitSignItems.push({ s, side });
           }
         }
-        // 每 480 m 设置区间防灾联络通道（Cross-Passage）
+        // 每 480 m 设置区间防灾联络通道（Cross-Passage，远离箱涵端头）
         for (let s = route.S[sp.a] + 240; s < route.S[sp.b] - 120; s += 480) {
           crossPassPositions.push(s);
         }
@@ -927,41 +1189,131 @@ function buildTunnels(route, group) {
       group.add(lamps);
     }
 
-    // 联络通道门体与疏散标识
+    // 联络通道门框、防火门体与疏散标识（紧贴内侧盾构管片壁）
     if (crossPassPositions.length) {
       const cpMesh = new THREE.InstancedMesh(cpArchGeo, MAT.concreteDark, crossPassPositions.length);
+      const cpFrames = new THREE.InstancedMesh(cpFrameGeo, MAT.darkMetal, crossPassPositions.length * 2);
       const cpDoors = new THREE.InstancedMesh(cpDoorGeo, MAT.metal, crossPassPositions.length * 2);
-      const cpSigns = new THREE.InstancedMesh(new THREE.BoxGeometry(0.10, 0.36, 0.72), MAT.exitSign, crossPassPositions.length * 2);
+      const cpSigns = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.34, 0.68), MAT.exitSign, crossPassPositions.length * 2);
       const d = new THREE.Object3D();
+      const cpSignX = TRACK_LAT - xAtY(2.58) + 0.03;
       crossPassPositions.forEach((s, i) => {
         const f = route.frameAt(s);
-        d.position.copy(f.pos).addScaledVector(f.up, 1.5);
+        d.position.copy(f.pos).addScaledVector(f.up, 1.48);
         d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
         d.updateMatrix();
         cpMesh.setMatrixAt(i, d.matrix);
         for (let si = 0; si < 2; si++) {
           const sd = si === 0 ? -1 : 1;
-          d.position.copy(f.pos).addScaledVector(f.right, sd * 2.85).addScaledVector(f.up, 1.15);
+          d.position.copy(f.pos).addScaledVector(f.right, sd * (cpInnerWallX + 0.04)).addScaledVector(f.up, 1.32);
+          d.updateMatrix();
+          cpFrames.setMatrixAt(i * 2 + si, d.matrix);
+          d.position.copy(f.pos).addScaledVector(f.right, sd * (cpInnerWallX + 0.09)).addScaledVector(f.up, 1.28);
           d.updateMatrix();
           cpDoors.setMatrixAt(i * 2 + si, d.matrix);
-          d.position.copy(f.pos).addScaledVector(f.right, sd * 3.02).addScaledVector(f.up, 2.48);
+          d.position.copy(f.pos).addScaledVector(f.right, sd * cpSignX).addScaledVector(f.up, 2.58);
           d.updateMatrix();
           cpSigns.setMatrixAt(i * 2 + si, d.matrix);
         }
       });
-      [cpMesh, cpDoors, cpSigns].forEach(m => { m.instanceMatrix.needsUpdate = true; m.frustumCulled = true; m.computeBoundingSphere(); group.add(m); });
+      [cpMesh, cpFrames, cpDoors, cpSigns].forEach(m => { m.instanceMatrix.needsUpdate = true; m.frustumCulled = true; m.computeBoundingSphere(); group.add(m); });
     }
 
-    // 疏散绿标牌（每隔 120 m，每洞内侧壁）
-    for (let s = route.S[run.a] + 40; s < route.S[run.b] - 20; s += 120) {
-      const f = route.frameAt(s);
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.32), MAT.exitSign);
-      sign.position.copy(f.pos).addScaledVector(f.right, -(TRACK_LAT - 2.6)).addScaledVector(f.up, 2.05);
-      sign.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.tan.clone().negate(), f.up, f.right.clone().negate()));
-      group.add(sign);
+    // 贴壁疏散绿标牌（单批 InstancedMesh，零额外 draw call）
+    if (exitSignItems.length) {
+      const signGeo = new THREE.BoxGeometry(0.04, 0.30, 0.64);
+      const signs = new THREE.InstancedMesh(signGeo, MAT.exitSign, exitSignItems.length);
+      const d = new THREE.Object3D();
+      exitSignItems.forEach((it, k) => {
+        const f = route.frameAt(it.s);
+        const lat = it.side * (TRACK_LAT - signInnerX);
+        d.position.copy(f.pos).addScaledVector(f.right, lat).addScaledVector(f.up, signY);
+        d.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan));
+        d.updateMatrix();
+        signs.setMatrixAt(k, d.matrix);
+      });
+      signs.instanceMatrix.needsUpdate = true;
+      signs.frustumCulled = true;
+      signs.computeBoundingSphere();
+      group.add(signs);
     }
   }
-  buildPortals(route, group, runs);
+  buildPortals(route, group, runs, spec);
+  buildOpenCutTrenches(route, group, spec);
+}
+
+/* 下沉切土敞开引道 U 型槽：避让车站范围，挡土墙顶随当地地形保持在世界地面 y=0 以上 +0.40 m */
+function buildOpenCutTrenches(route, group, spec) {
+  const openCuts = (route && route._openCutRuns) || openCutRanges(route);
+  if (!openCuts.length || !route.P || !route.R) return;
+  const sp = spec || tunnelGeometrySpec(route);
+  const ph = route.platHalf || PLATFORM_HALF;
+  const halfW = sp.boxHalfW - 0.12;
+  const outW = sp.boxHalfW + 0.52;
+  const skipSpans = openCuts.flatMap(oc => oc.stationIndices).map(si => {
+    const st = route.stations[si];
+    return [st.s - (ph + 4), st.s + (ph + 4)];
+  });
+
+  const buildStrip = (ia, ib, floorY, sideSign) => {
+    const pos = [], uv = [], idx = [];
+    const st = 2;
+    let ring = 0;
+    for (let i = ia; i <= ib; i += st) {
+      const k = Math.min(ib, i);
+      const p = route.P[k], u = route.U[k], r = route.R[k], s = route.S[k];
+      const topH = Math.max(0.65, -p.y + 0.40);
+      const pts = sideSign === 0
+        ? [[-outW, floorY - 0.18], [-outW, floorY], [outW, floorY], [outW, floorY - 0.18]]
+        : [
+            [sideSign * halfW, -0.45],
+            [sideSign * halfW, topH],
+            [sideSign * outW, topH],
+            [sideSign * outW, -0.45]
+          ];
+      for (let m = 0; m < pts.length; m++) {
+        pos.push(p.x + r.x * pts[m][0] + u.x * pts[m][1], p.y + r.y * pts[m][0] + u.y * pts[m][1], p.z + r.z * pts[m][0] + u.z * pts[m][1]);
+        uv.push(m / 3, s / 6);
+      }
+      if (ring > 0) {
+        const b = (ring - 1) * 4;
+        for (let m = 0; m < 3; m++) {
+          const a = b + m, c = b + 4 + m;
+          idx.push(a, c, a + 1, a + 1, c, c + 1);
+        }
+      }
+      ring++;
+      if (k === ib) break;
+    }
+    if (ring < 2) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return new THREE.Mesh(g, sideSign === 0 ? MAT.concreteDark : MAT.concrete);
+  };
+
+  for (const oc of openCuts) {
+    const segs = [];
+    let curA = null;
+    for (let i = oc.a; i <= oc.b; i++) {
+      const s = route.S[i];
+      const inSt = skipSpans.some(([a, b]) => s > a && s < b);
+      if (!inSt && curA == null) curA = Math.max(oc.a, i - 1);
+      else if (inSt && curA != null) { if (i - curA >= 2) segs.push([curA, Math.min(oc.b, i)]); curA = null; }
+    }
+    if (curA != null && oc.b - curA >= 2) segs.push([curA, oc.b]);
+    for (const [ia, ib] of segs) {
+      const floorM = buildStrip(ia, ib, -0.34, 0);
+      if (floorM) group.add(floorM);
+      for (const sd of [-1, 1]) {
+        const wallM = buildStrip(ia, ib, -0.34, sd);
+        if (wallM) group.add(wallM);
+      }
+    }
+  }
 }
 
 /* ---------------- 高架 ---------------- */
@@ -978,7 +1330,7 @@ function buildViaduct(route, group) {
   if (cur && cur.b - cur.a > 4) rawRuns.push(cur);
   /* 长高架段（如 16 号线全线高架）按约 900 m 切块，配合 computeBoundingSphere 让桥墩支持视锥剔除 */
   const runs = [];
-  const RUN_SLICE = 300;
+  const RUN_SLICE = 140;
   for (const r of rawRuns) {
     for (let a = r.a; a < r.b; a += RUN_SLICE) {
       const b = Math.min(r.b, a + RUN_SLICE);
@@ -990,16 +1342,50 @@ function buildViaduct(route, group) {
   const plinthGeo = new THREE.BoxGeometry(2.5, 0.55, 2.5);
   const padGeo = new THREE.BoxGeometry(1.3, 0.24, 1.0);
   const pierMat = MAT.concrete;
+  const elevHallZones = (route.stations || [])
+    .filter(st => st && !st.synthetic && st.y >= 8.0)
+    .map(st => {
+      const stopS = st.stopS != null ? st.stopS : (st.s || 0);
+      return { s0: stopS - 54, s1: stopS + 54, isIsland: (st.topology || 'island') === 'island' };
+    });
+  const splitRunByZones = (iA, iB, zones) => {
+    let segs = [{ a: iA, b: iB, zone: null }];
+    for (const z of zones) {
+      const za = clamp(Math.floor(z.s0 / route.ds), iA, iB);
+      const zb = clamp(Math.ceil(z.s1 / route.ds), iA, iB);
+      if (zb - za < 2) continue;
+      const next = [];
+      for (const seg of segs) {
+        if (seg.zone || zb <= seg.a || za >= seg.b) { next.push(seg); continue; }
+        if (za - seg.a > 2) next.push({ a: seg.a, b: za, zone: null });
+        next.push({ a: Math.max(seg.a, za), b: Math.min(seg.b, zb), zone: z });
+        if (seg.b - zb > 2) next.push({ a: zb, b: seg.b, zone: null });
+      }
+      segs = next;
+    }
+    return segs.filter(s => s.b - s.a > 2);
+  };
+  const deckSplitL = [[-7.4, -0.34], [-7.35, -1.15], [-6.2, -1.55], [-3.9, -1.55], [-3.9, -0.34]];
+  const deckSplitR = [[3.9, -0.34], [3.9, -1.55], [6.2, -1.55], [7.35, -1.15], [7.4, -0.34]];
 
   for (const run of runs) {
-    group.add(extrudeAlong(route, run.a, run.b, deckProf, MAT.concrete, { step: 2, uScale: 5, vScale: 5 }));
-    // 双岛四线越行站加宽桥梁箱梁翼缘板（承托 ±12.92 慢车越行线与站台底座）
+    for (const seg of splitRunByZones(run.a, run.b, elevHallZones.filter(z => z.isIsland))) {
+      if (seg.zone) {
+        group.add(extrudeAlong(route, seg.a, seg.b, deckSplitL, MAT.concrete, { step: 2, uScale: 5, vScale: 5 }));
+        group.add(extrudeAlong(route, seg.a, seg.b, deckSplitR, MAT.concrete, { step: 2, uScale: 5, vScale: 5 }));
+      } else {
+        group.add(extrudeAlong(route, seg.a, seg.b, deckProf, MAT.concrete, { step: 2, uScale: 5, vScale: 5 }));
+      }
+    }
+    // 双岛四线越行站加宽桥梁箱梁翼缘板（避让高架桥下站厅，仅承托车站两端过渡区）
     for (const sr of (route.sidingRanges || [])) {
       const ia = clamp(Math.floor(sr.sEnter0 / route.ds), run.a, run.b);
       const ib = clamp(Math.ceil(sr.sExit1 / route.ds), run.a, run.b);
       if (ib - ia < 3) continue;
       const wideDeck = [[-15.2, -0.34], [-14.8, -1.25], [-12.2, -1.55], [12.2, -1.55], [14.8, -1.25], [15.2, -0.34]];
-      group.add(extrudeAlong(route, ia, ib, wideDeck, MAT.concrete, { step: 2, uScale: 5, vScale: 5 }));
+      for (const seg of splitRunByZones(ia, ib, elevHallZones)) {
+        if (!seg.zone) group.add(extrudeAlong(route, seg.a, seg.b, wideDeck, MAT.concrete, { step: 2, uScale: 5, vScale: 5 }));
+      }
     }
     // 护栏（避开双岛加宽段）
     for (const side of [-1, 1]) {
@@ -1008,14 +1394,21 @@ function buildViaduct(route, group) {
     }
     const spanStep = 26;
     const s0 = route.S[run.a], s1 = route.S[run.b];
-    const cnt = Math.max(1, Math.floor((s1 - s0) / spanStep));
+    const rawCnt = Math.max(1, Math.floor((s1 - s0) / spanStep));
+    const pierS = [];
+    for (let k = 0; k < rawCnt; k++) {
+      const s = s0 + k * spanStep + 8;
+      if (!elevHallZones.some(z => s >= z.s0 && s <= z.s1)) pierS.push(s);
+    }
+    if (!pierS.length) continue;
+    const cnt = pierS.length;
     const piers = new THREE.InstancedMesh(pierGeo, pierMat, cnt);
     const caps = new THREE.InstancedMesh(capGeo, pierMat, cnt);
     const plinths = new THREE.InstancedMesh(plinthGeo, MAT.concreteDark, cnt);
     const pads = new THREE.InstancedMesh(padGeo, MAT.darkMetal, cnt * 2);
     const d = new THREE.Object3D();
     for (let k = 0; k < cnt; k++) {
-      const s = s0 + k * spanStep + 8;
+      const s = pierS[k];
       const f = route.frameAt(s);
       const h = Math.max(2.5, f.pos.y - 1.6);
       d.position.copy(f.pos); d.position.y = h / 2;
@@ -1090,7 +1483,7 @@ function buildRoads(route, group) {
   if (typeof G !== 'undefined' && G) G.roadRuns = rawRuns.length;
   if (!rawRuns.length) return 0;
   const runs = [];
-  const ROAD_SLICE = 300;
+  const ROAD_SLICE = 140;
   for (const r of rawRuns) {
     for (let a = r.a; a < r.b; a += ROAD_SLICE) {
       const b = Math.min(r.b, a + ROAD_SLICE);
@@ -1192,13 +1585,136 @@ function buildRoads(route, group) {
   return meshes;
 }
 
+/* 计算明挖洞口 U 型槽、下沉式露天站及浅埋站台的地面开洞多边形，
+   避免 y=-0.05 地面平面横切敞开 U 型槽轨道、下沉站台或洞口门洞 */
+function collectPortalGroundCutouts(route) {
+  const runs = (route && route._tunnelRuns) || [];
+  const openCuts = (route && route._openCutRuns) || openCutRanges(route);
+  if (!route.P || !route.R) return [];
+  const sp = tunnelGeometrySpec(route);
+  const ph = (route && route.platHalf) || PLATFORM_HALF;
+  const halfW = sp.boxHalfW - 0.10; // 紧贴 U 型槽/箱涵内墙，外部地面无缝衔接
+  const holes = [];
+
+  const pushStripHole = (ia, ib, halfWFn) => {
+    if (ib - ia < 1) return;
+    const leftPts = [], rightPts = [];
+    const stride = Math.max(1, Math.floor((ib - ia) / 36));
+    for (let i = ia; i <= ib; i += stride) {
+      const p = route.P[i], r = route.R[i], hw = halfWFn(route.S[i]);
+      leftPts.push([p.x - r.x * hw, p.z - r.z * hw]);
+      rightPts.push([p.x + r.x * hw, p.z + r.z * hw]);
+      if (i < ib && i + stride > ib) {
+        const pe = route.P[ib], re = route.R[ib], hwe = halfWFn(route.S[ib]);
+        leftPts.push([pe.x - re.x * hwe, pe.z - re.z * hwe]);
+        rightPts.push([pe.x + re.x * hwe, pe.z + re.z * hwe]);
+      }
+    }
+    const poly = leftPts.concat(rightPts.reverse());
+    if (poly.length >= 4) holes.push(poly);
+  };
+
+  // 1. 下沉式露天切土站及其前后坡道：合并为单个连续开洞，站台段加宽贴合外挡墙
+  for (const oc of openCuts) {
+    const sts = oc.stationIndices.map(si => route.stations[si]).filter(Boolean);
+    pushStripHole(oc.a, oc.b, (s) => {
+      for (const st of sts) {
+        if (Math.abs(s - st.s) <= ph + 6) {
+          return st.topology === 'side' ? 11.85 : (st.topology === 'double_island' ? 15.75 : 10.10);
+        }
+      }
+      return halfW;
+    });
+  }
+
+  // 2. 兜底防回归：任何未落入 openCuts 但标高处于 [-7.8, 0.25] 的浅埋站均自动开洞
+  for (const st of (route.stations || [])) {
+    if (!(st.y < 0.25 && st.y > -7.8)) continue;
+    if (isOpenCutAtS(route, st.s)) continue;
+    const ia = clamp(Math.floor((st.s - (ph + 6)) / route.ds), 0, route.N);
+    const ib = clamp(Math.ceil((st.s + (ph + 6)) / route.ds), 0, route.N);
+    const stHW = st.topology === 'side' ? 11.85 : (st.topology === 'double_island' ? 15.75 : 10.10);
+    pushStripHole(ia, ib, () => stHW);
+  }
+
+  // 3. 明挖隧道洞口 U 型槽及洞口下坡段（直到隧道顶板沉入 y=-0.25 以下）
+  for (const run of runs) {
+    const runMid = Math.round((run.a + run.b) * 0.5);
+    for (const [idx, dir] of [[run.a, -1], [run.b, 1]]) {
+      if (!isDaylightPortalEnd(route, idx, dir)) continue;
+      // 洞外沿 U 型槽向上延伸直至轨面升至 y > 0.28
+      const stepOut = clamp(Math.round(95 / route.ds), 6, 60);
+      const iOutLim = clamp(idx + dir * stepOut, 0, route.N);
+      let iOut = idx;
+      if (dir > 0) {
+        for (let i = idx; i <= iOutLim; i++) { iOut = i; if (route.P[i].y > 0.28) break; }
+      } else {
+        for (let i = idx; i >= iOutLim; i--) { iOut = i; if (route.P[i].y > 0.28) break; }
+      }
+      // 洞内沿下坡延伸直至隧道顶板（y + boxH）完全沉入地面 y = -0.25 以下，避免地面切片横穿门洞
+      const stepInMax = clamp(Math.round(320 / route.ds), 12, 160);
+      const iInLim = dir < 0
+        ? Math.min(runMid, idx + stepInMax)
+        : Math.max(runMid, idx - stepInMax);
+      let iIn = idx;
+      if (dir < 0) {
+        for (let i = idx; i <= iInLim; i++) { iIn = i; if (route.P[i].y + sp.boxH < -0.25) break; }
+      } else {
+        for (let i = idx; i >= iInLim; i--) { iIn = i; if (route.P[i].y + sp.boxH < -0.25) break; }
+      }
+      pushStripHole(Math.min(iIn, iOut), Math.max(iIn, iOut), () => halfW);
+    }
+  }
+  return holes;
+}
+
 /* ---------------- 地面 / 河流 ---------------- */
 function buildGround(route, group) {
   /* 地面平面必须盖住整条线路：线路可延伸到 ±20 km，
      原来固定 14 km 且以原点居中，远端建筑会「悬在虚空里」。
-     改为按线路中点居中、边长 60 km。 */
+     改为按线路中点居中、边长 60 km；在明挖洞口 U 型槽下穿段自动开洞，避免地面切穿轨道与洞门。 */
   const midPt = route.frameAt(route.length * 0.5).pos;
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000, 1, 1), MAT.ground);
+  const cutouts = collectPortalGroundCutouts(route);
+  let groundGeo;
+  if (cutouts.length) {
+    const H = 30000;
+    const shape = new THREE.Shape();
+    shape.moveTo(-H, -H);
+    shape.lineTo(H, -H);
+    shape.lineTo(H, H);
+    shape.lineTo(-H, H);
+    shape.closePath();
+    const addedBoxes = [];
+    for (const poly of cutouts) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const localPts = poly.map(([wx, wz]) => {
+        const lx = clamp(wx - midPt.x, -H + 50, H - 50);
+        const ly = clamp(-(wz - midPt.z), -H + 50, H - 50);
+        if (lx < minX) minX = lx; if (lx > maxX) maxX = lx;
+        if (ly < minY) minY = ly; if (ly > maxY) maxY = ly;
+        return [lx, ly];
+      });
+      const overlaps = addedBoxes.some(b => !(maxX < b.minX - 2 || minX > b.maxX + 2 || maxY < b.minY - 2 || minY > b.maxY + 2));
+      if (overlaps) continue;
+      addedBoxes.push({ minX, maxX, minY, maxY });
+      const hole = new THREE.Path();
+      hole.moveTo(localPts[0][0], localPts[0][1]);
+      for (let k = 1; k < localPts.length; k++) hole.lineTo(localPts[k][0], localPts[k][1]);
+      hole.closePath();
+      shape.holes.push(hole);
+    }
+    groundGeo = new THREE.ShapeGeometry(shape);
+    const posAttr = groundGeo.attributes.position;
+    const uvArr = new Float32Array(posAttr.count * 2);
+    for (let i = 0; i < posAttr.count; i++) {
+      uvArr[i * 2] = (posAttr.getX(i) + H) / (2 * H);
+      uvArr[i * 2 + 1] = (posAttr.getY(i) + H) / (2 * H);
+    }
+    groundGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+  } else {
+    groundGeo = new THREE.PlaneGeometry(60000, 60000, 1, 1);
+  }
+  const plane = new THREE.Mesh(groundGeo, MAT.ground);
   plane.rotation.x = -PI / 2;
   plane.position.set(midPt.x, -0.05, midPt.z);
   plane.receiveShadow = true;
@@ -1300,14 +1816,16 @@ function mergeWorldStatics(group) {
      无论相机在哪，每帧都要把约 60 万三角形整条线路提交一遍（主 pass 与阴影 pass 各一次）。
      现在按 WORLD_MERGE_CELL（米）的 XZ 网格再分一层，draw call 略增（每格每材质一个），
      但每个 mesh 只覆盖一小块，相机视锥外的格子被整块剔除。 */
-  const WORLD_MERGE_CELL = 1600;
+  const WORLD_MERGE_CELL = 420;
   const _c = new THREE.Vector3();
   for (const o of meshes) {
     const og = o.geometry;
     if (!og.boundingSphere) og.computeBoundingSphere();
     _c.copy(og.boundingSphere ? og.boundingSphere.center : _c.set(0, 0, 0)).applyMatrix4(o.matrixWorld);
     const cell = Math.floor(_c.x / WORLD_MERGE_CELL) + "," + Math.floor(_c.z / WORLD_MERGE_CELL);
-    const key = o.material.uuid + "|" + (o.castShadow ? 1 : 0) + "|" + cell;
+    /* 按是否带索引分桶，保留 extrudeAlong 索引几何避免 toNonIndexed 将顶点数放大 3.5–4 倍 */
+    const idxBit = og.index ? 'I' : 'N';
+    const key = o.material.uuid + "|" + (o.castShadow ? 1 : 0) + "|" + cell + "|" + idxBit;
     if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: !!o.castShadow, list: [] });
     buckets.get(key).list.push(o);
   }
@@ -1320,7 +1838,7 @@ function mergeWorldStatics(group) {
     for (const o of b.list) {
       relM4.multiplyMatrices(invGroup, o.matrixWorld);
       if (relM4.determinant() < 0) continue;
-      const g2 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      const g2 = o.geometry.clone();
       for (const k of Object.keys(g2.attributes)) {
         if (k !== 'position' && k !== 'normal' && k !== 'uv') g2.deleteAttribute(k);
       }

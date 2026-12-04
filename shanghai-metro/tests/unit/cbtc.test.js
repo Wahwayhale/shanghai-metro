@@ -5,6 +5,7 @@ const {
   cbtcBadgeOf,
   logTargetBarRatio,
   tailClearStaticLimit,
+  slowzoneSpeedAt,
   computeAxleBlocks,
   parabolicSpeedAt,
   computeAtpEnvelope,
@@ -125,6 +126,45 @@ ok('100m 分辨率显著高于线性（>0.60）', logTargetBarRatio(100) > 0.60 
   });
   ok('反向进站车头距 stopS - trainLen 尚有 40m 时不提前锁死站端限速',
     revApproach.vPerm > 20 && revApproach.atpBrake === false, revApproach);
+}
+
+/* 高速预告必须覆盖制动距离，不能等目标进入固定900m后突降包络。 */
+{
+  const ds = 10, N = 2200;
+  for (const dir of [1, -1]) {
+    const LIM = new Float32Array(N + 1).fill(430);
+    const s = dir > 0 ? 2000 : 20000;
+    const at = s + dir * 6000;
+    for (let i = 0; i <= N; i++) if ((i * ds - at) * dir >= 0) LIM[i] = 40;
+    const route = { ds, N, LIM, vmax: 430, length: N * ds };
+    const opts = { s, v: 110, dir, trainLen: 150, route, controlMode: 'AM', ato: true };
+    const env = computeAtpEnvelope(opts);
+    ok('430km/h车型提前识别6km外降速 dir=' + dir, env.limitReason === 'curve' && env.vPerm < 390, env);
+    const down = computeAtpEnvelope({ ...opts, grade: -0.02 });
+    ok('高速下坡按更长制动距离预告 dir=' + dir, down.vPerm < env.vPerm, { env, down });
+  }
+  const route = { ds, N, LIM: new Float32Array(N + 1).fill(430), vmax: 430, length: N * ds };
+  const base = { s: 2000, v: 110, dir: 1, trainLen: 150, route, controlMode: 'AM', ato: true };
+  const leader = computeAtpEnvelope({ ...base, leaderGap: 6000 });
+  ok('高速前车在900m外也纳入监督', leader.limitReason === 'leader' && leader.vPerm < 390, leader);
+  const signal = computeAtpEnvelope({ ...base, sigMode: 'fixed', nextSignal: { gap: 6000, state: 0 } });
+  ok('高速固定闭塞远方红灯纳入监督', signal.limitReason === 'signal' && signal.vPerm < 390, signal);
+  const station = computeAtpEnvelope({ ...base, targetStation: { stopS: 8000, served: true }, stopState: 'run' });
+  ok('高速远方终到站端提前监督', station.limitReason === 'station' && station.vPerm < 390, station);
+  const turnout = computeAtpEnvelope({ ...base, activeRoute: 'reverse', turnouts: [{ s: 8000, t: 1, target: 1 }] });
+  ok('高速远方反位道岔提前监督', turnout.limitReason === 'turnout' && turnout.vPerm < 390, turnout);
+}
+
+/* 临时限速ATP与ATO同源，覆盖预告/下降/最低值/失效及旧存档形态。 */
+{
+  const zone = { startClock: 100, startKmh: 100, limit: 40, until: 130 };
+  ok('临时限速2.5s预告结束前后连续', slowzoneSpeedAt(zone, 102.5) === 100 && Math.abs(slowzoneSpeedAt(zone, 102.5 + 1 / 120) - 99.975) < 1e-9);
+  ok('临时限速下降率保持3kmh每秒', slowzoneSpeedAt(zone, 103.5) === 97);
+  ok('临时限速到达最低值后停止下降', slowzoneSpeedAt(zone, 122.5) === 40 && slowzoneSpeedAt(zone, 123) === 40);
+  ok('临时限速没有起始元数据时兼容旧形态', slowzoneSpeedAt({ limit: 40 }, 103) === 40 && slowzoneSpeedAt(zone, null) === 40);
+  const route = { vmax: 120 };
+  ok('临时限速到期前仍受约束', tailClearStaticLimit(0, 1, 0, route, { slowzone: zone, clock: 130 - 1 / 120 }) === 40);
+  ok('临时限速到期后正确解除', tailClearStaticLimit(0, 1, 0, route, { slowzone: zone, clock: 130 }) === 120);
 }
 
 /* 6. 严格 ±0.50m / ±0.30m 停站对标与车门联锁 */

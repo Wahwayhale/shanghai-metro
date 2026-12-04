@@ -149,10 +149,18 @@ const base = { seed: 424242, diff: 'normal', legSeconds: 900, reverseAllowed: tr
     && stockBack.data.snap.stock.dir === -1
     && stockBack.data.snap.stock.lateral === 5.72
     && stockBack.data.snap.stock.service.stops[1].arr === 200);
+  const withPaxLoads = Object.assign({}, withStock, { snap: Object.assign({}, withStock.snap, {
+    stock: Object.assign({}, withStock.snap.stock, { paxLoadCounts: [10, 14, 15, 11, 12, 14] })
+  }) });
+  const paxLoadsBack = S.sessionFromSave(JSON.stringify(withPaxLoads));
+  ok('可选六车物理载荷快照往返保持', paxLoadsBack.ok
+    && paxLoadsBack.data.snap.stock.paxLoadCounts.join(',') === '10,14,15,11,12,14');
   const invalidStocks = [
     Object.assign({}, withStock.snap.stock, { dir: 1 }),
     Object.assign({}, withStock.snap.stock, { lateral: -5.72 }),
     Object.assign({}, withStock.snap.stock, { berthOffset: 9 }),
+    Object.assign({}, withStock.snap.stock, { paxLoadCounts: [10, 14, 15, 11, 12, -1] }),
+    Object.assign({}, withStock.snap.stock, { paxLoadCounts: [10, 14] }),
     Object.assign({}, withStock.snap.stock, { service: Object.assign({}, selectedService, { stops: selectedService.stops.slice(1) }) })
   ];
   ok('拒绝方向、股道、站位与运行图损坏的车辆载荷', invalidStocks.every(stock =>

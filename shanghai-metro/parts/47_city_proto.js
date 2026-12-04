@@ -176,12 +176,47 @@ const CITY_VISIBLE_DIST = 2500;  // 超过这个距离整块隐藏（配合 FogE
 let cityChunks = [];             // [{ cx, cz, near: [mesh], far: [mesh], x, z }]
 let cityMatRef = null;
 
+function cityChunkNormGeo(src) {
+  const g2 = src.clone();
+  for (const k of Object.keys(g2.attributes)) {
+    if (k !== 'position' && k !== 'normal' && k !== 'uv') g2.deleteAttribute(k);
+  }
+  if (!g2.attributes.normal) g2.computeVertexNormals();
+  if (!g2.attributes.uv) {
+    const n = g2.attributes.position.count;
+    g2.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+  }
+  return g2;
+}
+
+function cityVertexMat(baseMat) {
+  if (!baseMat) return baseMat;
+  const key = 'vmat|city';
+  let m = CITY_PROTO_CACHE.get(key);
+  if (!m) {
+    m = baseMat.clone();
+    m.vertexColors = true;
+    CITY_PROTO_CACHE.set(key, m);
+  }
+  if (m.color && baseMat.color) m.color.copy(baseMat.color);
+  if (m.emissive && baseMat.emissive) m.emissive.copy(baseMat.emissive);
+  m.emissiveIntensity = baseMat.emissiveIntensity;
+  m.map = baseMat.map || null;
+  m.emissiveMap = baseMat.emissiveMap || null;
+  m.roughness = baseMat.roughness;
+  m.metalness = baseMat.metalness;
+  m.envMapIntensity = baseMat.envMapIntensity;
+  m.needsUpdate = true;
+  return m;
+}
+
 function buildCityChunked(group, items, material) {
   cityChunks = [];
   cityMatRef = material;
   if (!items || !items.length) return { chunks: 0, meshes: 0 };
 
-  /* 按块 × 原型归类 */
+  /* 按空间分块归类：每块合并为 1 个近景静态网格 + 1 个远景合并实例化网格，
+     将每块 draw call 从 16 个降至 2 个，同时补全 boundingSphere 恢复硬件视锥剔除。 */
   const buckets = new Map();
   for (const it of items) {
     const kx = Math.floor(it.x / CITY_CHUNK);
@@ -189,23 +224,32 @@ function buildCityChunked(group, items, material) {
     const key = kx + ',' + kz;
     let ch = buckets.get(key);
     if (!ch) {
-      ch = { kx, kz, byProto: new Map() };
+      ch = { kx, kz, items: [], byProto: new Map() };
       buckets.set(key, ch);
     }
     const pk = CITY_PROTO_DEF[it.proto] ? it.proto : 'slab';
+    ch.items.push({ ...it, protoKey: pk });
     if (!ch.byProto.has(pk)) ch.byProto.set(pk, []);
     ch.byProto.get(pk).push(it);
   }
 
+  let farBoxGeo = CITY_FAR_GEO_CACHE.get('far_unit_box');
+  if (!farBoxGeo && typeof THREE !== 'undefined') {
+    farBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+    farBoxGeo.translate(0, 0.5, 0);
+    CITY_FAR_GEO_CACHE.set('far_unit_box', farBoxGeo);
+  }
+
   const d = new THREE.Object3D();
   const col = new THREE.Color();
+  const nearVertexMat = cityVertexMat(material);
   let meshCount = 0;
 
-  const makeMesh = (protoName, arr, far) => {
+  const makeFallbackInst = (protoName, arr, far) => {
     const proto = cityProto(protoName);
     const geo = far ? cityProtoFar(protoName) : proto.geo;
     const im = new THREE.InstancedMesh(geo, material, arr.length);
-    im.frustumCulled = true;          // 关键：让 three.js 跳过视锥外的块
+    im.frustumCulled = true;
     arr.forEach((it, i) => {
       d.position.set(it.x, it.y || 0, it.z);
       d.rotation.set(0, it.rot || 0, 0);
@@ -222,9 +266,10 @@ function buildCityChunked(group, items, material) {
     });
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.computeBoundingSphere();
     im.castShadow = false;
     im.receiveShadow = false;
-    im.visible = false;               // 由 updateCityLOD 决定
+    im.visible = false;
     group.add(im);
     meshCount++;
     return im;
@@ -232,13 +277,90 @@ function buildCityChunked(group, items, material) {
 
   for (const [, ch] of buckets) {
     const near = [], far = [];
-    for (const [pk, arr] of ch.byProto) {
-      near.push(makeMesh(pk, arr, false));
-      far.push(makeMesh(pk, arr, true));
+    // 近景：整块全部原型带顶点色合并为单个静态 Mesh（每块仅 1 个 draw call）
+    let nearMerged = null;
+    if (typeof BufferGeometryUtils !== 'undefined' && BufferGeometryUtils.mergeGeometries && ch.items.length > 0) {
+      const geos = [];
+      let wantIdx = false;
+      for (const it of ch.items) {
+        const proto = cityProto(it.protoKey);
+        if (proto.geo && proto.geo.index) wantIdx = true;
+      }
+      for (const it of ch.items) {
+        const proto = cityProto(it.protoKey);
+        const g2 = cityChunkNormGeo(proto.geo);
+        if (wantIdx && !g2.index && g2.attributes.position) {
+          const n = g2.attributes.position.count;
+          const idxArr = n > 65535 ? new Uint32Array(n) : new Uint16Array(n);
+          for (let k = 0; k < n; k++) idxArr[k] = k;
+          g2.setIndex(new THREE.BufferAttribute(idxArr, 1));
+        }
+        d.position.set(it.x, it.y || 0, it.z);
+        d.rotation.set(0, it.rot || 0, 0);
+        d.scale.set(
+          Math.max(0.05, it.w / proto.ref.w),
+          Math.max(0.05, it.h / proto.ref.h),
+          Math.max(0.05, it.d / proto.ref.d)
+        );
+        d.updateMatrix();
+        g2.applyMatrix4(d.matrix);
+        const vCnt = g2.attributes.position.count;
+        const cArr = new Float32Array(vCnt * 3);
+        const t = it.tint == null ? 1 : it.tint;
+        const b = t * (0.97 + (it.warmth || 0) * 0.06);
+        for (let k = 0; k < vCnt; k++) { cArr[k * 3] = t; cArr[k * 3 + 1] = t; cArr[k * 3 + 2] = b; }
+        g2.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+        geos.push(g2);
+      }
+      try { nearMerged = BufferGeometryUtils.mergeGeometries(geos, false); } catch (_) { nearMerged = null; }
+      geos.forEach(g2 => g2.dispose());
     }
+    if (nearMerged) {
+      nearMerged.computeBoundingSphere();
+      const nm = new THREE.Mesh(nearMerged, nearVertexMat);
+      nm.frustumCulled = true;
+      nm.castShadow = false;
+      nm.receiveShadow = false;
+      nm.matrixAutoUpdate = false;
+      nm.visible = false;
+      group.add(nm);
+      near.push(nm);
+      meshCount++;
+    } else {
+      for (const [pk, arr] of ch.byProto) near.push(makeFallbackInst(pk, arr, false));
+    }
+
+    // 远景：单盒体覆盖整块所有楼宇（每块仅 1 个 InstancedMesh）
+    if (farBoxGeo && ch.items.length) {
+      const fim = new THREE.InstancedMesh(farBoxGeo, material, ch.items.length);
+      fim.frustumCulled = true;
+      ch.items.forEach((it, i) => {
+        d.position.set(it.x, it.y || 0, it.z);
+        d.rotation.set(0, it.rot || 0, 0);
+        d.scale.set(Math.max(1, it.w), Math.max(1, it.h), Math.max(1, it.d));
+        d.updateMatrix();
+        fim.setMatrixAt(i, d.matrix);
+        const t = it.tint == null ? 1 : it.tint;
+        col.setRGB(t, t, t * (0.97 + (it.warmth || 0) * 0.06));
+        fim.setColorAt(i, col);
+      });
+      fim.instanceMatrix.needsUpdate = true;
+      if (fim.instanceColor) fim.instanceColor.needsUpdate = true;
+      fim.computeBoundingSphere();
+      fim.castShadow = false;
+      fim.receiveShadow = false;
+      fim.visible = false;
+      group.add(fim);
+      far.push(fim);
+      meshCount++;
+    } else {
+      for (const [pk, arr] of ch.byProto) far.push(makeFallbackInst(pk, arr, true));
+    }
+
     /* 块中心用于距离判定 */
-    let sx = 0, sz = 0, n = 0;
-    for (const [, arr] of ch.byProto) for (const it of arr) { sx += it.x; sz += it.z; n++; }
+    let sx = 0, sz = 0;
+    const n = ch.items.length;
+    for (const it of ch.items) { sx += it.x; sz += it.z; }
     cityChunks.push({ near, far, x: sx / n, z: sz / n });
   }
 
@@ -254,16 +376,19 @@ const CITY_VIS_HYST = 220;       // 可见性切换滞回（米）
 
 function updateCityLOD(camPos) {
   if (!cityChunks.length || !camPos) return;
+  const scale = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU) ? 0.68 : 1;
+  const lodDist = CITY_LOD_DIST * scale;
+  const visDist = CITY_VISIBLE_DIST * scale;
   for (const ch of cityChunks) {
     const dx = ch.x - camPos.x, dz = ch.z - camPos.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
 
     /* 沿用上一帧状态做滞回判断 */
-    const wasNear = ch.isNear !== undefined ? ch.isNear : (dist < CITY_LOD_DIST);
-    const wasVis = ch.visible !== undefined ? ch.visible : (dist < CITY_VISIBLE_DIST);
+    const wasNear = ch.isNear !== undefined ? ch.isNear : (dist < lodDist);
+    const wasVis = ch.visible !== undefined ? ch.visible : (dist < visDist);
 
-    const isNear = wasNear ? dist < CITY_LOD_DIST + CITY_LOD_HYST : dist < CITY_LOD_DIST - CITY_LOD_HYST;
-    const vis = wasVis ? dist < CITY_VISIBLE_DIST + CITY_VIS_HYST : dist < CITY_VISIBLE_DIST - CITY_VIS_HYST;
+    const isNear = wasNear ? dist < lodDist + CITY_LOD_HYST * scale : dist < lodDist - CITY_LOD_HYST * scale;
+    const vis = wasVis ? dist < visDist + CITY_VIS_HYST * scale : dist < visDist - CITY_VIS_HYST * scale;
 
     ch.isNear = isNear;
     ch.visible = vis;

@@ -34,6 +34,7 @@ const ATS = {
     this.on = force === undefined ? !this.on : !!force;
     $('ats').classList.toggle('on', this.on);
     $('atsBtn').classList.toggle('on', this.on);
+    if ($('tAts')) $('tAts').classList.toggle('on', this.on);
     if (this.on) { this.renderList(true); this.draw(); }
   },
 
@@ -54,7 +55,7 @@ const ATS = {
 
     const padL = 56, padR = 34;
     const x0 = padL, x1 = W - padR;
-    const yU = 92, yD = 186;
+    const yU = 104, yD = 192;
     const L = path.length || 1;
     const X = s => x0 + (clamp(s, 0, L) / L) * (x1 - x0);
 
@@ -215,13 +216,14 @@ const ATS = {
       }
     }
 
-    // 图例
+    // 图例（置顶 y=16 与上方错行车次标签 ly>=44 留足间距，避免重叠）
     ctx.textAlign = 'left';
-    ctx.font = '500 18px "Microsoft YaHei",sans-serif';
-    ctx.fillStyle = '#5f9be0'; ctx.fillText('● 运行', 42, 30);
-    ctx.fillStyle = '#ffb020'; ctx.fillText('● 停站', 132, 30);
-    ctx.fillStyle = '#ff4d4f'; ctx.fillText('● 扣车', 222, 30);
-    ctx.fillStyle = line ? line.color : '#8cc63f'; ctx.fillText('● 本务', 312, 30);
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 15px "Microsoft YaHei",sans-serif';
+    ctx.fillStyle = '#5f9be0'; ctx.fillText('● 运行', 42, 16);
+    ctx.fillStyle = '#ffb020'; ctx.fillText('● 停站', 124, 16);
+    ctx.fillStyle = '#ff4d4f'; ctx.fillText('● 扣车', 206, 16);
+    ctx.fillStyle = line ? line.color : '#8cc63f'; ctx.fillText('● 本务', 288, 16);
   },
 
   /* ---------------- 列车列表 ---------------- */

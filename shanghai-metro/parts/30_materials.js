@@ -9,11 +9,73 @@ function cv2d(w, h) {
   c.width = w; c.height = h;
   return [c, c.getContext('2d')];
 }
+function mobileTexScale(scale = 0.5) {
+  return (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU) ? scale : 1;
+}
+function cv2dScaled(w, h, mobileScale = 0.5) {
+  const s = mobileTexScale(mobileScale);
+  const cw = Math.max(16, Math.round(w * s));
+  const ch = Math.max(16, Math.round(h * s));
+  const [c, x] = cv2d(cw, ch);
+  if (s !== 1) x.scale(cw / w, ch / h);
+  return [c, x];
+}
+function evictRouteCaches(retainRoots = []) {
+  const retained = typeof collectRenderResources === 'function' ? collectRenderResources(retainRoots) : new Set();
+  const routeTexRe = /^(sign_|twall_|psdcap_|diag_|trsign|trportal2_|trtotem_|trwayfinding_)/;
+  const subMaps = new Set();
+  if (typeof MAT !== 'undefined' && MAT && MAT._sub && typeof MAT._sub.entries === 'function') subMaps.add(MAT._sub);
+  if (typeof MAT_CACHE !== 'undefined' && MAT_CACHE && typeof MAT_CACHE.values === 'function') {
+    for (const snap of MAT_CACHE.values()) {
+      if (snap && snap._sub && typeof snap._sub.entries === 'function') subMaps.add(snap._sub);
+    }
+  }
+  const candidateTex = new Map();
+  for (const [k, tex] of TEX_CACHE.entries()) {
+    if (!routeTexRe.test(k) || !tex || retained.has(tex)) continue;
+    candidateTex.set(tex, k);
+  }
+  if (!candidateTex.size) return { matsEvicted: 0, texEvicted: 0 };
+
+  const matRefsCandidate = m => {
+    if (!m) return false;
+    for (const p of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap']) {
+      if (m[p] && candidateTex.has(m[p])) return true;
+    }
+    return false;
+  };
+  let matsEvicted = 0;
+  for (const sub of subMaps) {
+    for (const [k, mat] of Array.from(sub.entries())) {
+      if (!matRefsCandidate(mat)) continue;
+      if (retained.has(mat)) {
+        for (const p of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap']) {
+          if (mat[p]) candidateTex.delete(mat[p]);
+        }
+        continue;
+      }
+      try { mat.dispose(); } catch (e) {}
+      sub.delete(k);
+      matsEvicted++;
+    }
+  }
+  let texEvicted = 0;
+  for (const [tex, k] of candidateTex.entries()) {
+    try { tex.dispose(); } catch (e) {}
+    const img = tex.image;
+    if (img && img.tagName === 'CANVAS') {
+      try { img.width = 0; img.height = 0; } catch (e) {}
+    }
+    TEX_CACHE.delete(k);
+    texEvicted++;
+  }
+  return { matsEvicted, texEvicted };
+}
 function toTex(canvas, rx = 1, ry = 1, srgb = true) {
   const t = new THREE.CanvasTexture(canvas);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx, ry);
-  t.anisotropy = 8;
+  t.anisotropy = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU) ? 4 : 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.needsUpdate = true;
   return t;
@@ -505,10 +567,15 @@ function texBuilding(variant = 0, floors = 16) {
 
 /* ---------------- 车厢侧面涂装 ---------------- */
 function doorOffsetsOf(line) {
+  const rtm = typeof rtmShanghaiProfile === 'function' ? rtmShanghaiProfile(line) : null;
+  if (rtm) return rtm.doors.slice();
   const sp = (typeof lineConsistSpec === 'function' && line) ? lineConsistSpec(line) : null;
   if (sp && sp.apm) return [-3.1, 3.1];                                    // 浦江 APM-Rubber (12.6m, 2 宽门)
   if (sp && sp.carLen <= 19.6) return [-6.5, -2.2, 2.2, 6.5];              // C 型窄体 (19.4m, 4 门)
+  if (line && line.model === 'L16') return [-8.125, 0, 8.125];             // 原包16A02 positions/slots同源，保持米制尺寸
+  if (line && line.model === 'CRH3A') return [-8.08, 0, 8.08];             // 市域机场线 CRH3A 模型：3 门/侧，门中心 0 / ±8.08（与 51_crh3a.js DOOR_Z 对齐）
   if (sp && sp.carLen >= 24.2) return [-6.8, 6.8];                         // 市域动车 CRHC / 磁浮 (24.5m, 双塞拉门)
+  if (line && line.model === 'L11') return [-9.30, -4.65, 0, 4.65, 9.30];  // 11 号线 openBVE 模型：5 门/侧
   if (line && line.doors === 5) return [-9.5, -4.75, 0, 4.75, 9.5];        // 15 号线 sh15 模型：5 门/侧
   return (line && line.doors === 3) ? [-7.6, 0, 7.6] : [-7.6, -2.6, 2.6, 7.6];
 }
@@ -549,7 +616,7 @@ function texCarSide(color, open = false, mirror = false, lineNo = '02', doorList
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 2048, H = 512;
   const halfLen = carLen * 0.5;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   if (mirror) { x.translate(W, 0); x.scale(-1, 1); }
   // 车体
   const g = x.createLinearGradient(0, 0, 0, H);
@@ -688,10 +755,22 @@ function texStationSign(station, line, dirTo) {
   const key = 'sign_' + line.id + '_' + station.zh + '_' + (dirTo || '');
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const BASE_W = 1536, BASE_H = 384;
-  const W = 1152, H = 288;
-  const S = W / BASE_W;                  // 0.75
+  const ms = mobileTexScale(0.5);
+  const W = Math.round(1152 * ms), H = Math.round(288 * ms);
+  const S = W / BASE_W;                  // 桌面 0.75，移动端 0.375（1/4 内存）
   const [c, x] = cv2d(W, H);
   x.scale(S, S);
+  // Keep complete bilingual names inside their existing columns, including long
+  // station/destination names. Measure before drawing; maxWidth is a final guard.
+  const fitSignText = (text, px, py, maxWidth) => {
+    const value = String(text == null ? '' : text);
+    const measured = x.measureText(value).width;
+    if (measured > maxWidth) {
+      x.font = x.font.replace(/([\d.]+)px/, (_, size) => Math.max(1, Math.floor(Number(size) * maxWidth / measured)) + 'px');
+    }
+    x.fillText(value, px, py, maxWidth);
+  };
+  const stationTextWidth = (dirTo ? BASE_W - 500 : BASE_W - 40) - 268;
   // 灯箱底板（顶部深灰金属檐 + 柔白灯箱面 + 底部线路色条）
   const bg = x.createLinearGradient(0, 0, 0, BASE_H);
   bg.addColorStop(0, '#f8faf9'); bg.addColorStop(0.88, '#eef1f0'); bg.addColorStop(1, '#dfe4e6');
@@ -707,11 +786,11 @@ function texStationSign(station, line, dirTo) {
   x.fillStyle = isLightLine ? '#101619' : '#ffffff';
   x.font = `800 ${line.badge.length > 1 ? 116 : 142}px "Microsoft YaHei",sans-serif`;
   x.textAlign = 'center';
-  x.fillText(line.badge, 110, 195);
+  fitSignText(line.badge, 110, 195, 196);
   x.font = '700 38px "Microsoft YaHei",sans-serif';
-  x.fillText(line.name, 110, 272);
+  fitSignText(line.name, 110, 272, 196);
   x.font = '600 24px "Segoe UI",sans-serif';
-  x.fillText((line.en || ('LINE ' + line.badge)).toUpperCase(), 110, 312);
+  fitSignText((line.en || ('LINE ' + line.badge)).toUpperCase(), 110, 312, 196);
 
   // 中部大号站名（中英双语居中对齐）
   x.textAlign = 'left';
@@ -719,10 +798,10 @@ function texStationSign(station, line, dirTo) {
   const zhLen = (station.zh || '').length;
   const zhSize = zhLen > 6 ? 92 : zhLen > 4 ? 112 : 132;
   x.font = `800 ${zhSize}px "PingFang SC","Microsoft YaHei",sans-serif`;
-  x.fillText(station.zh, 268, 196);
+  fitSignText(station.zh, 268, 196, stationTextWidth);
   x.fillStyle = '#4a565d';
   x.font = '600 42px "Segoe UI",Helvetica,sans-serif';
-  x.fillText((station.en || station.zh).toUpperCase(), 272, 276);
+  fitSignText((station.en || station.zh).toUpperCase(), 272, 276, stationTextWidth - 4);
 
   // 右侧开往方向 + 指示箭头
   if (dirTo) {
@@ -734,7 +813,7 @@ function texStationSign(station, line, dirTo) {
     x.textAlign = 'right';
     x.fillText('开往 · TO', BASE_W - 148, 126);
     x.fillStyle = '#151b1f'; x.font = '800 54px "Microsoft YaHei",sans-serif';
-    x.fillText(dirTo, BASE_W - 148, 198);
+    fitSignText(dirTo, BASE_W - 148, 198, 292);
     x.fillStyle = line.color;
     x.beginPath(); x.arc(BASE_W - 92, 184, 38, 0, TAU); x.fill();
     x.fillStyle = isLightLine ? '#101619' : '#ffffff';
@@ -752,7 +831,7 @@ function texLineDiagram(line, currentIdx) {
   const key = 'diag_' + line.id;
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 2048, H = 320;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   x.fillStyle = '#f4f6f5'; x.fillRect(0, 0, W, H);
   const n = line.stations.length;
   const x0 = 90, x1 = W - 90;
@@ -866,8 +945,9 @@ const THEMES = {
 };
 
 function createSky(theme) {
-  // 球体半径需落在 camera.far (2900) 以内且关闭深度测试，确保白天/黄昏/夜间天空永不被远裁剪面裁黑
-  const geo = new THREE.SphereGeometry(2200, 32, 20);
+  // 球体半径需严格落在移动端 (far=1600) 与桌面端 (far=2900) 远裁剪面以内且关闭深度测试，
+  // 防止宽屏视角正前方天空被 camera.far 裁切为大片黑块（fragment 仅依赖 normalize(vDir)，半径 900 与 2200 像素完全一致）
+  const geo = new THREE.SphereGeometry(900, 32, 20);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
     uniforms: {
@@ -993,7 +1073,7 @@ function texCarInterior(mirror = false, doorList, lineColor, carLen = 22.8) {
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 2048, H = 512;
   const halfLen = carLen * 0.5;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   if (mirror) { x.translate(W, 0); x.scale(-1, 1); }
   const g = x.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#dfe4e5'); g.addColorStop(0.52, '#d1d7d8'); g.addColorStop(1, '#bcc3c5');
@@ -1054,7 +1134,7 @@ function texTransferSign(st) {
   const key = 'trsign' + st.zh + (st.tr || []).join('');
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 1024, H = 206;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   x.clearRect(0, 0, W, H);
   // 底板
   x.fillStyle = 'rgba(9,14,18,.94)';
@@ -1202,7 +1282,7 @@ function texTrackWallSign(station, line, dirTo) {
   const key = 'twall_' + line.id + '_' + station.zh + '_' + (dirTo || '');
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 1024, H = 256;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   // 深灰蓝搪瓷底板 + 线路色上下腰线
   const g = x.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#161d22'); g.addColorStop(0.5, '#1d262d'); g.addColorStop(1, '#12181c');
@@ -1257,7 +1337,7 @@ function texPsdDoorCap(line, station, dirTo) {
   const key = 'psdcap_' + line.id + '_' + station.zh + '_' + (dirTo || '');
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 1024, H = 192;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   // 浅灰白铝塑门楣底面
   const g = x.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#eef1f2'); g.addColorStop(0.82, '#e2e7e9'); g.addColorStop(1, '#cfd6d9');
@@ -1341,7 +1421,7 @@ function texCarFloor(lineObj, isLead = false) {
   const key = `carfloor_${dl.join('_')}_${sp.carLen}_${sp.goa4 ? 1 : 0}_${isLead ? 'L' : 'M'}`;
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 256, H = 1024;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   // 双拼防滑地胶：两侧座椅区深铁灰、中央过道略浅石英灰
   x.fillStyle = '#3f4549'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#535a5f'; x.fillRect(48, 0, W - 96, H);
@@ -1390,7 +1470,7 @@ function texCarDoorLcd(lineObj) {
   const key = 'car_lcd_' + cur.id + '_' + (cur.stations ? cur.stations.length : 0);
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 1024, H = 192;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   // 屏底（暗青蓝科技底+顶部信息栏）
   x.fillStyle = '#0e161d'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#15222d'; x.fillRect(0, 0, W, 48);

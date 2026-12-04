@@ -67,7 +67,10 @@ function onboardShow(force) {
 function onboardFinish() {
   G.onboardOpen = false;
   $('onboard').classList.add('hidden');
-  try { localStorage.setItem(ONBOARD_KEY, '1'); } catch (e) { /* 忽略 */ }
+  try {
+    localStorage.setItem(ONBOARD_KEY, '1');
+    if (typeof notifyHostSaveDirty === 'function') notifyHostSaveDirty('profile');
+  } catch (e) { /* 忽略 */ }
   if (G.mode === 'driving') { clock.getDelta(); }
 }
 

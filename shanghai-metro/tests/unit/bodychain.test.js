@@ -169,6 +169,7 @@ function fresh() {
 
 /* 9. 实际 physics / ATO / 时刻表 / 信号共用坐标契约，不加载浏览器。 */
 const dynamics = require('../../parts/58_dynamics.js');
+const { paArrivalLeadDistance } = require('../../parts/59_audio_synth.js');
 const timetable = require('../../parts/57_timetable.js');
 function playerFixture(dir = -1, withChain = true) {
   const len = 138.55;
@@ -176,7 +177,7 @@ function playerFixture(dir = -1, withChain = true) {
     mode: 'driving', paused: false, s: 1000, v: 10, clock: 1000,
     targetIdx: dir < 0 ? 0 : 2, stopState: 'run', notchMode: 'smooth', lever: 0,
     ato: false, atoState: 'run', atoTimer: 0, eb: false, doorsOpen: false, doorT: 0,
-    announced: {}, results: [], doorAt: {}, penalties: 0, faultCount: 0,
+    announced: {}, results: [], doorAt: {}, penalties: 0, faultCount: 0, atpViol: 0, ebCount: 0,
     energyTraction: 0, regen: 0, session: {}, depFromS: 1000, diff: 'easy',
     reverse: dir > 0, serviceKind: '大交路'
   };
@@ -191,7 +192,7 @@ function playerFixture(dir = -1, withChain = true) {
   const vehicle = { dir, lateral: dir < 0 ? 5.9 : -5.9, setDoorT(t) { this.doorT = t; } };
   if (withChain) { vehicle.chain = new BodyChain(); vehicle.chain.reset(state.s, state.v, dir); }
   const stationObjs = stations.map(() => ({ psdL: { setOpen(t) { calls.psdL.push(t); } }, psdR: { setOpen(t) { calls.psdR.push(t); } } }));
-  const ctx = vm.createContext({ ...dynamics, ...timetable, G: state, train: vehicle, path: route, stationObjs,
+  const ctx = vm.createContext({ ...dynamics, ...timetable, paArrivalLeadDistance, G: state, train: vehicle, path: route, stationObjs,
     clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), KMH: 1 / 3.6, BRK_SRV: 1,
     playerTrainLen: () => len, playerLeader: () => null, weatherMu: () => 0.33, weatherGrip: () => 1,
     nearestNotch: v => Math.round(v * (v < 0 ? 7 : 4)), routeDef: { dwell: 30 }, line: { badge: '1' },
@@ -263,6 +264,100 @@ function playerFixture(dir = -1, withChain = true) {
   ok('反向终点索引零仍记录停车与到站报站', r.state.results.some(x => x.idx === 0) && r.calls.pa.some(x => x[0] === 'arr' && x[1] === 0), r.state.results);
   ok('反向出站及进站报站不会漏掉索引零', r.calls.pa.some(x => x[0] === 'next' && x[1] === 0));
 }
+
+/* ATO 用实际速度包络、执行器滞后与车链验证，避免只检查到站结果。 */
+function atoJourney({ dir = 1, grade = 0, diff = 'normal', distance = 600, limit = 80, speed = 0, fallingLimit = false, timedLimit = false } = {}) {
+  const f = playerFixture(dir);
+  Object.assign(f.ctx, require('../../parts/49_cbtc.js'));
+  f.route.length = 22000;
+  f.route.stations.forEach((station, index) => { station.stopS = 10000 + index * 5000; });
+  f.route.atpLimit = function (s, v, direction) { f.calls.atp.push(direction); return this.vmax; };
+  f.route.vmax = limit;
+  f.route.slope = grade * dir;
+  f.state.s = f.ctx.playerStopPos(f.route.stations[f.state.targetIdx]) - dir * distance;
+  f.state.v = speed;
+  f.state.ato = true; f.state.controlMode = 'AM'; f.state.diff = diff;
+  if (fallingLimit) {
+    f.route.ds = 10; f.route.N = f.route.length / f.route.ds;
+    f.route.LIM = Array.from({ length: f.route.N + 1 }, (_, index) => index * f.route.ds >= f.state.s + 180 ? 40 : limit);
+  }
+  if (timedLimit) f.state.slowzone = { limit: 40, startClock: f.state.clock, startKmh: speed * 3.6 + 6, until: f.state.clock + 90 };
+  let lastSign = 0, brakeToPower = 0, maxLever = 0, steps = 0, chatter = 0;
+  const signTimes = [];
+  while (!f.state.doorsOpen && f.state.ato && steps++ < 36000) {
+    f.ctx.physics(1 / 120); f.state.clock += 1 / 120;
+    const sign = f.state.lever > 0.15 ? 1 : f.state.lever < -0.15 ? -1 : 0;
+    if (sign && sign !== lastSign) {
+      if (lastSign === -1 && sign === 1 && f.ctx.stationDist() > 16) brakeToPower++;
+      lastSign = sign;
+      signTimes.push(f.state.clock);
+      while (signTimes.length && f.state.clock - signTimes[0] > 2) signTimes.shift();
+      if (signTimes.length >= 4) chatter++;
+    }
+    maxLever = Math.max(maxLever, Math.abs(f.state.lever));
+  }
+  return { f, err: f.ctx.stationDist(), brakeToPower, maxLever, steps, chatter };
+}
+for (const spec of [
+  { dir: 1 }, { dir: -1 }, { grade: 0.02 }, { grade: -0.02 },
+  { diff: 'hard', distance: 300 }, { diff: 'easy', distance: 150 },
+  { limit: 120, speed: 28, distance: 1800 },
+  { limit: 160, speed: 43, distance: 3500 },
+  { limit: 430, speed: 80, distance: 8000 },
+  { grade: -0.02, speed: 18, distance: 600, fallingLimit: true }
+]) {
+  const r = atoJourney(spec), name = JSON.stringify(spec);
+  const tol = spec.diff === 'hard' ? 0.30 : 0.50;
+  ok('ATO 连续进站无制动后反复大牵引 ' + name, r.brakeToPower === 0, { switches: r.brakeToPower });
+  ok('ATO 全距离两秒内无四次交替P/B ' + name, r.chatter === 0, { chatter: r.chatter });
+  ok('ATO 信号/车链/坡道组合精确停稳并开门 ' + name,
+    r.f.state.doorsOpen && Math.abs(r.err) <= tol && r.maxLever <= 1,
+    { err: r.err, steps: r.steps, state: r.f.state.atoState });
+  ok('ATO 正常运行不依赖 ATP 干预 ' + name, r.f.state.atpViol === 0 && r.f.state.ebCount === 0,
+    { atp: r.f.state.atpViol, eb: r.f.state.ebCount });
+}
+for (const grade of [0, -0.02]) {
+  const r = atoJourney({ distance: 4500, limit: 120, speed: 24, grade, timedLimit: true });
+  ok('下降临时限速不依赖ATP grade=' + grade, r.f.state.atpViol === 0 && r.f.state.ebCount === 0, { atp: r.f.state.atpViol, eb: r.f.state.ebCount });
+  ok('临时限速建立/到期后仍精确停站 grade=' + grade, r.f.state.doorsOpen && Math.abs(r.err) <= 0.5 && r.maxLever <= 1, { err: r.err, steps: r.steps });
+  ok('下降临时限速全过程无两秒四次指令交替 grade=' + grade, r.chatter === 0, { chatter: r.chatter });
+}
+{
+  const f = playerFixture(1);
+  Object.assign(f.ctx, require('../../parts/49_cbtc.js'));
+  f.ctx.accelFromTraction = ({ traction, brake }) => ({ a: traction - brake });
+  f.route.vmax = 120; f.route.stations[f.state.targetIdx].schArr = 0;
+  f.state.ato = true; f.state.s = f.ctx.playerStopPos(f.route.stations[f.state.targetIdx]) - 10000;
+  const zone = { startClock: 100, startKmh: 100, limit: 40, until: 105 };
+  f.state.slowzone = zone; f.state.clock = 104.7; f.state.vPermitted = 93.4; f.state.v = 90.5 / 3.6;
+  const expected = -(0.9 / 3.6) / 0.65;
+  ok('临时限速将到期时只预测到until且不提前解限', near(f.ctx.atoCommand(), expected, 1e-8), f.ctx.atoCommand());
+  f.state.clock = 105; f.state.vPermitted = 120;
+  ok('临时限速到期后恢复正常控制', f.ctx.atoCommand() > 0, f.ctx.atoCommand());
+  zone.until = 200; f.state.clock = 102.2; f.state.vPermitted = 100; f.state.v = 96.95 / 3.6;
+  ok('预测窗口跨过2.5s宽限边界时平滑制动', near(f.ctx.atoCommand(), -(1.05 / 3.6) / 0.65, 1e-8), f.ctx.atoCommand());
+  f.state.clock = 122.2; f.state.vPermitted = 40.9; f.state.v = 38 / 3.6;
+  ok('预测窗口跨过限速最低值时不继续固定减速', near(f.ctx.atoCommand(), expected, 1e-8), f.ctx.atoCommand());
+  zone.until = 105; f.state.clock = 104.7; f.state.vPermitted = 92.9; f.state.v = 90.5 / 3.6;
+  ok('未来时间限速将低于当前静态限速时提前接管', near(f.ctx.atoCommand(), -(0.4 / 3.6) / 0.65, 1e-8), f.ctx.atoCommand());
+  f.state.vPermitted = 80; f.state.v = 78 / 3.6;
+  ok('更低静态限速主导时不叠加非主导时间制动', f.ctx.atoCommand() === 0, f.ctx.atoCommand());
+  f.state.vPermitted = 92.9; f.state.v = 90.5 / 3.6; f.state.limitReason = 'curve'; f.state.vTarget = 40;
+  ok('空间包络下降更快时保留其更强前馈', f.ctx.atoCommand() < -0.8 && f.ctx.atoCommand() >= -1, f.ctx.atoCommand());
+}
+{
+  const f = playerFixture(1);
+  f.state.ato = true; f.state.v = 0.1; f.state.vPermitted = 0;
+  f.state.s = f.ctx.playerStopPos(f.route.stations[f.state.targetIdx]) - 10;
+  ok('ATO 低速对位服从零速度授权', f.ctx.atoCommand() <= 0, f.state.lever);
+  f.state.vPermitted = 80; f.state.v = 3.5;
+  f.state.s = f.ctx.playerStopPos(f.route.stations[f.state.targetIdx]) - 16.001;
+  const before = f.ctx.atoCommand();
+  f.state.s += 0.002;
+  const after = f.ctx.atoCommand();
+  ok('ATO 16米边界无牵引制动跳变', Math.abs(after - before) < 0.01, { before, after });
+}
+
 {
   const { ctx, state, route } = playerFixture();
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../../parts/48_signals.js'), 'utf8'), ctx);

@@ -9,6 +9,30 @@ class AudioEngine {
     this.vType = 'IGBT';
     this.vvvfProfile = 'ALSTOM_ONIX';
     this.ready = false;
+    this.paGain = null;
+    this._paDiag = '';
+    this._lastMutedItem = null;
+    this._paEl = null;
+    this._paUnlocked = false;
+    this._paPendingPlay = false;
+    this._paBlobUrl = null;
+    this._paPlayToken = 0;
+    this._paLoading = false;
+    this._paFetchCancel = null;
+    this._paBuf = null;
+    this._paBufSrc = null;
+    this._paBufItem = null;
+    this._paBufActive = false;
+    this._paBufStartedAt = 0;
+    this._paBufOffset = 0;
+    this._paBufEndAt = 0;
+    this._paSegs = null;
+    this._paSegIdx = 0;
+    this._paSegItem = null;
+    this._paSegTimer = null;
+    this._paBufCache = new Map();
+    this._opusDecPromise = null;
+    this._paBackend = null;
     this._paAudio = null;
     this._paMeta = null;
     this._paQueue = [];
@@ -21,12 +45,28 @@ class AudioEngine {
     this._ttsTimer = null;
     this._prevS = null;
     this._lastJointWallT = 0;
+    this._dqActive = false;
+    this._dqNode = null;
+    this._dqScript = null;
+    this._dqSynth = null;
+    this._dqLastMsgT = 0;
+    this._dqBlobUrl = null;
+    this._railBuffers = [];
+    this._railActiveCount = 0;
+    this._railSeq = 0;
+    this._wasStoppedForRel = true;
   }
 
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        try { const r = this.ctx.resume(); if (r && typeof r.catch === 'function') r.catch(() => {}); } catch (e) {}
+      }
+      this.unlockPA();
+      return;
+    }
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
+    if (!AC) { this.unlockPA(); return; }
     this.ctx = new AC();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.volume;
@@ -34,16 +74,30 @@ class AudioEngine {
     this.comp.threshold.value = -14;
     this.comp.ratio.value = 4;
     this.master.connect(this.comp).connect(this.ctx.destination);
+    this.paGain = this.ctx.createGain();
+    this.paGain.gain.value = this._paVol();
+    this.paGain.connect(this.comp);
 
-    // 隧道混响总线
+    // 隧道早反射多抽头混响总线
     this.echo = this.ctx.createDelay(0.5);
-    this.echo.delayTime.value = 0.11;
+    this.echo.delayTime.value = 0.022;
+    this.echoTap2 = this.ctx.createDelay(0.5);
+    this.echoTap2.delayTime.value = 0.052;
+    this.echoTap3 = this.ctx.createDelay(0.5);
+    this.echoTap3.delayTime.value = 0.096;
+    this.echoLp = this.ctx.createBiquadFilter();
+    this.echoLp.type = 'lowpass';
+    this.echoLp.frequency.value = 2200;
     this.echoGain = this.ctx.createGain();
-    this.echoGain.gain.value = 0.18;
-    this.echo.connect(this.echoGain).connect(this.master);
+    this.echoGain.gain.value = 0.16;
+    this.echo.connect(this.echoLp).connect(this.echoGain).connect(this.master);
+    this.echoTap2.connect(this.echoLp);
+    this.echoTap3.connect(this.echoLp);
     this.echoSend = this.ctx.createGain();
     this.echoSend.gain.value = 0;
     this.echoSend.connect(this.echo);
+    this.echoSend.connect(this.echoTap2);
+    this.echoSend.connect(this.echoTap3);
 
     // 白噪缓冲
     const sr = this.ctx.sampleRate;
@@ -51,15 +105,43 @@ class AudioEngine {
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
-    // 1. 多型号 PWM VVVF 谐波声源（主载波 + 上下边带 + 电机基波 + 齿轮啮合）
+    // 1. 混合 VVVF 电机主母线：车体壳体 EQ + 实时 dq 电机引擎（带传统振荡器回退与遥测兼容）
+    this.motorGain = this.ctx.createGain();
+    this.motorGain.gain.value = 0;
+    this.motorGain.connect(this.master);
+    this.motorGain.connect(this.echoSend);
+    this.motorBus = this.motorGain;
+
+    this.motorHpf = this.ctx.createBiquadFilter();
+    this.motorHpf.type = 'highpass';
+    this.motorHpf.frequency.value = 70;
+    this.motorEq1 = this.ctx.createBiquadFilter();
+    this.motorEq1.type = 'peaking';
+    this.motorEq1.frequency.value = 520;
+    this.motorEq1.Q.value = 1.6;
+    if (this.motorEq1.gain) this.motorEq1.gain.value = 3.2;
+    this.motorEq2 = this.ctx.createBiquadFilter();
+    this.motorEq2.type = 'peaking';
+    this.motorEq2.frequency.value = 1180;
+    this.motorEq2.Q.value = 1.8;
+    if (this.motorEq2.gain) this.motorEq2.gain.value = 2.8;
+    this.motorBodyLpf = this.ctx.createBiquadFilter();
+    this.motorBodyLpf.type = 'lowpass';
+    this.motorBodyLpf.frequency.value = 3600;
+    this.motorHpf.connect(this.motorEq1).connect(this.motorEq2).connect(this.motorBodyLpf).connect(this.motorGain);
+
+    // 传统振荡器组（始终更新供诊断与 dq 尚未挂载时无缝回退）
+    this._legacyBus = this.ctx.createGain();
+    this._legacyBus.gain.value = 1;
+    this._legacyBus.connect(this.master);
+    this._legacyBus.connect(this.echoSend);
+
     this.oscCarrier = this.ctx.createOscillator();
     this.oscCarrier.type = 'triangle';
     this.oscCarrier.frequency.value = 240;
     this.carrierGain = this.ctx.createGain();
     this.carrierGain.gain.value = 0;
-    this.oscCarrier.connect(this.carrierGain);
-    this.carrierGain.connect(this.master);
-    this.carrierGain.connect(this.echoSend);
+    this.oscCarrier.connect(this.carrierGain).connect(this._legacyBus);
     this.oscCarrier.start();
 
     this.oscSide1 = this.ctx.createOscillator();
@@ -67,7 +149,7 @@ class AudioEngine {
     this.oscSide1.frequency.value = 280;
     this.sideGain1 = this.ctx.createGain();
     this.sideGain1.gain.value = 0;
-    this.oscSide1.connect(this.sideGain1).connect(this.master);
+    this.oscSide1.connect(this.sideGain1).connect(this._legacyBus);
     this.oscSide1.start();
 
     this.oscSide2 = this.ctx.createOscillator();
@@ -75,7 +157,7 @@ class AudioEngine {
     this.oscSide2.frequency.value = 200;
     this.sideGain2 = this.ctx.createGain();
     this.sideGain2.gain.value = 0;
-    this.oscSide2.connect(this.sideGain2).connect(this.master);
+    this.oscSide2.connect(this.sideGain2).connect(this._legacyBus);
     this.oscSide2.start();
 
     this.oscMotor = this.ctx.createOscillator();
@@ -84,9 +166,9 @@ class AudioEngine {
     this.motorFilter = this.ctx.createBiquadFilter();
     this.motorFilter.type = 'lowpass';
     this.motorFilter.frequency.value = 520;
-    this.motorGain = this.ctx.createGain();
-    this.motorGain.gain.value = 0;
-    this.oscMotor.connect(this.motorFilter).connect(this.motorGain).connect(this.master);
+    this._legacyMotorGain = this.ctx.createGain();
+    this._legacyMotorGain.gain.value = 0;
+    this.oscMotor.connect(this.motorFilter).connect(this._legacyMotorGain).connect(this._legacyBus);
     this.oscMotor.start();
 
     this.oscGear = this.ctx.createOscillator();
@@ -94,17 +176,17 @@ class AudioEngine {
     this.oscGear.frequency.value = 40;
     this.gearGain = this.ctx.createGain();
     this.gearGain.gain.value = 0;
-    this.oscGear.connect(this.gearGain).connect(this.master);
+    this.oscGear.connect(this.gearGain).connect(this._legacyBus);
     this.oscGear.start();
 
-    // 保留旧字段别名兼容外部调试
+    // 保留旧字段别名兼容外部调试与回归
     this.osc1 = this.oscCarrier;
     this.osc2 = this.oscSide1;
     this.osc3 = this.oscMotor;
     this.trGain = this.carrierGain;
     this.whineGain = this.sideGain1;
 
-    // 2. 轮轨滚动白噪
+    // 2. 三层轮轨滚动噪声（低频车体 + 中频轨枕/波磨 + 高频钢轨亮泽）
     this.rollSrc = this.ctx.createBufferSource();
     this.rollSrc.buffer = this.noiseBuf;
     this.rollSrc.loop = true;
@@ -112,9 +194,29 @@ class AudioEngine {
     this.rollFilter.type = 'bandpass';
     this.rollFilter.frequency.value = 220;
     this.rollFilter.Q.value = 1.4;
+    this.rollSubLp = this.ctx.createBiquadFilter();
+    this.rollSubLp.type = 'lowpass';
+    this.rollSubLp.frequency.value = 120;
+    this.rollCorrugBp = this.ctx.createBiquadFilter();
+    this.rollCorrugBp.type = 'bandpass';
+    this.rollCorrugBp.frequency.value = 340;
+    this.rollCorrugBp.Q.value = 3.2;
+    this.rollHiBp = this.ctx.createBiquadFilter();
+    this.rollHiBp.type = 'bandpass';
+    this.rollHiBp.frequency.value = 1950;
+    this.rollHiBp.Q.value = 0.9;
+    this.rollSubGain = this.ctx.createGain();
+    this.rollSubGain.gain.value = 0.65;
+    this.rollCorrugGain = this.ctx.createGain();
+    this.rollCorrugGain.gain.value = 0.42;
+    this.rollHiGain = this.ctx.createGain();
+    this.rollHiGain.gain.value = 0.24;
     this.rollGain = this.ctx.createGain();
     this.rollGain.gain.value = 0;
     this.rollSrc.connect(this.rollFilter).connect(this.rollGain);
+    this.rollSrc.connect(this.rollSubLp).connect(this.rollSubGain).connect(this.rollGain);
+    this.rollSrc.connect(this.rollCorrugBp).connect(this.rollCorrugGain).connect(this.rollGain);
+    this.rollSrc.connect(this.rollHiBp).connect(this.rollHiGain).connect(this.rollGain);
     this.rollGain.connect(this.master);
     this.rollGain.connect(this.echoSend);
     this.rollSrc.start();
@@ -185,12 +287,172 @@ class AudioEngine {
     this.ambSrc.connect(this.ambFilter).connect(this.ambGain).connect(this.master);
     this.ambSrc.start();
 
+    this._initRailBuffers();
+    this._initDqEngine();
+
     this.ready = true;
+    this.unlockPA();
+  }
+
+  _initRailBuffers() {
+    this._railBuffers = [];
+    if (!this.ctx || typeof this.ctx.createBuffer !== 'function') return;
+    const targetSr = typeof RAIL_IMPACT_SAMPLE_RATE !== 'undefined' ? RAIL_IMPACT_SAMPLE_RATE : 24000;
+    if (typeof RAIL_IMPACT_CLIPS !== 'undefined' && Array.isArray(RAIL_IMPACT_CLIPS) && typeof decodeMuLawBase64 === 'function') {
+      for (const clip of RAIL_IMPACT_CLIPS) {
+        const samples = decodeMuLawBase64(clip.b64);
+        if (!samples || !samples.length) continue;
+        const buf = this.ctx.createBuffer(1, samples.length, targetSr);
+        const ch = buf.getChannelData(0);
+        ch.set(samples);
+        this._railBuffers.push(buf);
+      }
+    }
+    if (!this._railBuffers.length) {
+      const len = Math.floor(targetSr * 0.16);
+      const buf = this.ctx.createBuffer(1, len, targetSr);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const t = i / targetSr;
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-t / 0.015) * 0.65 + Math.sin(2 * Math.PI * 95 * t) * Math.exp(-t / 0.045) * 0.5;
+      }
+      this._railBuffers.push(buf);
+    }
+  }
+
+  _attachScriptDq() {
+    if (!this.ctx || this._dqActive || typeof createDqMotorSynth !== 'function' || typeof this.ctx.createScriptProcessor !== 'function') return;
+    try {
+      const bufSz = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU) ? 4096 : 2048;
+      const sp = this.ctx.createScriptProcessor(bufSz, 0, 2);
+      const synth = createDqMotorSynth(this.ctx.sampleRate, {
+        profiles: typeof VVVF_PROFILES !== 'undefined' ? VVVF_PROFILES : {}
+      });
+      sp.onaudioprocess = (ev) => {
+        const ob = ev.outputBuffer;
+        const ch0 = ob.getChannelData(0);
+        const ch1 = ob.numberOfChannels > 1 ? ob.getChannelData(1) : null;
+        synth.renderStereo(ch0, ch1);
+      };
+      sp.connect(this.motorHpf);
+      this._dqScript = sp;
+      this._dqSynth = synth;
+      this._dqActive = true;
+      if (this._legacyBus && this._legacyBus.gain) {
+        this._legacyBus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+      }
+    } catch (e) {}
+  }
+
+  _initDqEngine() {
+    if (!this.ctx || typeof createDqMotorSynth !== 'function') return;
+    const canWorklet = typeof AudioWorkletNode === 'function'
+      && this.ctx.audioWorklet && typeof this.ctx.audioWorklet.addModule === 'function'
+      && typeof buildDqWorkletCode === 'function'
+      && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
+    if (!canWorklet) {
+      this._attachScriptDq();
+      return;
+    }
+    try {
+      const blobUrl = URL.createObjectURL(new Blob([buildDqWorkletCode()], { type: 'application/javascript' }));
+      this._dqBlobUrl = blobUrl;
+      this.ctx.audioWorklet.addModule(blobUrl).then(() => {
+        try { URL.revokeObjectURL(blobUrl); } catch (e) {}
+        this._dqBlobUrl = null;
+        if (!this.ctx) return;
+        const node = new AudioWorkletNode(this.ctx, 'metro-dq-motor', {
+          numberOfInputs: 0,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+          processorOptions: { profiles: typeof VVVF_PROFILES !== 'undefined' ? VVVF_PROFILES : {} }
+        });
+        node.connect(this.motorHpf);
+        this._dqNode = node;
+        this._dqActive = true;
+        if (this._legacyBus && this._legacyBus.gain) {
+          this._legacyBus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+        }
+      }).catch(() => {
+        try { URL.revokeObjectURL(blobUrl); } catch (e) {}
+        this._dqBlobUrl = null;
+        this._attachScriptDq();
+      });
+    } catch (e) {
+      this._attachScriptDq();
+    }
+  }
+
+  unlockPA() {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      try {
+        const rp = this.ctx.resume();
+        if (rp && typeof rp.catch === 'function') rp.catch(() => {});
+      } catch (e) {}
+    }
+    if (this._paPendingPlay && this._paAudio && this._paAudio.paused && this._paAudio.src && !this._paPaused) {
+      this._paPendingPlay = false;
+      try {
+        const p = this._paAudio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => { this._paUnlocked = true; }).catch((err) => {
+            if (err && err.name === 'NotAllowedError') this._paPendingPlay = true;
+          });
+        } else {
+          this._paUnlocked = true;
+        }
+      } catch (e) {}
+      return;
+    }
+    if (this._paUnlocked || typeof Audio === 'undefined') return;
+    try {
+      const el = this._ensurePaEl();
+      if (!el || this._paAudio) return;
+      // 使用 blob: 静音 WAV 预解锁移动端复用的 <audio>（严格遵守 CSP media-src 'self' blob:，不走 data:）
+      if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        const wav = new Uint8Array([
+          82,73,70,70,40,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,
+          68,172,0,0,136,88,1,0,2,0,16,0,100,97,116,97,4,0,0,0,0,0,0,0
+        ]);
+        const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+        el.muted = true;
+        el.src = url;
+        const done = () => {
+          try { URL.revokeObjectURL(url); } catch (e) {}
+          if (!this._paAudio && el.src === url) {
+            try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {}
+            el.muted = false;
+          } else if (!this._paAudio) {
+            el.muted = false;
+          }
+        };
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => { this._paUnlocked = true; done(); }).catch(() => { done(); });
+        } else {
+          this._paUnlocked = true;
+          done();
+        }
+      }
+    } catch (e) {}
+  }
+
+  _ensurePaEl() {
+    if (this._paEl) return this._paEl;
+    if (typeof Audio === 'undefined') return null;
+    const el = new Audio();
+    el.preload = 'auto';
+    el.playsInline = true;
+    try { el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', ''); } catch (e) {}
+    this._paEl = el;
+    return el;
   }
 
   setVolume(v) {
     this.volume = clamp(v, 0, 1);
-    if (this.master) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.04);
+    if (!this.volume && typeof l16AudioStop === 'function') l16AudioStop(this);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.04);
+    if (this.paGain && this.ctx) this.paGain.gain.setTargetAtTime(this._paVol(), this.ctx.currentTime, 0.04);
     if (this._paAudio) this._paAudio.volume = this._paVol();
   }
 
@@ -235,14 +497,35 @@ class AudioEngine {
     if (!this.ready || !this.ctx) return;
     const t = this.ctx.currentTime;
     const spd = Math.max(0, st.speed || 0);
+    const traction = clamp(st.traction || 0, 0, 1);
+    const brake = clamp(st.brake || 0, 0, 1);
     const prof = st.vvvfProfile || this.vvvfProfile || this.vType || 'ALSTOM_ONIX';
+    // 用实体UUID而不是对象引用隔离同型号换车，音频引擎不持有退役列车。
+    if (this._l16StockKey !== st.stockKey && typeof l16AudioStop === 'function') l16AudioStop(this);
+    this._l16StockKey = st.stockKey;
+    // 16A02保留原Vorbis采样；解码失败才回退既有合成，不能两套电机叠音。
+    const l16Sampled = st.stockModel === 'L16' && typeof l16AudioUpdate === 'function'
+      ? l16AudioUpdate(this, spd, { traction, brake, exterior: !!st.exterior, paused: this._paPaused || this.volume <= 0 }, dt)
+      : false;
+    if (st.stockModel !== 'L16' && typeof l16AudioStop === 'function') l16AudioStop(this);
+    if (this._legacyBus && this._legacyBus.gain) {
+      this._legacyBus.gain.setTargetAtTime(l16Sampled || this._dqActive ? 0 : 1, t, 0.05);
+    }
+
+    // 起步缓解制动排气声
+    if (this._wasStoppedForRel && traction > 0.16 && spd < 0.35) {
+      this._wasStoppedForRel = false;
+      this.hiss(0.42, 0.045);
+    } else if (spd < 0.08 && traction < 0.05) {
+      this._wasStoppedForRel = true;
+    }
 
     const synth = typeof vvvfSynthFrame === 'function'
       ? vvvfSynthFrame({
           profile: prof,
           speedMs: spd,
-          traction: st.traction || 0,
-          brake: st.brake || 0,
+          traction,
+          brake,
           vmaxKmh: st.vmaxKmh || 80
         })
       : null;
@@ -257,27 +540,54 @@ class AudioEngine {
       this.carrierGain.gain.setTargetAtTime(synth.carrierGain, t, 0.05);
       this.sideGain1.gain.setTargetAtTime(synth.sideGain, t, 0.05);
       this.sideGain2.gain.setTargetAtTime(synth.sideGain * 0.85, t, 0.05);
-      this.motorGain.gain.setTargetAtTime(synth.motorGain, t, 0.06);
+      if (this._legacyMotorGain) this._legacyMotorGain.gain.setTargetAtTime(synth.motorGain, t, 0.06);
       this.gearGain.gain.setTargetAtTime(synth.gearGain, t, 0.05);
+
+      const effort = Math.max(traction, brake * (synth.regenEff != null ? synth.regenEff : 1));
+      const motorTarget = (spd > 0.08 || effort > 0.04) ? clamp(0.42 + 0.58 * effort, 0.35, 1.0) : 0;
+      this.motorGain.gain.setTargetAtTime(l16Sampled ? 0 : motorTarget, t, 0.05);
     }
 
-    // 轮轨滚动（车厢外或隧道更响）
-    const rollF = 160 + spd * 14;
-    const rollG = spd < 0.3 ? 0 : Math.min(0.11, (spd / 26) * (st.inTunnel ? 0.11 : 0.06));
-    this.rollFilter.frequency.setTargetAtTime(rollF, t, 0.08);
-    this.rollGain.gain.setTargetAtTime(rollG, t, 0.08);
-    this.echoSend.gain.setTargetAtTime(st.inTunnel ? 0.42 : (st.nearStation ? 0.2 : 0), t, 0.15);
+    if (this.motorBodyLpf) {
+      this.motorBodyLpf.frequency.setTargetAtTime(st.exterior ? 4800 : 3600, t, 0.08);
+    }
 
-    // 转向架 4 拍钢轨接头 / 道岔冲击声 (t1=d_axle/v, t2=d_bogie/v)
-    if (Number.isFinite(st.s)) {
+    // 同步实时状态到 dq 物理电机合成器 (AudioWorklet 约 30Hz 节流，ScriptProcessor 直接传值)
+    if (l16Sampled && !synth) this.motorGain.gain.setTargetAtTime(0, t, 0.05);
+    const dqState = { profileId: prof, speedMs: l16Sampled ? 0 : spd, traction: l16Sampled ? 0 : traction, brake: l16Sampled ? 0 : brake, exterior: !!st.exterior };
+    if (this._dqSynth) {
+      this._dqSynth.setState(dqState);
+    } else if (this._dqNode && this._dqNode.port) {
+      const nowW = typeof performance !== 'undefined' && performance.now ? performance.now() : t * 1000;
+      if (nowW - this._dqLastMsgT > 28) {
+        this._dqLastMsgT = nowW;
+        try { this._dqNode.port.postMessage(dqState); } catch (e) {}
+      }
+    }
+
+    // 三层轮轨滚动声 + 波磨呼啸
+    const rollF = 180 + spd * 15;
+    const extBoost = st.exterior ? 1.25 : 1.0;
+    const rollG = spd < 0.3 ? 0 : Math.min(0.14, (spd / 24) * (st.inTunnel ? 0.115 : 0.072) * extBoost);
+    this.rollFilter.frequency.setTargetAtTime(rollF, t, 0.08);
+    if (this.rollCorrugBp) this.rollCorrugBp.frequency.setTargetAtTime(clamp(170 + spd * 17, 170, 560), t, 0.08);
+    if (this.rollHiBp) this.rollHiBp.frequency.setTargetAtTime(clamp(1400 + spd * 60, 1400, 3200), t, 0.08);
+    this.rollGain.gain.setTargetAtTime(rollG, t, 0.08);
+    this.echoSend.gain.setTargetAtTime(st.inTunnel ? 0.44 : (st.nearStation ? 0.22 : 0.04), t, 0.15);
+
+    // 真实 Public-Domain 钢轨接头/高架伸缩缝/道岔撞击（磁浮自动关闭）
+    if (Number.isFinite(st.s) && !st.maglev) {
       if (this._prevS != null && spd > 1.5 && typeof shouldTriggerJoint === 'function') {
-        const jHit = shouldTriggerJoint(this._prevS, st.s, st.turnouts, 300);
-        const nowWall = performance.now ? performance.now() * 0.001 : t;
+        const railStep = st.elevated ? 30 : 90;
+        const jHit = shouldTriggerJoint(this._prevS, st.s, st.turnouts, railStep);
+        const nowWall = typeof performance !== 'undefined' && performance.now ? performance.now() * 0.001 : t;
         if (jHit && (nowWall - this._lastJointWallT) > 0.22) {
           this._lastJointWallT = nowWall;
-          this.bogieClack(spd, st.bogieHalf || 7.4, !!st.inTunnel, jHit.kind === 'turnout');
+          this.bogieClack(spd, st.bogieHalf || 7.4, !!st.inTunnel, jHit.kind === 'turnout', !!st.elevated, !!st.apm);
         }
       }
+      this._prevS = st.s;
+    } else if (Number.isFinite(st.s)) {
       this._prevS = st.s;
     }
 
@@ -298,8 +608,8 @@ class AudioEngine {
     }
 
     // 空气制动声（低速时风阀放气；驻停前略带闸瓦啸叫）
-    this.brkGain.gain.setTargetAtTime(st.brake * (spd > 0.4 ? 0.048 : 0.005), t, 0.08);
-    const sqOn = st.brake > 0.2 && spd > 0.3 && spd < 3.6;
+    this.brkGain.gain.setTargetAtTime(brake * (spd > 0.4 ? 0.048 : 0.005), t, 0.08);
+    const sqOn = brake > 0.2 && spd > 0.3 && spd < 3.6;
     this.sqGain.gain.setTargetAtTime(sqOn ? 0.015 * Math.sin(spd * 1.4) ** 2 : 0, t, 0.05);
     this.sqOsc.frequency.setTargetAtTime(2200 + spd * 140, t, 0.06);
     this.ambGain.gain.setTargetAtTime(st.inTunnel ? 0.025 : 0.012, t, 0.25);
@@ -313,30 +623,88 @@ class AudioEngine {
     }
   }
 
-  bogieClack(vMs, bogieHalf = 7.4, inTunnel = false, isTurnout = false) {
+  _scheduleRailSample(when, gainVal, rateVal, filterHz, inTunnel, isApm, isFrogBoost) {
+    if (!this.ctx || !this._railBuffers || !this._railBuffers.length) return;
+    if (this._railActiveCount >= 24) return;
+    const buf = this._railBuffers[this._railSeq % this._railBuffers.length];
+    this._railSeq++;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    if (src.playbackRate) src.playbackRate.value = rateVal;
+
+    const g = this.ctx.createGain();
+    g.gain.value = gainVal;
+
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = isApm ? 'lowpass' : (isFrogBoost ? 'peaking' : 'lowpass');
+    flt.frequency.value = isApm ? 320 : (isFrogBoost ? 1280 : filterHz);
+    if (isFrogBoost && flt.Q) flt.Q.value = 1.6;
+    if (isFrogBoost && flt.gain) flt.gain.value = 4.5;
+
+    src.connect(flt).connect(g);
+    g.connect(this.master);
+    if (inTunnel) g.connect(this.echoSend);
+
+    this._railActiveCount++;
+    src.onended = () => {
+      this._railActiveCount = Math.max(0, this._railActiveCount - 1);
+      try { src.disconnect(); flt.disconnect(); g.disconnect(); } catch (e) {}
+    };
+    src.start(when);
+  }
+
+  bogieClack(vMs, bogieHalf = 7.4, inTunnel = false, isTurnout = false, isElevated = false, isApm = false) {
     if (!this.ready || !this.ctx || vMs < 1.2) return;
-    const offsets = typeof bogieBeatsForSpeed === 'function'
-      ? bogieBeatsForSpeed(vMs, bogieHalf, 1.25)
-      : [0, 0.16, 0.95, 1.11];
     const t0 = this.ctx.currentTime;
-    const baseAmp = (isTurnout ? 0.14 : 0.085) * (inTunnel ? 1.2 : 0.95) * clamp(vMs / 18, 0.35, 1.15);
-    for (let i = 0; i < offsets.length; i++) {
-      const tw = t0 + offsets[i];
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = isTurnout ? 'triangle' : 'sine';
-      const fStart = isTurnout ? (i % 2 === 0 ? 155 : 132) : (i % 2 === 0 ? 115 : 96);
-      o.frequency.setValueAtTime(fStart, tw);
-      o.frequency.exponentialRampToValueAtTime(34, tw + 0.075);
-      const amp = baseAmp * (i >= 2 ? 0.78 : 1.0);
-      g.gain.setValueAtTime(0.0001, tw);
-      g.gain.linearRampToValueAtTime(amp, tw + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.0001, tw + 0.095);
-      o.connect(g);
-      g.connect(this.master);
-      if (inTunnel) g.connect(this.echoSend);
-      o.start(tw);
-      o.stop(tw + 0.105);
+    const speedScale = clamp(Math.pow(vMs / 16, 0.65), 0.38, 1.32);
+    const envAmp = (inTunnel ? 1.15 : 0.96) * (isApm ? 0.45 : 1.0);
+    const baseAmp = (isTurnout ? 0.24 : 0.16) * envAmp * speedScale;
+    const dtAxle = clamp(2.5 / vMs, 0.04, 0.85);
+    const dtBogie12 = clamp((bogieHalf * 2) / vMs, dtAxle + 0.05, 2.8);
+    const dtCar2 = clamp((bogieHalf * 2 + 7.2) / vMs, dtBogie12 + 0.08, 4.0);
+
+    const schedulePass = (baseT, gainScale, lpfHz, frog) => {
+      const rateA = (frog ? 1.10 : 0.96) + (this._railSeq % 3) * 0.03;
+      const rateB = rateA * 0.95;
+      this._scheduleRailSample(baseT, baseAmp * gainScale, rateA, lpfHz, inTunnel, isApm, frog);
+      this._scheduleRailSample(baseT + dtAxle, baseAmp * gainScale * 0.90, rateB, lpfHz * 0.94, inTunnel, isApm, frog);
+    };
+
+    if (isTurnout) {
+      // 尖轨(0m) + 开放辙叉心(+6.2m) 连续过岔撞击
+      schedulePass(t0, 0.88, 3600, false);
+      schedulePass(t0 + dtBogie12, 0.68, 2800, false);
+      const tFrog = t0 + 6.2 / vMs;
+      schedulePass(tFrog, 1.18, 4200, true);
+      schedulePass(tFrog + dtBogie12, 0.82, 3200, true);
+      schedulePass(tFrog + dtCar2, 0.48, 2200, false);
+    } else {
+      schedulePass(t0, 1.0, 3200, false);
+      schedulePass(t0 + dtBogie12, 0.76, 2600, false);
+      schedulePass(t0 + dtCar2, 0.44, 2000, false);
+      if (isElevated && !isApm) {
+        // 高架箱梁 74 -> 32 Hz 空腔低频共鸣叠加
+        for (const dtB of [0, dtBogie12]) {
+          const tw = t0 + dtB;
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = 'sine';
+          if (o.frequency && typeof o.frequency.setValueAtTime === 'function') {
+            o.frequency.setValueAtTime(74, tw);
+            o.frequency.exponentialRampToValueAtTime(32, tw + 0.09);
+          } else if (o.frequency) {
+            o.frequency.value = 74;
+          }
+          if (g.gain && typeof g.gain.setValueAtTime === 'function') {
+            g.gain.setValueAtTime(0.0001, tw);
+            g.gain.linearRampToValueAtTime(baseAmp * 0.36, tw + 0.006);
+            g.gain.exponentialRampToValueAtTime(0.0001, tw + 0.13);
+          }
+          o.connect(g).connect(this.master);
+          o.start(tw);
+          o.stop(tw + 0.14);
+        }
+      }
     }
   }
 
@@ -423,26 +791,72 @@ class AudioEngine {
     o.start(now); o.stop(now + 0.15);
   }
 
+  gateBeep(ok = true) {
+    if (!this.ready || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const notes = ok ? [1180, 1560] : [420, 340];
+    notes.forEach((freq, idx) => {
+      const t0 = now + idx * 0.075;
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = ok ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(ok ? 0.048 : 0.052, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+      o.connect(g).connect(this.master);
+      o.start(t0); o.stop(t0 + 0.12);
+    });
+  }
+
   _paVol() {
     return clamp((this.volume || 0.65) * 1.15, 0, 1);
   }
 
   isPaBusy() {
-    return !!(this._paAudio && !this._paAudio.ended) || !!this._ttsActive;
+    return !!(this._paAudio && !this._paAudio.ended) || !!this._paBufActive || !!this._paLoading || !!this._ttsActive || !!(this._paSegs && this._paSegs.length);
+  }
+
+  _revokePaBlob() {
+    if (this._paBlobUrl) {
+      const u = this._paBlobUrl;
+      this._paBlobUrl = null;
+      try { if (typeof URL !== 'undefined' && URL.revokeObjectURL) URL.revokeObjectURL(u); } catch (e) {}
+    }
+  }
+
+  /* 仅写入内存诊断环缓冲 window.__PA_DIAG_LOG__，不污染玩家报站字幕条 */
+  _paDiagSet(s) {
+    this._paDiag = String(s || '');
+    try {
+      if (typeof window === 'undefined') return;
+      const log = window.__PA_DIAG_LOG__ || (window.__PA_DIAG_LOG__ = []);
+      log.push(Date.now() + ' ' + this._paDiag);
+      if (log.length > 60) log.shift();
+    } catch (e) {}
+  }
+
+  _stopPaBufNode() {
+    const src = this._paBufSrc;
+    this._paBufSrc = null;
+    if (src) {
+      try { src.onended = null; src.stop(0); } catch (e) {}
+      try { src.disconnect(); } catch (e) {}
+    }
   }
 
   _updatePaHud(meta, holdSec = 0) {
     const box = typeof document !== 'undefined' ? document.getElementById('hudPa') : null;
     if (!box) return;
     if (!meta) {
-      box.classList.remove('on');
+      box.classList.remove('on', 'muted');
       return;
     }
     const tag = document.getElementById('hudPaTag');
     const txt = document.getElementById('hudPaTxt');
     const isTts = meta.src === 'tts-fallback';
+    box.classList.toggle('muted', !this.voiceOn);
     if (tag) {
-      tag.textContent = !this.voiceOn ? '静音字幕'
+      tag.textContent = !this.voiceOn ? '静音字幕 · 点此开启'
         : isTts ? '离线TTS'
         : meta.tagKind === 'express' ? '大站车播报'
         : meta.tagKind === 'term' ? '终点站播报'
@@ -454,9 +868,25 @@ class AudioEngine {
   }
 
   stopPA() {
+    this._paPlayToken++;
+    if (this._paFetchCancel) this._paFetchCancel();
+    this._paLoading = false;
+    this._paPendingPlay = false;
     this._paQueue.length = 0;
     this._paMeta = null;
     this._paHudTimer = 0;
+    this._paSegs = null;
+    this._paSegIdx = 0;
+    this._paSegItem = null;
+    this._paBufEndAt = 0;
+    if (this._paSegTimer) { clearInterval(this._paSegTimer); this._paSegTimer = null; }
+    this._stopPaBufNode();
+    this._paBuf = null;
+    this._paBufItem = null;
+    this._paBufActive = false;
+    this._paBufOffset = 0;
+    this._paBufStartedAt = 0;
+    if (typeof G === 'undefined' || !G.paused) this._paPaused = false;
     if (this._ttsTimer) { clearTimeout(this._ttsTimer); this._ttsTimer = null; }
     this._ttsActive = false;
     try {
@@ -467,13 +897,20 @@ class AudioEngine {
     const prev = this._paAudio;
     this._paAudio = null;
     if (prev) {
-      try { prev.onended = null; prev.onerror = null; prev.pause(); prev.removeAttribute('src'); prev.load(); } catch (e) {}
+      try {
+        prev.onended = null; prev.onerror = null;
+        prev.ontimeupdate = null; prev.onloadedmetadata = null; prev.onseeked = null;
+        prev.muted = false;
+        prev.pause(); prev.removeAttribute('src'); prev.load();
+      } catch (e) {}
     }
+    this._revokePaBlob();
     this._updatePaHud(null);
   }
 
   pausePA(paused) {
     this._paPaused = !!paused;
+    if (paused && typeof l16AudioStop === 'function') l16AudioStop(this);
     try {
       if (typeof window !== 'undefined' && window.speechSynthesis && this._ttsActive) {
         if (this._paPaused) window.speechSynthesis.pause();
@@ -481,14 +918,24 @@ class AudioEngine {
       }
     } catch (e) {}
     if (this._paPaused) {
+      if (this._paBufSrc && this.ctx) {
+        this._paBufOffset += Math.max(0, this.ctx.currentTime - this._paBufStartedAt);
+        this._stopPaBufNode();
+      }
       if (this._paAudio && !this._paAudio.paused) {
         try { this._paAudio.pause(); } catch (e) {}
       }
     } else {
-      if (this._paAudio && this._paAudio.paused && this._paAudio.src) {
+      if (this._paBufActive && this._paBuf && !this._paBufSrc) {
+        this._startPaBufNode(this._paBuf, this._paBufOffset, this._paBufItem, this._paPlayToken, this._paBufEndAt);
+      } else if (this._paAudio && this._paAudio.paused && this._paAudio.src) {
         try {
           const p = this._paAudio.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
+          if (p && typeof p.catch === 'function') {
+            p.catch((err) => {
+              if (err && err.name === 'NotAllowedError') this._paPendingPlay = true;
+            });
+          }
         } catch (e) {}
       } else if (!this.isPaBusy() && this._paQueue.length) {
         this._pumpPaQueue();
@@ -556,59 +1003,655 @@ class AudioEngine {
     this._pumpPaQueue();
   }
 
-  _startPaItem(item) {
-    const clip = item.clip;
-    const customUrl = (clip && typeof paLookupObjectUrl === 'function')
-      ? paLookupObjectUrl(this._customPaUrls, clip.f)
-      : null;
-
-    if ((customUrl || clip) && typeof Audio !== 'undefined') {
-      try {
-        const srcUrl = customUrl || ('pa_audio/' + clip.f.split('/').map(encodeURIComponent).join('/'));
-        item.meta.src = customUrl ? 'local-dir' : 'mp3';
-        const a = new Audio(srcUrl);
-        a.preload = 'auto';
-        a.volume = this._paVol();
-        this._paAudio = a;
-        this._paMeta = item.meta;
-        this.lastPa = Object.assign({}, item.meta, { startedAt: Date.now() });
-        this._updatePaHud(item.meta, Math.max(4000, ((clip && clip.dur) || 8) * 1000 + 800));
-        const cleanup = () => {
-          if (this._paAudio === a) this._paAudio = null;
-          a.onended = null;
-          a.onerror = null;
-        };
-        a.onended = () => {
-          cleanup();
-          this._paMeta = null;
-          this._updatePaHud(null);
-          this._pumpPaQueue();
-        };
-        a.onerror = () => {
-          cleanup();
-          // Tier 1 MP3 缺失或离线报错时，无缝降级到 Tier 2（门音提示 + 双语 TTS + 挂载引导）
-          if (!this._missingPaWarned && typeof toast === 'function') {
-            this._missingPaWarned = true;
-            toast('未找到原声 pa_audio，已切换离线门音 + TTS 双语报站（可在设置中挂载本地文件夹）', 'info', 6200);
+  _loadPaJsPayload(srcUrl) {
+    return new Promise((resolve, reject) => {
+      if (typeof window === 'undefined' || typeof document === 'undefined') {
+        reject(new Error('no-dom'));
+        return;
+      }
+      const waiters = window.__METRO_PA_WAITERS__ || (window.__METRO_PA_WAITERS__ = Object.create(null));
+      if (typeof window.__METRO_PA_RX__ !== 'function') {
+        window.__METRO_PA_RX__ = (key, payload, enc) => {
+          const list = waiters[key];
+          if (!list || !list.length) return;
+          delete waiters[key];
+          const pkt = { payload, enc: enc || 'b64' };
+          for (const cb of list) {
+            try { cb(null, pkt); } catch (e) {}
           }
-          this._triggerTtsFallback(item, true);
         };
-        if (!this._paPaused) {
-          const p = a.play();
-          if (p && typeof p.catch === 'function') {
-            p.catch(() => {
-              if (this._paAudio === a && a.paused) {
-                cleanup();
-                this._paMeta = null;
-                this._pumpPaQueue();
-              }
-            });
-          }
+      }
+      let settled = false;
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = srcUrl;
+      const finish = (err, pkt) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (waiters[srcUrl]) {
+          waiters[srcUrl] = waiters[srcUrl].filter(fn => fn !== onData);
+          if (!waiters[srcUrl].length) delete waiters[srcUrl];
         }
+        try { if (s.parentNode) s.parentNode.removeChild(s); } catch (e) {}
+        if (err) reject(err);
+        else resolve(pkt);
+      };
+      const onData = (err, pkt) => finish(err, pkt);
+      (waiters[srcUrl] || (waiters[srcUrl] = [])).push(onData);
+      const timer = setTimeout(() => finish(new Error('pa-js-timeout')), 12000);
+      s.onerror = () => finish(new Error('js-onerror'));
+      s.onload = () => {
+        if (!settled) setTimeout(() => finish(new Error('pa-js-empty')), 0);
+      };
+      (document.head || document.documentElement).appendChild(s);
+    });
+  }
+
+  _loadOpusDecoder() {
+    if (typeof window !== 'undefined' && typeof window.__METRO_OPUS_DECODE_OGG__ === 'function') {
+      return Promise.resolve(window.__METRO_OPUS_DECODE_OGG__);
+    }
+    if (this._opusDecPromise) return this._opusDecPromise;
+    const url = (typeof window !== 'undefined' && window.__PA_OPUS_DECODER_URL__) || '';
+    if (!url || typeof document === 'undefined') {
+      return Promise.reject(new Error('no-opus-decoder'));
+    }
+    this._opusDecPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = url;
+      const done = (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (err) {
+          this._opusDecPromise = null;
+          reject(err);
+        } else if (typeof window !== 'undefined' && typeof window.__METRO_OPUS_DECODE_OGG__ === 'function') {
+          resolve(window.__METRO_OPUS_DECODE_OGG__);
+        } else {
+          this._opusDecPromise = null;
+          reject(new Error('opus-decoder-empty'));
+        }
+      };
+      const timer = setTimeout(() => done(new Error('opus-decoder-timeout')), 12000);
+      s.onerror = () => done(new Error('opus-decoder-error'));
+      s.onload = () => done(null);
+      (document.head || document.documentElement).appendChild(s);
+    });
+    return this._opusDecPromise;
+  }
+
+  _decodePaAudioBytes(bytes) {
+    const isOgg = !!(bytes && bytes.byteLength >= 4
+      && bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53);
+    const tryJsOpus = () => this._loadOpusDecoder().then((decodeOgg) => {
+      const out = decodeOgg(bytes);
+      if (!out || !out.pcm || !out.pcm.length || !this.ctx || typeof this.ctx.createBuffer !== 'function') {
+        throw new Error('opus-pcm-empty');
+      }
+      const ch = out.channels || 1;
+      const buf = this.ctx.createBuffer(ch, out.pcm.length, out.sampleRate || 24000);
+      buf.getChannelData(0).set(out.pcm);
+      return buf;
+    });
+    if (!this.ctx || typeof this.ctx.decodeAudioData !== 'function') {
+      return isOgg ? tryJsOpus() : Promise.reject(new Error('no-decode'));
+    }
+    const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return new Promise((resolve, reject) => {
+      let handled = false;
+      const onOk = (buf) => { if (!handled) { handled = true; resolve(buf); } };
+      const onErr = (e) => { if (!handled) { handled = true; reject(e || new Error('decode-error')); } };
+      try {
+        const ret = this.ctx.decodeAudioData(ab, onOk, onErr);
+        if (ret && typeof ret.catch === 'function') ret.catch(onErr);
+      } catch (e) {
+        onErr(e);
+      }
+    }).catch((err) => (isOgg ? tryJsOpus() : Promise.reject(err)));
+  }
+
+  _resolvePaUrl(fileRel) {
+    if (!fileRel) return null;
+    const urlMap = (typeof window !== 'undefined' && window.__PA_AUDIO_URL_MAP__) || null;
+    return (typeof resolvePaAudioUrl === 'function')
+      ? resolvePaAudioUrl(fileRel, this._customPaUrls, urlMap)
+      : {
+          url: (typeof paLookupObjectUrl === 'function' && paLookupObjectUrl(this._customPaUrls, fileRel))
+            || ('pa_audio/' + String(fileRel).split('/').map(encodeURIComponent).join('/')),
+          src: (typeof paLookupObjectUrl === 'function' && paLookupObjectUrl(this._customPaUrls, fileRel)) ? 'local-dir' : 'mp3'
+        };
+  }
+
+  _cachePaBuf(srcUrl, audioBuf) {
+    if (!srcUrl || !audioBuf || !this._paBufCache) return;
+    if (this._paBufCache.has(srcUrl)) this._paBufCache.delete(srcUrl);
+    this._paBufCache.set(srcUrl, audioBuf);
+    const policy = typeof window !== 'undefined' && window.__METRO_ANDROID__ && window.__METRO_ANDROID__.audio;
+    const byteSize = buf => (buf.length || 0) * (buf.numberOfChannels || 1) * 4;
+    let bytes = policy ? Array.from(this._paBufCache.values()).reduce((n, buf) => n + byteSize(buf), 0) : 0;
+    while (this._paBufCache.size > (policy ? policy.cacheEntries : 6) || (policy && bytes > policy.cacheBytes)) {
+      const oldest = this._paBufCache.keys().next().value;
+      bytes -= byteSize(this._paBufCache.get(oldest));
+      this._paBufCache.delete(oldest);
+    }
+  }
+
+  _prefetchPaJsBuffer(srcUrl) {
+    if (!srcUrl || (this._paBufCache && this._paBufCache.has(srcUrl))) return;
+    this._loadPaJsPayload(srcUrl).then((res) => {
+      const payload = res && typeof res === 'object' ? res.payload : res;
+      const enc = res && typeof res === 'object' ? res.enc : 'b64';
+      const bytes = (typeof decodePaPayloadToBytes === 'function')
+        ? decodePaPayloadToBytes(payload, enc)
+        : ((typeof decodePaBase64ToBytes === 'function') ? decodePaBase64ToBytes(payload) : null);
+      if (!bytes || bytes.byteLength < 64) return;
+      if (!this.ctx) this.init();
+      if (!this.ctx) return;
+      this._decodePaAudioBytes(bytes).then((buf) => this._cachePaBuf(srcUrl, buf), () => {});
+    }).catch(() => {});
+  }
+
+  _onPaSegmentDone(item, token) {
+    if (token !== this._paPlayToken) return;
+    if (this._paSegs && this._paSegIdx + 1 < this._paSegs.length) {
+      this._paSegIdx++;
+      this._playPaSegment(this._paSegIdx, item, token);
+      return;
+    }
+    this._paSegs = null;
+    this._paSegIdx = 0;
+    this._paSegItem = null;
+    this._paBuf = null;
+    this._paBufItem = null;
+    this._paBufActive = false;
+    this._paBufOffset = 0;
+    this._paBufEndAt = 0;
+    this._paMeta = null;
+    this._updatePaHud(null);
+    this._pumpPaQueue();
+  }
+
+  _playPaSegment(segIdx, item, token) {
+    if (token !== this._paPlayToken) return;
+    const seg = this._paSegs && this._paSegs[segIdx];
+    if (!seg || !seg.url) {
+      this._onPaSegmentDone(item, token);
+      return;
+    }
+    if (/\.js(?:[?#]|$)/i.test(seg.url)) {
+      this._startPaJsItem(item, seg.url, token, seg);
+      return;
+    }
+    const android = typeof window !== 'undefined' && window.__METRO_ANDROID__;
+    if (android && android.audio.decoded) {
+      this._startPaBinaryItem(item, seg.url, token, seg);
+      return;
+    }
+    if (typeof Audio !== 'undefined') {
+      try {
+        this._playPaHtmlAudio(seg.url, item, token, null, seg);
         return;
       } catch (e) {}
     }
+    this._paSegs = null;
+    this._paSegIdx = 0;
+    this._paSegItem = null;
     this._triggerTtsFallback(item);
+  }
+
+  _startPaBufNode(audioBuf, offset, item, token, endAt = 0) {
+    if (token !== this._paPlayToken || !this.ctx || !audioBuf) return;
+    if (this.ctx.state === 'suspended') {
+      try {
+        const rp = this.ctx.resume();
+        if (rp && typeof rp.catch === 'function') rp.catch(() => {});
+      } catch (e) {}
+    }
+    this._stopPaBufNode();
+    const dur = Number(audioBuf.duration) || 0;
+    const off = Math.max(0, Number(offset) || 0);
+    const limit = endAt > 0 ? (dur > 0 ? Math.min(dur, endAt) : endAt) : dur;
+    if (limit > 0 && off >= limit - 0.02) {
+      this._paBuf = null;
+      this._paBufItem = null;
+      this._paBufActive = false;
+      this._paBufOffset = 0;
+      this._paBufEndAt = 0;
+      this._onPaSegmentDone(item, token);
+      return;
+    }
+    const t0 = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = audioBuf;
+    const dest = this.paGain || this.master || this.ctx.destination;
+    if (this.paGain) this.paGain.gain.value = this._paVol();
+    src.connect(dest);
+    this._paBufSrc = src;
+    this._paBuf = audioBuf;
+    this._paBufItem = item;
+    this._paBufActive = true;
+    this._paBufOffset = off;
+    this._paBufEndAt = endAt > 0 ? limit : 0;
+    this._paBufStartedAt = this.ctx.currentTime;
+    this._paBackend = 'webaudio';
+    src.onended = () => {
+      if (token !== this._paPlayToken || this._paBufSrc !== src) return;
+      this._paBufSrc = null;
+      if (this._paPaused) return;
+      this._paBuf = null;
+      this._paBufItem = null;
+      this._paBufActive = false;
+      this._paBufOffset = 0;
+      this._paBufEndAt = 0;
+      this._onPaSegmentDone(item, token);
+    };
+    try {
+      if (this._paBufEndAt > 0) src.start(0, off, Math.max(0.01, limit - off));
+      else src.start(0, off);
+      this._paDiagSet('play ctx=' + this.ctx.state + ' g=' + (this.paGain ? this.paGain.gain.value.toFixed(2) : 'm'));
+      setTimeout(() => {
+        if (token !== this._paPlayToken || !this.ctx) return;
+        this._paDiagSet('play ctx=' + this.ctx.state + (this.ctx.currentTime > t0 + 0.3 ? ' clock-ok' : ' clock-STUCK'));
+      }, 900);
+    } catch (e) {
+      this._paDiagSet('start-fail ' + (e && e.name ? e.name : 'err'));
+      this._stopPaBufNode();
+      this._paSegs = null;
+      this._paSegIdx = 0;
+      this._paSegItem = null;
+      this._paBuf = null;
+      this._paBufItem = null;
+      this._paBufActive = false;
+      this._paBufEndAt = 0;
+      this._paMeta = null;
+      this._triggerTtsFallback(item, true);
+    }
+  }
+
+  _playPaHtmlAudio(srcUrl, item, token, blobUrlToRevoke, seg = null) {
+    const a = this._ensurePaEl() || (typeof Audio !== 'undefined' ? new Audio() : null);
+    if (!a) {
+      this._revokePaBlob();
+      this._paSegs = null;
+      this._paSegIdx = 0;
+      this._paSegItem = null;
+      this._triggerTtsFallback(item, true);
+      return;
+    }
+    if (this._paSegTimer) { clearInterval(this._paSegTimer); this._paSegTimer = null; }
+    try {
+      a.onended = null;
+      a.onerror = null;
+      a.ontimeupdate = null;
+      a.onloadedmetadata = null;
+      a.onseeked = null;
+      a.muted = false;
+      a.pause();
+    } catch (e) {}
+    this._revokePaBlob();
+    if (blobUrlToRevoke) this._paBlobUrl = blobUrlToRevoke;
+    const startAt = seg ? Math.max(0, Number(seg.startAt) || 0) : 0;
+    const endAt = seg ? Math.max(0, Number(seg.endAt) || 0) : 0;
+    a.muted = startAt > 0;
+    a.preload = 'auto';
+    a.volume = this._paVol();
+    a.src = srcUrl;
+    this._paAudio = a;
+    this._paPendingPlay = false;
+    this._paBackend = 'html-audio';
+    let segDone = false;
+    let seekApplied = false;
+    const cleanup = () => {
+      if (this._paSegTimer) { clearInterval(this._paSegTimer); this._paSegTimer = null; }
+      if (this._paAudio === a) this._paAudio = null;
+      a.onended = null;
+      a.onerror = null;
+      a.ontimeupdate = null;
+      a.onloadedmetadata = null;
+      a.onseeked = null;
+      a.muted = false;
+      this._paPendingPlay = false;
+      this._revokePaBlob();
+    };
+    const finishSeg = () => {
+      if (segDone || token !== this._paPlayToken) return;
+      segDone = true;
+      cleanup();
+      this._onPaSegmentDone(item, token);
+    };
+    const applySeek = () => {
+      if (seekApplied || token !== this._paPlayToken || this._paAudio !== a || startAt <= 0) return;
+      seekApplied = true;
+      const dur = Number(a.duration);
+      const target = (Number.isFinite(dur) && dur > 0) ? Math.min(startAt, Math.max(0, dur - 0.1)) : startAt;
+      try { a.currentTime = target; } catch (e) { a.muted = false; }
+    };
+    if (startAt > 0) {
+      a.onloadedmetadata = applySeek;
+      a.onseeked = () => {
+        if (token === this._paPlayToken && this._paAudio === a) a.muted = false;
+      };
+      if (a.readyState >= 1) applySeek();
+    }
+    const checkProgress = () => {
+      if (segDone || token !== this._paPlayToken || this._paAudio !== a) return;
+      if (startAt > 0 && a.muted && Number(a.currentTime) >= startAt - 0.2) a.muted = false;
+      if (endAt > 0 && !a.paused && !this._paPaused && Number(a.currentTime) >= endAt) {
+        try { a.pause(); } catch (e) {}
+        finishSeg();
+      }
+    };
+    if (startAt > 0 || endAt > 0) a.ontimeupdate = checkProgress;
+    if (endAt > 0) this._paSegTimer = setInterval(checkProgress, 40);
+    a.onended = finishSeg;
+    a.onerror = () => {
+      if (token !== this._paPlayToken) return;
+      cleanup();
+      this._paSegs = null;
+      this._paSegIdx = 0;
+      this._paSegItem = null;
+      if (typeof window !== 'undefined' && window.__METRO_ANDROID__) {
+        this._warnPaFailure(new Error('media-' + (a.error ? a.error.code : 'unknown')));
+      } else if (!this._missingPaWarned && typeof toast === 'function') {
+        this._missingPaWarned = true;
+        toast('未找到原声 pa_audio，已切换离线门音 + TTS 双语报站（可在设置中挂载本地文件夹）', 'info', 6200);
+      }
+      this._triggerTtsFallback(item, true);
+    };
+    if (!this._paPaused) {
+      try {
+        const p = a.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            this._paUnlocked = true;
+            this._paDiagSet('html-audio playing');
+            if (startAt > 0 && !seekApplied && a.readyState >= 1) applySeek();
+          }).catch((err) => {
+            if (token !== this._paPlayToken || this._paAudio !== a) return;
+            const name = err && err.name ? String(err.name) : '';
+            this._paDiagSet('html-audio-FAIL ' + (name || 'err'));
+            if (name === 'AbortError') return;
+            if (name === 'NotAllowedError') {
+              // 保留当前报站实例，待下一次触屏/按键手势立即自动续播，不静默丢弃
+              this._paPendingPlay = true;
+              return;
+            }
+            if (a.paused) {
+              cleanup();
+              this._paSegs = null;
+              this._paSegIdx = 0;
+              this._paSegItem = null;
+              this._paMeta = null;
+              this._triggerTtsFallback(item, true);
+            }
+          });
+        }
+      } catch (e) {
+        cleanup();
+        this._paSegs = null;
+        this._paSegIdx = 0;
+        this._paSegItem = null;
+        this._paMeta = null;
+        this._triggerTtsFallback(item, true);
+      }
+    }
+  }
+
+  _warnPaFailure(error) {
+    if (this._missingPaWarned || typeof toast !== 'function') return;
+    this._missingPaWarned = true;
+    const android = typeof window !== 'undefined' && window.__METRO_ANDROID__;
+    toast(android
+      ? '原声加载或解码失败（' + String(error && error.message || 'media-error') + '），已尝试离线兼容播放，请反馈此提示'
+      : '未找到原声 pa_audio，已切换离线门音 + TTS 双语报站（可在设置中挂载本地文件夹）', 'info', 6200);
+  }
+
+  _loadPaBinaryBytes(srcUrl) {
+    if (this._paFetchCancel) this._paFetchCancel();
+    return new Promise((resolve, reject) => {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      let settled = false, timer;
+      const finish = (err, bytes) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (this._paFetchCancel === cancel) this._paFetchCancel = null;
+        if (err) reject(err); else resolve(bytes);
+      };
+      const cancel = () => {
+        finish(new Error('pa-load-cancelled'));
+        if (controller) controller.abort();
+      };
+      this._paFetchCancel = cancel;
+      timer = setTimeout(() => {
+        finish(new Error('pa-load-timeout'));
+        if (controller) controller.abort();
+      }, 12000);
+      Promise.resolve().then(() => fetch(srcUrl, controller ? { signal: controller.signal } : {}))
+        .then(response => {
+          if (!response.ok) throw new Error('pa-http-' + response.status);
+          return response.arrayBuffer();
+        }).then(buffer => finish(null, new Uint8Array(buffer)), error => finish(error));
+    });
+  }
+
+  _startPaJsItem(item, srcUrl, token, seg = null) {
+    const startAt = seg ? Math.max(0, Number(seg.startAt) || 0) : 0;
+    const endAt = seg ? Math.max(0, Number(seg.endAt) || 0) : 0;
+    const playDecoded = (audioBuf) => {
+      if (token !== this._paPlayToken) return;
+      this._paBuf = audioBuf;
+      this._paBufItem = item;
+      this._paBufOffset = startAt;
+      this._paBufEndAt = endAt;
+      this._paBufActive = true;
+      if ((!this._paSegs || this._paSegs.length <= 1) && audioBuf && Number.isFinite(audioBuf.duration) && audioBuf.duration > 0) {
+        this._updatePaHud(item.meta, Math.max(4000, Math.max(0.5, audioBuf.duration - startAt) * 1000 + 600));
+      }
+      if (!this._paPaused) {
+        this._startPaBufNode(audioBuf, startAt, item, token, endAt);
+      }
+    };
+    const cachedBuf = this._paBufCache && this._paBufCache.get(srcUrl);
+    if (cachedBuf) {
+      if (!this.ctx) this.init();
+      if (this.ctx) {
+        playDecoded(cachedBuf);
+        return;
+      }
+    }
+    this._paLoading = true;
+    this._paBackend = 'webaudio';
+    this._paDiagSet('js-loading ctx=' + (this.ctx ? this.ctx.state : 'none'));
+    this._loadPaJsPayload(srcUrl).then((res) => {
+      if (token !== this._paPlayToken) return;
+      this._paLoading = false;
+      const payload = res && typeof res === 'object' ? res.payload : res;
+      const enc = res && typeof res === 'object' ? res.enc : 'b64';
+      this._paDiagSet('js-ok ' + Math.round(String(payload || '').length / 1024) + 'KB decoding');
+      const bytes = (typeof decodePaPayloadToBytes === 'function')
+        ? decodePaPayloadToBytes(payload, enc)
+        : ((typeof decodePaBase64ToBytes === 'function') ? decodePaBase64ToBytes(payload) : null);
+      if (!bytes || bytes.byteLength < 64) {
+        this._paSegs = null;
+        this._paSegIdx = 0;
+        this._paSegItem = null;
+        this._paMeta = null;
+        this._triggerTtsFallback(item, true);
+        return;
+      }
+      if (!this.ctx) this.init();
+      const isOgg = bytes.byteLength >= 4
+        && bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53;
+      const fallbackBlob = () => {
+        if (token !== this._paPlayToken) return;
+        if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          const blobUrl = URL.createObjectURL(new Blob([bytes], { type: isOgg ? 'audio/ogg; codecs=opus' : 'audio/mpeg' }));
+          this._playPaHtmlAudio(blobUrl, item, token, blobUrl, seg);
+        } else {
+          this._paSegs = null;
+          this._paSegIdx = 0;
+          this._paSegItem = null;
+          this._paMeta = null;
+          this._triggerTtsFallback(item, true);
+        }
+      };
+      if (!this.ctx) {
+        fallbackBlob();
+        return;
+      }
+      this._decodePaAudioBytes(bytes).then((audioBuf) => {
+        if (token !== this._paPlayToken) return;
+        this._cachePaBuf(srcUrl, audioBuf);
+        playDecoded(audioBuf);
+      }, (e) => {
+        this._paDiagSet('decode-FAIL ' + (e && e.name ? e.name : 'err') + ' -> html-audio');
+        fallbackBlob();
+      });
+    }).catch((err) => {
+      if (token !== this._paPlayToken) return;
+      this._paLoading = false;
+      this._paSegs = null;
+      this._paSegIdx = 0;
+      this._paSegItem = null;
+      this._paDiagSet('js-FAIL ' + (err && err.message ? err.message : 'err'));
+      if (!this._missingPaWarned && typeof toast === 'function') {
+        this._missingPaWarned = true;
+        toast('未找到原声 pa_audio，已切换离线门音 + TTS 双语报站（可在设置中挂载本地文件夹）', 'info', 6200);
+      }
+      this._paMeta = null;
+      this._triggerTtsFallback(item, true);
+    });
+  }
+
+  _startPaBinaryItem(item, srcUrl, token, seg = null) {
+    const startAt = seg ? Math.max(0, Number(seg.startAt) || 0) : 0;
+    const endAt = seg ? Math.max(0, Number(seg.endAt) || 0) : 0;
+    const playDecoded = (audioBuf) => {
+      if (token !== this._paPlayToken) return;
+      this._paLoading = false;
+      this._paBuf = audioBuf;
+      this._paBufItem = item;
+      this._paBufOffset = startAt;
+      this._paBufEndAt = endAt;
+      this._paBufActive = true;
+      if ((!this._paSegs || this._paSegs.length <= 1) && audioBuf && Number.isFinite(audioBuf.duration) && audioBuf.duration > 0) {
+        this._updatePaHud(item.meta, Math.max(4000, Math.max(0.5, audioBuf.duration - startAt) * 1000 + 600));
+      }
+      if (!this._paPaused) {
+        this._startPaBufNode(audioBuf, startAt, item, token, endAt);
+      }
+    };
+    const cachedBuf = this._paBufCache && this._paBufCache.get(srcUrl);
+    if (cachedBuf) {
+      if (!this.ctx) this.init();
+      if (this.ctx) {
+        playDecoded(cachedBuf);
+        return;
+      }
+    }
+    this._paLoading = true;
+    this._paBackend = 'webaudio';
+    this._paDiagSet('bytes-loading ctx=' + (this.ctx ? this.ctx.state : 'none'));
+    this._loadPaBinaryBytes(srcUrl).then((bytes) => {
+      if (token !== this._paPlayToken) return;
+      this._paDiagSet('bytes-ok ' + Math.round(bytes.byteLength / 1024) + 'KB decoding');
+      if (!bytes || bytes.byteLength < 64) throw new Error('pa-bytes-empty');
+      if (!this.ctx) this.init();
+      const isOgg = bytes.byteLength >= 4
+        && bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53;
+      const fallbackBlob = () => {
+        if (token !== this._paPlayToken) return;
+        this._paLoading = false;
+        if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          const blobUrl = URL.createObjectURL(new Blob([bytes], { type: isOgg ? 'audio/ogg; codecs=opus' : 'audio/mpeg' }));
+          this._playPaHtmlAudio(blobUrl, item, token, blobUrl, seg);
+        } else {
+          this._paSegs = null;
+          this._paSegIdx = 0;
+          this._paSegItem = null;
+          this._paMeta = null;
+          this._triggerTtsFallback(item, true);
+        }
+      };
+      if (!this.ctx) {
+        fallbackBlob();
+        return;
+      }
+      return this._decodePaAudioBytes(bytes).then((audioBuf) => {
+        if (token !== this._paPlayToken) return;
+        this._cachePaBuf(srcUrl, audioBuf);
+        playDecoded(audioBuf);
+      }, (e) => {
+        if (token !== this._paPlayToken) return;
+        this._paDiagSet('decode-FAIL ' + (e && e.name ? e.name : 'err') + ' -> html-audio');
+        fallbackBlob();
+      });
+    }).catch((err) => {
+      if (token !== this._paPlayToken) return;
+      this._paLoading = false;
+      this._paSegs = null;
+      this._paSegIdx = 0;
+      this._paSegItem = null;
+      this._paDiagSet('bytes-FAIL ' + (err && err.message ? err.message : 'err'));
+      this._warnPaFailure(err);
+      this._paMeta = null;
+      this._triggerTtsFallback(item, true);
+    });
+  }
+
+  _startPaItem(item) {
+    const clip = item.clip;
+    const rawSegs = [];
+    if (clip && clip.prefixClip && clip.prefixClip.f) {
+      rawSegs.push({
+        f: clip.prefixClip.f,
+        startAt: Number(clip.prefixClip.startAt) || 0,
+        endAt: Number(clip.prefixClip.endAt) || 0
+      });
+    }
+    if (clip && clip.f) {
+      rawSegs.push({
+        f: clip.f,
+        startAt: Number(clip.startAt) || 0,
+        endAt: Number(clip.endAt) || 0
+      });
+    }
+    const resolvedSegs = [];
+    for (const s of rawSegs) {
+      const r = this._resolvePaUrl(s.f);
+      if (r && r.url) resolvedSegs.push({ f: s.f, url: r.url, src: r.src, startAt: s.startAt, endAt: s.endAt });
+    }
+    const mainSeg = resolvedSegs.length ? resolvedSegs[resolvedSegs.length - 1] : null;
+    if (mainSeg && clip && mainSeg.f === clip.f) {
+      const token = ++this._paPlayToken;
+      item.meta.src = mainSeg.src;
+      this._paMeta = item.meta;
+      this.lastPa = Object.assign({}, item.meta, { startedAt: Date.now() });
+      this._updatePaHud(item.meta, Math.max(4000, ((clip && clip.dur) || 8) * 1000 + 800));
+      this._paSegs = resolvedSegs;
+      this._paSegIdx = 0;
+      this._paSegItem = item;
+      this._playPaSegment(0, item, token);
+      if (resolvedSegs.length > 1 && /\.js(?:[?#]|$)/i.test(resolvedSegs[1].url)) {
+        this._prefetchPaJsBuffer(resolvedSegs[1].url);
+      }
+      return;
+    }
+    this._triggerTtsFallback(item);
+  }
+
+  replayLastMutedPA() {
+    if (!this.voiceOn || !this._lastMutedItem || this.isPaBusy()) return false;
+    const item = this._lastMutedItem;
+    this._lastMutedItem = null;
+    if (item.clip) item.meta.src = 'mp3';
+    this._startPaItem(item);
+    return true;
   }
 
   playStationPA(kind, st, ctx = {}) {
@@ -644,14 +1687,18 @@ class AudioEngine {
     const meta = {
       kind, tagKind, station: st.zh, dest: destZh, serviceKind: ctx.serviceKind || '',
       clipOk: !!clip, file: clip ? clip.f : '', dur: clip ? clip.dur : 0,
+      prefixFile: (clip && clip.prefixClip && clip.prefixClip.f) ? clip.prefixClip.f : '',
+      startAt: (clip && Number(clip.startAt)) || 0,
       reason: pick ? pick.reason : 'none', needTermSuffix: false,
       src: clip ? 'mp3' : 'none', text: subTxt, subTxt, speechSpec
     };
     if (!this.voiceOn) {
+      this._lastMutedItem = { clip, meta: Object.assign({}, meta), at: Date.now() };
       this.lastPa = Object.assign({}, meta, { src: 'muted' });
       this._updatePaHud(meta, 5200);
       return meta;
     }
+    this._lastMutedItem = null;
     const item = { clip, meta };
     if (this.isPaBusy() || this._paPaused) {
       meta.queued = true;

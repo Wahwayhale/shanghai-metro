@@ -33,11 +33,160 @@ function stepManualNotch(direction) {
   return true;
 }
 
-let renderer, camera, scene, composer, bloomPass, fxaaPass, sun, skyMesh, hemi;
+let renderer = null, camera = null, scene = null, composer = null, bloomPass = null, fxaaPass = null, sun = null, skyMesh = null, hemi = null;
+let IS_MOBILE_GPU = false;
+const STARTUP_RECOVERY = createStartupRecovery((() => { try { return window.localStorage; } catch (_) { return null; } })(), {
+  ios: detectIOSRuntime(typeof navigator !== 'undefined' ? navigator : {})
+});
+let _lastHeroRenderAt = 0;
+
+function detectMobileGpu() {
+  if (typeof window === 'undefined') return false;
+  if (window.__METRO_HOST_DISPLAY__ && window.__METRO_HOST_DISPLAY__.isMobileHost) return true;
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  if (/Android|iPhone|iPad|iPod|HarmonyOS|OpenHarmony|Mobile/i.test(ua)) return true;
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  if (coarse) return true;
+  const hasTouch = ('ontouchstart' in window) || ((typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0) > 0;
+  const maxDim = Math.max(window.innerWidth || 1280, window.innerHeight || 720);
+  const minDim = Math.min(window.innerWidth || 1280, window.innerHeight || 720);
+  return hasTouch && maxDim < 980 && minDim < 540;
+}
+
+function usePostComposer() {
+  /* iOS keeps native antialiasing without the high-quality HalfFloat/Bloom target stack. */
+  if (STARTUP_RECOVERY.ios) return false;
+  const android = typeof window !== 'undefined' && window.__METRO_ANDROID__;
+  if (android && !android.render.postprocessing) return false;
+  return IS_MOBILE_GPU ? G.quality === 'high' : G.quality !== 'low';
+}
+
+function viewportSize() {
+  const canvas = $('scene');
+  const cw = canvas ? canvas.clientWidth : 0;
+  const ch = canvas ? canvas.clientHeight : 0;
+  return {
+    w: Math.max(1, Math.round(cw || window.innerWidth || 1280)),
+    h: Math.max(1, Math.round(ch || window.innerHeight || 720))
+  };
+}
 let path = null, line = null, routeDef = null, theme = THEMES.dusk;
-let train = null, aiTrains = [], stationObjs = [], worldGroup = null, stationLights = [];
+let train = null, aiTrains = [], stationObjs = [], worldGroup = null, surfaceWorldGroup = null, trackWorldGroup = null, stationLights = [];
 let tunnelLights = [];   // 隧道照明跟随灯（建模提升）
 const SL_OFF = [[-8.2, 4.6, -40], [8.2, 4.6, -40], [-8.2, 4.6, 40], [8.2, 4.6, 40]];
+const SL_OFF_MOBILE = [[0, 4.8, -36], [0, 4.8, 36]];
+let _stationLightRef = null;
+let _stationLightMode = null;
+let _envIndoorApplied = null;
+let _tlFrameScratch = null;
+let _sunDirScratch = null;
+let _trackCullItems = [];
+let _trackCullLastX = Infinity;
+let _trackCullLastZ = Infinity;
+let _trackCullLastSealed = null;
+let _aiOccVScratch = null;
+function resetSceneRuntimeCaches() {
+  _stationLightRef = null;
+  _stationLightMode = null;
+  _envIndoorApplied = null;
+  _trackCullItems = [];
+  _trackCullLastX = Infinity;
+  _trackCullLastZ = Infinity;
+  _trackCullLastSealed = null;
+}
+function _coreAiOccVec() {
+  if (!_aiOccVScratch) _aiOccVScratch = new THREE.Vector3();
+  return _aiOccVScratch;
+}
+function buildTrackWorldCullIndex(root) {
+  _trackCullItems = [];
+  _trackCullLastX = Infinity;
+  _trackCullLastZ = Infinity;
+  _trackCullLastSealed = null;
+  if (!root || typeof root.traverse !== 'function') return 0;
+  root.updateMatrixWorld(true);
+  const c = new THREE.Vector3();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.name && o.name.startsWith('mtc-track-')) return;
+    let p = o.parent;
+    while (p && p !== root) {
+      if (p.name && p.name.startsWith('mtc-track-')) return;
+      p = p.parent;
+    }
+    const g = o.geometry;
+    if (!o.boundingSphere && g && !g.boundingSphere && typeof g.computeBoundingSphere === 'function') {
+      g.computeBoundingSphere();
+    }
+    const bs = o.boundingSphere || (g && g.boundingSphere);
+    if (!bs || !Number.isFinite(bs.radius)) return;
+    c.copy(bs.center).applyMatrix4(o.matrixWorld);
+    const sx = o.matrixWorld.elements[0], sy = o.matrixWorld.elements[1], sz = o.matrixWorld.elements[2];
+    const scaleEst = Math.max(1, Math.hypot(sx, sy, sz));
+    const r = bs.radius * scaleEst;
+    const isDetail = !!(o.isInstancedMesh && r < 650);
+    _trackCullItems.push({ obj: o, cx: c.x, cy: c.y, cz: c.z, r, isDetail });
+  });
+  return _trackCullItems.length;
+}
+function updateTrackWorldCulling(camPos, sealedUnderground, force = false) {
+  if (!_trackCullItems.length || !camPos) return;
+  const dxMove = camPos.x - _trackCullLastX;
+  const dzMove = camPos.z - _trackCullLastZ;
+  if (!force && _trackCullLastSealed === sealedUnderground && (dxMove * dxMove + dzMove * dzMove) < 144) {
+    return;
+  }
+  _trackCullLastX = camPos.x;
+  _trackCullLastZ = camPos.z;
+  _trackCullLastSealed = sealedUnderground;
+  const detailMax = sealedUnderground ? (IS_MOBILE_GPU ? 280 : 380) : (IS_MOBILE_GPU ? 460 : 680);
+  const majorMax = sealedUnderground ? (IS_MOBILE_GPU ? 380 : 520) : (IS_MOBILE_GPU ? 1150 : 1900);
+  for (let i = 0; i < _trackCullItems.length; i++) {
+    const it = _trackCullItems[i];
+    const distEdge = Math.hypot(it.cx - camPos.x, it.cz - camPos.z) - it.r;
+    const lim = it.isDetail ? detailMax : majorMax;
+    const vis = it.obj.visible ? (distEdge <= lim + 35) : (distEdge <= lim);
+    if (it.obj.visible !== vis) it.obj.visible = vis;
+  }
+}
+function _coreTlFrame() {
+  if (!_tlFrameScratch) {
+    _tlFrameScratch = {
+      pos: new THREE.Vector3(), tan: new THREE.Vector3(),
+      right: new THREE.Vector3(), up: new THREE.Vector3(), cant: 0
+    };
+  }
+  return _tlFrameScratch;
+}
+function _coreSunDir() {
+  if (!_sunDirScratch) _sunDirScratch = new THREE.Vector3();
+  return _sunDirScratch;
+}
+function computeTunnelLightPlan(opts) {
+  const count = opts && opts.count > 0 ? opts.count | 0 : 2;
+  const obsS = opts && Number.isFinite(opts.obsS) ? opts.obsS : 0;
+  const inTunnel = !!(opts && opts.inTunnel);
+  const pathLength = opts && opts.pathLength > 0 ? opts.pathLength : 0;
+  if (!inTunnel || pathLength <= 0) {
+    return Array.from({ length: count }, () => ({ s: obsS, intensity: 0 }));
+  }
+  const dirSign = opts && opts.dir < 0 ? -1 : 1;
+  const stationFade = clamp(1 - (opts.stationNear || 0) * 0.78, 0.22, 1);
+  const isCab = opts.camMode === 0 && !opts.walking;
+  const offsets = isCab ? [18, 42] : [18, -18];
+  const baseIntensities = isCab ? [72, 58] : [68, 62];
+  const maxS = Math.max(0, pathLength - 1);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const off = (offsets[i] != null ? offsets[i] : (18 + i * 24)) * dirSign;
+    const baseI = baseIntensities[i] != null ? baseIntensities[i] : 52;
+    const ss = clamp(obsS + off, 0, maxS);
+    const actualDist = Math.abs(ss - obsS);
+    const endFade = clamp((actualDist - 8) / 8, 0, 1);
+    out.push({ s: ss, intensity: baseI * stationFade * endFade });
+  }
+  return out;
+}
 let hero = null;
 let clock = new THREE.Clock();
 let matInited = false;
@@ -71,34 +220,45 @@ const PIXEL_BUDGET = {
  *  目的地屏）都会明显发虚。这正是「字体不清晰」的主因。
  *  取 dpr 就正好落在原生物理分辨率上。 */
 function pixelRatioForBudget(budget) {
-  const cssPx = window.innerWidth * window.innerHeight;
+  const vp = viewportSize();
+  const cssPx = vp.w * vp.h;
   if (cssPx <= 0) return 1;
-  const dpr = window.devicePixelRatio || 1;
+  const rawDpr = window.devicePixelRatio || 1;
+  let dpr = rawDpr;
+  if (IS_MOBILE_GPU || G.touchMode) {
+    const cap = G.quality === 'high' ? 3.0 : G.quality === 'low' ? 1.5 : 2.0;
+    dpr = Math.min(rawDpr, cap);
+  }
   const raw = Math.sqrt(budget / cssPx);
   return clamp(raw, 0.5, Math.max(1, dpr));
 }
 
 function applyRenderScale(resizeCanvas = true) {
   if (!renderer) return;
-  const baseBudget = PIXEL_BUDGET[G.quality] || PIXEL_BUDGET.medium;
+  const vp = viewportSize();
+  let baseBudget = PIXEL_BUDGET[G.quality] || PIXEL_BUDGET.medium;
+  const android = typeof window !== 'undefined' && window.__METRO_ANDROID__;
+  if (android) baseBudget = Math.min(baseBudget, android.render.pixelBudget[G.quality] || android.render.pixelBudget.medium);
+  if (STARTUP_RECOVERY.ios) baseBudget = Math.min(baseBudget, STARTUP_RECOVERY.compatibility ? 0.9e6 : 2.1e6);
   const budget = G._diagHalf ? baseBudget * 0.25 : baseBudget;
   const rscale = G.autoDRS === false ? 1 : (G.renderScale == null ? 1 : G.renderScale);
   const basePr = pixelRatioForBudget(budget);
   const pr = basePr * rscale;
+  const withComposer = !!(composer && usePostComposer());
   /* 有 EffectComposer 时保持屏幕 canvas 像素尺寸不变，只缩离屏合成 target，
      避免动态分辨率调整触发 renderer.setSize() 重建/清空主画布导致的闪烁 */
-  if (resizeCanvas || !composer || G.quality === 'low') {
-    const canvasPr = (!composer || G.quality === 'low') ? pr : basePr;
+  if (resizeCanvas || !withComposer) {
+    const canvasPr = withComposer ? basePr : pr;
     renderer.setPixelRatio(canvasPr);
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setSize(vp.w, vp.h, false);
   }
-  if (composer && composer.setPixelRatio) composer.setPixelRatio(pr);
+  if (withComposer && composer.setPixelRatio) composer.setPixelRatio(pr);
   G.renderPR = pr;
-  const w = Math.max(1, Math.floor(window.innerWidth * pr));
-  const h = Math.max(1, Math.floor(window.innerHeight * pr));
+  const w = Math.max(1, Math.floor(vp.w * pr));
+  const h = Math.max(1, Math.floor(vp.h * pr));
   G.renderPx = w * h;
-  if (composer && composer.setSize) {
-    composer.setSize(window.innerWidth, window.innerHeight);
+  if (withComposer && composer.setSize) {
+    composer.setSize(vp.w, vp.h);
     /* Bloom 始终保持半分辨率，防止 composer.setSize 将其意外拉回全分辨率 */
     if (bloomPass) {
       const bw = Math.max(1, Math.floor(w * 0.5));
@@ -113,41 +273,91 @@ function applyRenderScale(resizeCanvas = true) {
   }
 }
 
-function initRenderer() {
+/* Software backends can fail while resolving the default multisampled framebuffer.
+   Read the existing boot probe before creating the real context: antialias cannot
+   be changed afterwards. Unknown and hardware backends retain native mobile MSAA. */
+function nativeAntialiasFor(mobile, capabilityContext, compatibility = false) {
+  if (!mobile || compatibility) return false;
+  if (!capabilityContext) return true;
+  try {
+    const info = capabilityContext.getExtension('WEBGL_debug_renderer_info');
+    const backend = info ? capabilityContext.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+    return !/SwiftShader|llvmpipe|softpipe|Software Rasterizer|Microsoft Basic Render Driver/i.test(String(backend));
+  } catch (_) { return true; }
+}
+
+function initRenderer(capabilityContext = null) {
   const canvas = $('scene');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
+  IS_MOBILE_GPU = detectMobileGpu();
+  /* 移动端 Tile-Based GPU（Adreno/Mali/Apple GPU）禁用 logarithmicDepthBuffer 以恢复硬件 Early-Z/HSR，
+     并开启原生硬件 MSAA 直出（替代 14-pass HalfFloat EffectComposer+FXAA，兼顾流畅帧率与锐利清晰度）。 */
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: nativeAntialiasFor(IS_MOBILE_GPU, capabilityContext, STARTUP_RECOVERY.ios && STARTUP_RECOVERY.compatibility),
+    powerPreference: 'high-performance',
+    logarithmicDepthBuffer: !IS_MOBILE_GPU
+  });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = IS_MOBILE_GPU ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.12, 2900);
+  const vp = viewportSize();
+  camera = new THREE.PerspectiveCamera(60, vp.w / vp.h, IS_MOBILE_GPU ? 0.22 : 0.12, IS_MOBILE_GPU ? 1600 : 2900);
   camera.position.set(0, 3, 10);
   /* 初始按「中」档（1080p 画质）定像素预算，之后 applySettings 会按用户档位覆盖 */
   G.quality = 'medium';
   applyRenderScale(true);
   window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', () => {
+    onResize();
+    setTimeout(onResize, 120);
+    setTimeout(onResize, 320);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', onResize);
+  }
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    G._glLost = true;
+    STARTUP_RECOVERY.failed();
+    console.warn('[webgl] context lost');
+    if (typeof toast === 'function') toast('图形上下文暂时中断，正在尝试恢复…', 'warn', 5000);
+  }, false);
+  canvas.addEventListener('webglcontextrestored', () => {
+    G._glLost = false;
+    console.info('[webgl] context restored');
+    applyRenderScale(true);
+    if (sun && sun.shadow) sun.shadow.needsUpdate = true;
+    if (typeof toast === 'function') toast('图形上下文已恢复', 'good', 2600);
+  }, false);
 }
 
 function onResize() {
+  if (typeof syncAppViewportMetrics === 'function') syncAppViewportMetrics();
+  if (typeof syncViewportClasses === 'function') syncViewportClasses();
   if (!renderer) return;
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const vp = viewportSize();
+  camera.aspect = vp.w / vp.h;
   camera.updateProjectionMatrix();
   applyRenderScale(true);
+  if (typeof syncRouteScroll === 'function') syncRouteScroll();
 }
 
+function releasePostChain() {
+  if (composer) disposeComposerResources(composer);
+  composer = null; bloomPass = null; fxaaPass = null;
+  G._bloomAt = 0; G._bloomPending = null;
+}
 function makeComposer(targetScene, deferBloom = false) {
-  if (composer) { disposeComposerResources(composer); composer = null; }
-  bloomPass = null;
-  fxaaPass = null;
-  G._bloomAt = 0;
-  G._bloomPending = null;
-  if (G.quality === 'low') return;
+  releasePostChain();
+  if (!usePostComposer()) return;
   const MSAA = { high: 0, medium: 0, low: 0 };
   const samples = MSAA[G.quality] != null ? MSAA[G.quality] : 2;
   const pr = G.renderPR || 1;
-  const w = Math.max(1, Math.floor(window.innerWidth * pr));
-  const h = Math.max(1, Math.floor(window.innerHeight * pr));
+  const vp = viewportSize();
+  const w = Math.max(1, Math.floor(vp.w * pr));
+  const h = Math.max(1, Math.floor(vp.h * pr));
   const rt = new THREE.WebGLRenderTarget(w, h, {
     type: THREE.HalfFloatType, samples
   });
@@ -160,7 +370,7 @@ function makeComposer(targetScene, deferBloom = false) {
 
 function setComposerScene(targetScene) {
   if (!targetScene) return;
-  if (G.quality === 'low') {
+  if (!usePostComposer()) {
     if (composer) { disposeComposerResources(composer); composer = null; }
     bloomPass = null; fxaaPass = null; G._bloomPending = null;
     return;
@@ -179,26 +389,17 @@ function setComposerScene(targetScene) {
 function installBloomChain() {
   const targetScene = G._bloomPending;
   G._bloomPending = null;
-  if (!targetScene || G.quality === 'low') return;
+  if (!targetScene || !usePostComposer()) return;
   if (!composer) { makeComposer(targetScene); return; }
   /* 移除除 RenderPass 之外的旧 pass（重复调用时保持幂等） */
   disposeComposerResources(composer, true);
   bloomPass = null;
   fxaaPass = null;
-  /* Bloom 只在「中/高」档启用。
-     中档把 bloom 分辨率再降一半：UnrealBloomPass 内部 5 级 mip 都是
-     从这张基准分辨率继续减半，所以基准减半等于整条链路的像素成本降到 1/4，
-     而泛光本身是低频效果，减半肉眼几乎看不出。
-     低档直接跳过整个 composer。 */
-  if (G.quality === 'medium' || G.quality === 'high') {
+  if (usePostComposer()) {
     const pr = G.renderPR || 1;
-    const w = Math.max(1, Math.floor(window.innerWidth * pr));
-    const h = Math.max(1, Math.floor(window.innerHeight * pr));
-    /* 泛光一律半分辨率：UnrealBloomPass 内部是 5 级 mip + 双向模糊，
-       整体片元量约为主画面的 1.33 倍。精细档原来用全分辨率，
-       在 3.69 MP 下这一项就要吃掉近 5 MP 的片元工作量 —— 是
-       「原生 2K 只有 40fps」的主要来源之一。
-       泛光本身是低频效果，半分辨率肉眼几乎看不出差别。 */
+    const vp = viewportSize();
+    const w = Math.max(1, Math.floor(vp.w * pr));
+    const h = Math.max(1, Math.floor(vp.h * pr));
     const bScale = 0.5;
     bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.floor(w * bScale), Math.floor(h * bScale)),
@@ -208,18 +409,10 @@ function installBloomChain() {
   } else {
     bloomPass = null;
   }
-  /* 暗角（vignette）不再单独占一个 pass：全屏 pass 在 3.69MP 下每个
-     就是 3.69 MP 的片元工作量，而暗角只是一次亮度乘法。
-     把它并到 FXAA 的着色器末尾，等于白拿 3.7 MP 的预算。 */
   composer.addPass(new OutputPass());
 
-  /* FXAA 放在 OutputPass 之后：抗锯齿在 sRGB 空间做效果最好。
-     resolution 传的是「1 / 绘制缓冲尺寸」，resize 与换档时都要更新。 */
-  /* 把 FXAA 的输出改写成「先算颜色，再乘暗角」。
-     锚点用正则匹配，避免三份 three.js 源码的缩进差异导致替换失败。 */
   const vigFrag = FXAAShader.fragmentShader
     .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\nuniform float vigStrength;')
-    /* FxaaPixelShader 返回的是 vec4，不是 vec3 */
     .replace(/gl_FragColor\s*=\s*FxaaPixelShader\(/, 'vec4 fxaaRgba = FxaaPixelShader(')
     .replace(/invEdgeDetectionQuality\s*\)\s*;/,
       'invEdgeDetectionQuality);\n' +
@@ -237,9 +430,10 @@ function installBloomChain() {
   };
   fxaaPass = new ShaderPass(fxaaShader);
   const prNow = G.renderPR || 1;
+  const vpNow = viewportSize();
   fxaaPass.material.uniforms.resolution.value.set(
-    1 / Math.max(1, window.innerWidth * prNow),
-    1 / Math.max(1, window.innerHeight * prNow)
+    1 / Math.max(1, vpNow.w * prNow),
+    1 / Math.max(1, vpNow.h * prNow)
   );
   composer.addPass(fxaaPass);
 }
@@ -259,17 +453,23 @@ const DRS_FAST = 13.0;        // 充足余量才升回，防止临界反复切�
 const DRS_MIN = 0.62;
 const DRS_MAX = 1.0;
 
+function drsMinScale() { return IS_MOBILE_GPU ? 0.8 : DRS_MIN; }
+
 function tuneDRS(avgMs) {
   if (G.autoDRS === false) return;
   const now = performance.now();
-  if (G._drsLastAt && now - G._drsLastAt < 3500) return;
+  const drsCooldownMs = IS_MOBILE_GPU ? 2200 : 3500;
+  if (G._drsLastAt && now - G._drsLastAt < drsCooldownMs) return;
+  const slowMs = IS_MOBILE_GPU ? 25.0 : DRS_SLOW;
+  const fastMs = IS_MOBILE_GPU ? 17.5 : DRS_FAST;
+  const minScale = drsMinScale();
   let s = G.renderScale == null ? 1 : G.renderScale;
   let next = s;
-  if (avgMs > DRS_SLOW) {
+  if (avgMs > slowMs) {
     G._drsSlowN = (G._drsSlowN || 0) + 1;
     G._drsFastN = 0;
-    if (G._drsSlowN >= 2) next = s - 0.08;
-  } else if (avgMs < DRS_FAST) {
+    if (G._drsSlowN >= 2) next = s - 0.06;
+  } else if (avgMs < fastMs) {
     G._drsFastN = (G._drsFastN || 0) + 1;
     G._drsSlowN = 0;
     if (G._drsFastN >= 2) next = s + 0.06;
@@ -277,8 +477,11 @@ function tuneDRS(avgMs) {
     G._drsSlowN = 0;
     G._drsFastN = 0;
   }
-  next = clamp(next, DRS_MIN, DRS_MAX);
-  if (Math.abs(next - s) < 0.04) return;
+  next = clamp(next, minScale, DRS_MAX);
+  // Only the standalone APK accepts the final short step; preserve other hosts' policy.
+  const android = typeof window !== 'undefined' && window.__METRO_ANDROID__;
+  if (Math.abs(next - s) < 0.0001) return;
+  if (Math.abs(next - s) < 0.04 && !(android && (next === minScale || next === DRS_MAX))) return;
   G._drsSlowN = 0;
   G._drsFastN = 0;
   G._drsLastAt = now;
@@ -322,10 +525,12 @@ function applyDiag() {
 function rebuildPostChain() {
   const targetScene = (G.mode === 'menu' && hero) ? hero.scene : scene;
   if (!targetScene) return;
-  if (G.quality === 'low') {
+  if (!usePostComposer()) {
     if (composer) { disposeComposerResources(composer); composer = null; }
     bloomPass = null;
+    fxaaPass = null;
     G._bloomPending = null;
+    applyRenderScale(true);
     return;
   }
   makeComposer(targetScene);
@@ -357,9 +562,310 @@ function activeObserverS() {
   return G.s;
 }
 
+const _occlHidden = [];
+const _occlLocal = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+const _occlProbeOffsets = [-320, -160, 0, 160, 320];
+const _occlProbeYs = [0, 0, 0, 0, 0];
+let _occlProbeFrame = null;
+
+function evaluateSealedUnderground(input) {
+  const camY = Number.isFinite(input && input.camY) ? input.camY : 0;
+  const walkActive = !!(input && input.walkActive);
+  const walkLevel = input && input.walkLevel;
+  const walkLocalX = input && input.walkLocalX;
+  const walkLocalZ = input && input.walkLocalZ;
+  const lay = input && input.concourseLayout;
+  let sealedUnderground = false;
+  let inUndergroundConcourse = false;
+  let inElevatedUnderHallConcourse = false;
+
+  if (walkActive && lay) {
+    if (lay.underground) {
+      const side = Number.isFinite(lay.SIDE) ? lay.SIDE : 9.9;
+      const nearExit3 = (walkLevel === 'concourse' || walkLevel === 'ramp')
+        && Number.isFinite(walkLocalX) && Number.isFinite(walkLocalZ)
+        && walkLocalX > (side - 1.8) && walkLocalZ > 46.5 && walkLocalZ < 50.5;
+      sealedUnderground = camY < -0.5 && !nearExit3;
+      inUndergroundConcourse = sealedUnderground && walkLevel === 'concourse' && lay.mode === 'underground_hall';
+    } else if (lay.mode === 'elevated_under_hall' && walkLevel === 'concourse') {
+      inElevatedUnderHallConcourse = true;
+    }
+  } else if (!walkActive && camY < -2.0 && Array.isArray(input && input.probeYs) && input.probeYs.length) {
+    const nearOpenCut = !!(input && input.nearOpenCut);
+    if (!nearOpenCut && input.probeYs.every(y => Number.isFinite(y) && y < -2.4)) {
+      sealedUnderground = true;
+    }
+  }
+  return { sealedUnderground, inUndergroundConcourse, inElevatedUnderHallConcourse };
+}
+
+function isNearConcourseWell(lay, lx, lz) {
+  if (!lay || !Number.isFinite(lx) || !Number.isFinite(lz)) return true;
+  if (Array.isArray(lay.wells) && lay.wells.length) {
+    for (let i = 0; i < lay.wells.length; i++) {
+      const w = lay.wells[i];
+      if (!w) continue;
+      if (lx >= w.x0 - 2.6 && lx <= w.x1 + 2.6 && lz >= w.zOpenMin - 3.0 && lz <= w.zOpenMax + 3.0) {
+        return true;
+      }
+    }
+    return false;
+  }
+  return Math.abs(lz) >= 28 && Math.abs(lz) <= 51;
+}
+
+function isSealedUndergroundObserver(obsS, walkSo) {
+  const walkActive = !!(G.walk && G.walk.active && !G.walk.inTrain);
+  const camY = camera ? camera.position.y : 0;
+  let walkLocalX = NaN, walkLocalZ = NaN;
+  if (walkActive && walkSo && walkSo.group && camera && _occlLocal) {
+    walkSo.group.worldToLocal(_occlLocal.copy(camera.position));
+    walkLocalX = _occlLocal.x;
+    walkLocalZ = _occlLocal.z;
+  }
+  let nearOpenCut = false;
+  let probeYs = null;
+  if (!walkActive && camY < -2.0 && path && typeof path.frameAtInto === 'function') {
+    if (!_occlProbeFrame) {
+      _occlProbeFrame = {
+        pos: new THREE.Vector3(), tan: new THREE.Vector3(),
+        right: new THREE.Vector3(), up: new THREE.Vector3(), cant: 0
+      };
+    }
+    const maxS = Math.max(0, path.length || 0);
+    for (let i = 0; i < _occlProbeOffsets.length; i++) {
+      const ps = clamp((Number.isFinite(obsS) ? obsS : 0) + _occlProbeOffsets[i], 0, maxS);
+      path.frameAtInto(ps, _occlProbeFrame);
+      _occlProbeYs[i] = _occlProbeFrame.pos.y;
+    }
+    probeYs = _occlProbeYs;
+    if (path.stations && path.stations.length) {
+      const sRef = Number.isFinite(obsS) ? obsS : 0;
+      for (let i = 0; i < path.stations.length; i++) {
+        const st = path.stations[i];
+        if (!st) continue;
+        const stS = Number.isFinite(st.s) ? st.s : (st.stopS || 0);
+        if (Math.abs(stS - sRef) <= 220 && ((st.elevType === 'at_grade' && st.y < -0.5) || st.__template === 'open_cut_sunken')) {
+          nearOpenCut = true;
+          break;
+        }
+      }
+    }
+  }
+  return evaluateSealedUnderground({
+    camY,
+    walkActive,
+    walkLevel: G.walk && G.walk.level,
+    walkLocalX,
+    walkLocalZ,
+    concourseLayout: walkSo && walkSo.concourseLayout,
+    nearOpenCut,
+    probeYs
+  });
+}
+
+function hideForRender(obj) {
+  if (obj && obj.visible) {
+    obj.visible = false;
+    _occlHidden.push(obj);
+  }
+}
+
+function subtreeHasLights(obj) {
+  if (!obj) return false;
+  if (obj.isLight) return true;
+  const ch = obj.children;
+  if (!ch || !ch.length) return false;
+  for (let i = 0; i < ch.length; i++) {
+    if (subtreeHasLights(ch[i])) return true;
+  }
+  return false;
+}
+
+function hideGroupKeepLights(obj) {
+  if (!obj || !obj.visible || obj.isLight) return;
+  if (!subtreeHasLights(obj)) {
+    hideForRender(obj);
+    return;
+  }
+  const ch = obj.children;
+  for (let i = 0; i < ch.length; i++) {
+    hideGroupKeepLights(ch[i]);
+  }
+}
+
+function warmStationConcourseTextures(walkSo, budget = 2) {
+  if (!walkSo || walkSo._concTexDone || !renderer || typeof renderer.initTexture !== 'function') return;
+  const cItems = walkSo._occl && walkSo._occl.concourseItems;
+  if (!cItems || !cItems.length) { walkSo._concTexDone = true; return; }
+  if (!walkSo._concTexQueue) {
+    const q = [];
+    const seen = new Set();
+    const pushTex = t => {
+      if (!t || !t.isTexture || seen.has(t)) return;
+      seen.add(t);
+      q.push(t);
+    };
+    for (let i = 0; i < cItems.length; i++) {
+      const root = cItems[i];
+      if (!root || typeof root.traverse !== 'function') continue;
+      root.traverse(o => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (let mi = 0; mi < mats.length; mi++) {
+          const m = mats[mi];
+          if (!m) continue;
+          pushTex(m.map);
+          pushTex(m.emissiveMap);
+          pushTex(m.alphaMap);
+          pushTex(m.roughnessMap);
+        }
+      });
+    }
+    walkSo._concTexQueue = q;
+    walkSo._concTexIdx = 0;
+  }
+  const q = walkSo._concTexQueue;
+  let idx = walkSo._concTexIdx || 0;
+  const end = Math.min(q.length, idx + Math.max(1, budget | 0));
+  while (idx < end) {
+    try { renderer.initTexture(q[idx]); } catch (_) {}
+    idx++;
+  }
+  walkSo._concTexIdx = idx;
+  if (idx >= q.length) walkSo._concTexDone = true;
+}
+
+function beginRenderOcclusion() {
+  _occlHidden.length = 0;
+  if (!scene || !camera) return;
+  const obsS = activeObserverS();
+  const walkSo = G.walk && G.walk.active && !G.walk.inTrain && G.walk.station != null
+    ? (typeof stationObjFor === 'function' ? stationObjFor(G.walk.station) : stationObjs[G.walk.station])
+    : null;
+  const updatingShadow = !!(sun && sun.castShadow && sun.shadow && sun.shadow.needsUpdate && sun.intensity > 0.045);
+  const occl = isSealedUndergroundObserver(obsS, walkSo);
+  if (occl.sealedUnderground && !updatingShadow) {
+    hideForRender(surfaceWorldGroup);
+    hideForRender(skyMesh);
+  }
+  if (occl.inUndergroundConcourse) {
+    // Only hide trackWorldGroup (and trains below the concrete slab) when away from actual escalator/stair well openings
+    const nearWell = isNearConcourseWell(
+      walkSo && walkSo.concourseLayout,
+      _occlLocal ? _occlLocal.x : NaN,
+      _occlLocal ? _occlLocal.z : NaN
+    );
+    if (!nearWell) {
+      hideForRender(trackWorldGroup);
+      if (!(G.walk && G.walk.inTrain)) {
+        if (train && train.group) hideGroupKeepLights(train.group);
+        if (typeof aiTrains !== 'undefined' && aiTrains && aiTrains.length) {
+          for (let i = 0; i < aiTrains.length; i++) {
+            const ai = aiTrains[i];
+            if (ai && ai.train && ai.train.group) hideGroupKeepLights(ai.train.group);
+          }
+        }
+      }
+    }
+    const tItems = walkSo && walkSo._occl && walkSo._occl.transferItems;
+    if (tItems) for (let i = 0; i < tItems.length; i++) hideForRender(tItems[i]);
+  }
+  if (occl.inElevatedUnderHallConcourse && !updatingShadow && walkSo && walkSo._occl) {
+    const fItems = walkSo._occl.elevFloorItems;
+    if (fItems) for (let i = 0; i < fItems.length; i++) hideForRender(fItems[i]);
+    if (_occlLocal && Math.abs(_occlLocal.z) < 26) {
+      const hItems = walkSo._occl.elevHighItems;
+      if (hItems) for (let i = 0; i < hItems.length; i++) hideForRender(hItems[i]);
+    }
+  }
+  const walkingOnConc = !!(G.walk && G.walk.active && !G.walk.inTrain
+    && (G.walk.level === 'concourse' || G.walk.level === 'ramp' || G.walk.level === 'moving'));
+  if (!updatingShadow && stationObjs && stationObjs.length) {
+    for (let i = 0; i < stationObjs.length; i++) {
+      const so = stationObjs[i];
+      if (!so || !so.group || !so.group.visible || !so._occl || !so._occl.concourseItems) continue;
+      if (walkingOnConc && walkSo === so) continue;
+      const lay = so.concourseLayout;
+      if (!lay) continue;
+      let hideConc = false;
+      if (lay.underground) {
+        hideConc = true;
+      } else if (lay.mode === 'elevated_under_hall') {
+        hideConc = (G.camMode === 0 && !(G.walk && G.walk.active))
+          || !!(G.walk && G.walk.active && (G.walk.inTrain || G.walk.level === 'platform'));
+      }
+      const nearPlatStair = !!(G.walk && G.walk.active && !G.walk.inTrain && walkSo === so && G.walk.level === 'platform'
+        && _occlLocal && Math.abs(_occlLocal.z) >= 28 && Math.abs(_occlLocal.z) <= 62);
+      if (hideConc && !nearPlatStair) {
+        const cItems = so._occl.concourseItems;
+        for (let k = 0; k < cItems.length; k++) hideForRender(cItems[k]);
+      }
+    }
+  }
+  if (!updatingShadow && train && train.group && train._culledByDist) {
+    hideGroupKeepLights(train.group);
+  }
+  /* 司机室前视遮挡：camMode===0 且水平视野未回看车厢后部时，隐藏 1..N-1 节后车及头车客室乘客；
+     对可见 AI 列车隐藏远距客室乘客并在 >55/85m 隐藏 RTM 透明玻璃，削减每帧数万三角面与 alpha-discard */
+  const inCabForward = G.mode === 'driving' && G.camMode === 0 && !(G.walk && G.walk.active) && train && train.cars && train.cars.length > 1;
+  const halfHFov = Math.atan(Math.tan(((camera && camera.fov) || 60) * Math.PI / 360) * ((camera && camera.aspect) || 1.78));
+  if (inCabForward && !updatingShadow && (Math.abs(G.yaw || 0) + halfHFov) < 1.48) {
+    for (let i = 1; i < train.cars.length; i++) {
+      if (train.cars[i] && train.cars[i].group) hideGroupKeepLights(train.cars[i].group);
+    }
+    if (train.cars[0] && train.cars[0].paxGroup) hideForRender(train.cars[0].paxGroup);
+  } else if (train && train.cars && !updatingShadow) {
+    const rideCar = (G.walk && G.walk.active && G.walk.inTrain && !G.walk.inTrain.aiRef) ? (G.walk.inTrain.carIdx | 0) : -1;
+    const occV = _coreAiOccVec();
+    for (let i = 0; i < train.cars.length; i++) {
+      const car = train.cars[i];
+      if (!car || !car.paxGroup || !car.group || i === rideCar) continue;
+      car.group.getWorldPosition(occV);
+      if (occV.distanceTo(camera.position) > 48) hideForRender(car.paxGroup);
+    }
+  }
+  if (!updatingShadow && typeof aiTrains !== 'undefined' && aiTrains && aiTrains.length) {
+    const riddenAi = (G.walk && G.walk.active && G.walk.inTrain) ? G.walk.inTrain.aiRef : null;
+    const rtmAlphaMax = occl.sealedUnderground ? 55 : 85;
+    const occV = _coreAiOccVec();
+    for (let i = 0; i < aiTrains.length; i++) {
+      const ai = aiTrains[i];
+      if (!ai || ai.dead || ai === riddenAi || !ai.train || !ai.train.group || !ai.train.group.visible) continue;
+      if (ai._culledByDist) {
+        hideGroupKeepLights(ai.train.group);
+        continue;
+      }
+      let dAi = Math.abs((ai.s || 0) - obsS);
+      if (ai.train.cars && ai.train.cars[0] && ai.train.cars[0].group) {
+        ai.train.cars[0].group.getWorldPosition(occV);
+        dAi = Math.min(dAi, occV.distanceTo(camera.position));
+      }
+      if (dAi > 48 && ai.train.cars) {
+        for (let ci = 0; ci < ai.train.cars.length; ci++) {
+          const pg = ai.train.cars[ci] && ai.train.cars[ci].paxGroup;
+          if (pg) hideForRender(pg);
+        }
+      }
+      if (dAi > rtmAlphaMax && ai.train._rtmAlphaMeshes) {
+        const meshes = ai.train._rtmAlphaMeshes;
+        for (let k = 0; k < meshes.length; k++) hideForRender(meshes[k]);
+      }
+    }
+  }
+}
+
+function endRenderOcclusion() {
+  for (let i = _occlHidden.length - 1; i >= 0; i--) {
+    _occlHidden[i].visible = true;
+  }
+  _occlHidden.length = 0;
+}
+
 function updateStationCulling() {
   if (!stationObjs || !stationObjs.length) return;
-  const NEAR = 260, FAR = 420;
+  const NEAR = IS_MOBILE_GPU ? 190 : 260;
+  const FAR = IS_MOBILE_GPU ? 310 : 420;
   const obsS = activeObserverS();
   const ride = activeRideTrain();
   const rideTargetIdx = ride ? (ride.aiRef ? ride.aiRef.idx : G.targetIdx) : null;
@@ -367,6 +873,10 @@ function updateStationCulling() {
   const walkSo = G.walk && G.walk.active && G.walk.station != null
     ? (typeof stationObjFor === 'function' ? stationObjFor(G.walk.station) : stationObjs[G.walk.station])
     : null;
+  const occlState = isSealedUndergroundObserver(obsS, !G.walk?.inTrain ? walkSo : null);
+  const walkUnderground = !!(G.walk && G.walk.active && !G.walk.inTrain && occlState.sealedUnderground);
+  const AI_RS = (occlState.inUndergroundConcourse || walkUnderground) ? 140 : occlState.sealedUnderground ? (IS_MOBILE_GPU ? 240 : 340) : (IS_MOBILE_GPU ? 520 : 760);
+  const AI_CD = (occlState.inUndergroundConcourse || walkUnderground) ? 160 : occlState.sealedUnderground ? (IS_MOBILE_GPU ? 280 : 380) : (IS_MOBILE_GPU ? 580 : 820);
   let hidden = 0;
   for (let i = 0; i < stationObjs.length; i++) {
     const so = stationObjs[i];
@@ -386,41 +896,91 @@ function updateStationCulling() {
     if (!so.group.visible) hidden++;
   }
   G.culledCount = hidden;
-  if (typeof aiTrains !== 'undefined' && aiTrains && aiTrains.length) {
-    const riddenAi = ride ? ride.aiRef : null;
-    for (const ai of aiTrains) {
-      if (!ai || ai.dead || !ai.train || !ai.train.group) continue;
-      if (ai === riddenAi) { ai.train.group.visible = true; continue; }
-      const rs = Math.abs((ai.s || 0) - obsS);
-      let cd = rs;
-      if (camera && ai.train.cars && ai.train.cars[0]) {
-        cd = camera.position.distanceTo(ai.train.cars[0].group.position);
+  if (train && train.group) {
+    if (!train.group.visible) train.group.visible = true;
+    if (!(G.walk && G.walk.active) || (ride && ride.isPlayerStock)) {
+      train._culledByDist = false;
+    } else {
+      const pRs = Math.abs((G.s || 0) - obsS);
+      let pCd = pRs;
+      if (camera && train.cars && train.cars[0]) {
+        pCd = camera.position.distanceTo(train.cars[0].group.position);
       }
-      const aiVis = rs < 760 || cd < 820;
-      if (ai.train.group.visible !== aiVis) ai.train.group.visible = aiVis;
+      const pVis = pRs < AI_RS || pCd < AI_CD;
+      train._culledByDist = !pVis;
     }
   }
+  if (typeof aiTrains !== 'undefined' && aiTrains && aiTrains.length) {
+    const riddenAi = ride ? ride.aiRef : null;
+    const pArr = path && path.P;
+    const pN = path && path.N ? path.N : 0;
+    const pDs = path && path.ds > 0 ? path.ds : 1;
+    for (const ai of aiTrains) {
+      if (!ai || ai.dead || !ai.train || !ai.train.group) continue;
+      if (ai === riddenAi) {
+        ai.train.group.visible = true;
+        ai._culledByDist = false;
+        if (ai._visualDirty && typeof ai.syncVisual === 'function') ai.syncVisual(true);
+        continue;
+      }
+      const rs = Math.abs((ai.s || 0) - obsS);
+      let cd = rs;
+      if (camera && pArr && pN > 0) {
+        const pi = clamp(Math.round((ai.s || 0) / pDs), 0, pN);
+        const pt = pArr[pi];
+        if (pt) cd = Math.hypot(pt.x - camera.position.x, pt.y - camera.position.y, pt.z - camera.position.z);
+      } else if (camera && ai.train.cars && ai.train.cars[0] && !ai._visualDirty) {
+        cd = camera.position.distanceTo(ai.train.cars[0].group.position);
+      }
+      const aiVis = rs < AI_RS || cd < AI_CD;
+      const hasLights = subtreeHasLights(ai.train.group);
+      if (hasLights) {
+        if (!ai.train.group.visible) ai.train.group.visible = true;
+        ai._culledByDist = !aiVis;
+      } else {
+        ai._culledByDist = false;
+        if (ai.train.group.visible !== aiVis) ai.train.group.visible = aiVis;
+      }
+      if (aiVis) {
+        if (ai._visualDirty && typeof ai.syncVisual === 'function') ai.syncVisual(true);
+        if (ai.train._bellowDirty && typeof ai.train.updateBellowBridge === 'function') {
+          ai.train.updateBellowBridge();
+          ai.train._bellowDirty = false;
+        }
+      }
+    }
+  }
+  if (camera) updateTrackWorldCulling(camera.position, occlState.sealedUnderground);
 }
 
 /* ---------------------------------------------------------------- 主循环 */
 function advanceSimulation(seconds) {
   const steps = Math.max(1, Math.ceil(Math.max(0, seconds) * 120));
   const step = Math.max(0, seconds) / steps;
+  let aiAcc = 0;
   for (let index = 0; index < steps; index++) {
     physics(step);
     if (G.walk?.active && !G.walk.inTrain && G.walk.ride && typeof walkRideTick === 'function') {
       walkRideTick(G.walk, step);
     }
+    if (G.walk?.active && !G.walk.inTrain && G.walk.level === 'ramp' && typeof walkRampTick === 'function') {
+      walkRampTick(G.walk, step);
+    }
     if (G.walk?.active && G.walk.inTrain && G.walk.inTrain.enterT > 0 && typeof stepWalkBoard === 'function') {
       stepWalkBoard(G.walk, step);
     }
-    if (step > 0) updateAiDispatch();
-    for (const ai of aiTrains) ai.update(step, false);
-    if (typeof updateSignals === 'function') updateSignals(step);
-    updateAiPsd();
-    if (typeof updateRiddenAiPa === 'function') updateRiddenAiPa();
     G.clock += step;
     G.aiT = (G.aiT || 0) + step;
+    aiAcc += step;
+    if (aiAcc >= 0.032 || index === steps - 1) {
+      const aiStep = aiAcc;
+      aiAcc = 0;
+      if (aiStep > 0) updateAiDispatch();
+      for (const ai of aiTrains) ai.update(aiStep, false);
+      if (typeof updateSignals === 'function') updateSignals(aiStep);
+      updateAiPsd();
+      if (typeof updateRiddenAiPa === 'function') updateRiddenAiPa();
+    }
     if (typeof sessionTick === 'function') sessionTick();
     if (G.finishTimer > 0) {
       G.finishTimer -= step;
@@ -428,12 +988,26 @@ function advanceSimulation(seconds) {
     }
   }
   for (const ai of aiTrains) ai.syncVisual();
+  if (typeof tickConcourseAnimations === 'function') tickConcourseAnimations(seconds, stationObjs, !!G.paused);
   if (G.walk?.active && !G.walk.inTrain) refreshPassengerConnection();
 }
 
 function syncCabDisplay(force = false, dt = 0) {
   if (!train || !train.cabDisplay || !path || !path.stations) return;
   if (G.walk?.active && !force) return;
+  const cabVisible = !!(train.cab && train.cab.group && train.cab.group.visible && G.camMode === 0 && !(G.walk && G.walk.active));
+  if (!force && !cabVisible) {
+    train._cabDisplayDirty = true;
+    if (typeof train.syncCabControls === 'function') {
+      train.syncCabControls(G, null);
+    }
+    return;
+  }
+  let effectiveForce = force;
+  if (cabVisible && train._cabDisplayDirty) {
+    effectiveForce = true;
+    train._cabDisplayDirty = false;
+  }
   const st = path.stations[G.targetIdx] || path.stations[0];
   if (!st) return;
   const plan = planStopOf(G.targetIdx);
@@ -495,10 +1069,37 @@ function syncCabDisplay(force = false, dt = 0) {
     depLeft: G.doorT > 0.1 || G.stopState === 'stop' ? (planDep - G.clock) : null,
     progress: clamp((G.s - s0) / Math.max(1, s1 - s0), 0, 1),
     fromZh: fromSt ? fromSt.zh : '', toZh: G.destZh
-  }, force);
+  }, effectiveForce);
   if (typeof train.syncCabControls === 'function') {
     train.syncCabControls(G, G.cabHover && G.cabHover.id);
   }
+}
+
+function setTimeScale(scale, silent = false) {
+  const next = scale === 4 ? 4 : scale === 2 ? 2 : 1;
+  G.timeScale = next;
+  const label = `${next}×`;
+  const btn = $('hudSpeedToggle');
+  if (btn) {
+    btn.textContent = label;
+    btn.classList.toggle('fast', next > 1);
+    btn.setAttribute('aria-pressed', String(next > 1));
+  }
+  const wbBtn = $('wbSpeedToggle');
+  if (wbBtn) {
+    wbBtn.textContent = `倍速 ${label}`;
+    wbBtn.classList.toggle('fast', next > 1);
+  }
+  if (!silent && typeof toast === 'function') {
+    toast(next > 1 ? `仿真倍速已切换为 ${label}（手动进站自动回落 1×）` : '仿真倍速已恢复 1× 实时', 'info', 2200);
+  }
+  return next;
+}
+
+function cycleTimeScale() {
+  const order = [1, 2, 4];
+  const cur = order.indexOf(G.timeScale === 2 || G.timeScale === 4 ? G.timeScale : 1);
+  return setTimeScale(order[(cur + 1) % order.length], false);
 }
 
 function updateGame(dt) {
@@ -506,7 +1107,20 @@ function updateGame(dt) {
   if (G.paused) return;
   if (G.onboardOpen) return;   // 新手引导期间冻结世界（P4-2）
   dt = Math.max(0, Math.min(dt, 0.1));
-  advanceSimulation(dt);
+  const inFreeWalk = !!(G.walk && G.walk.active && !G.walk.inTrain);
+  const rawScale = (!inFreeWalk && (G.timeScale === 2 || G.timeScale === 4)) ? G.timeScale : 1;
+  if (!inFreeWalk && !G.ato && G.stopState === 'run' && G.v > 2 && rawScale > 1
+    && typeof stationDist === 'function' && path && path.stations && path.stations[G.targetIdx]) {
+    const dLeft = stationDist();
+    if (dLeft > 0 && dLeft < 260 && !G.announced['tsDrop_' + G.targetIdx]) {
+      G.announced['tsDrop_' + G.targetIdx] = true;
+      setTimeScale(1, true);
+      if (typeof playerCabToast === 'function') playerCabToast('临近车站 · 手动驾驶已自动切回 1× 便于精准对标', 'info', 2800);
+    }
+  }
+  const effectiveScale = (!inFreeWalk && (G.timeScale === 2 || G.timeScale === 4)) ? G.timeScale : 1;
+  const simDt = dt * effectiveScale;
+  advanceSimulation(simDt);
   /* 本帧线路姿态按当前观察者位置求值一次，音频、太阳跟随、站台/隧道灯按同一份复用 */
   const obsS = activeObserverS();
   const ride = activeRideTrain();
@@ -515,10 +1129,15 @@ function updateGame(dt) {
   // 手柄速率控制 / 站内步行与车厢内走动
   if (G.walk && G.walk.active) {
     if (!G.ato && !G.aiTakeover) G.lever = 0;
-    const fwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
-    const str = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
-    if (fwd || str) {
-      const spd = (keys['ShiftLeft'] || keys['ShiftRight'] ? 4.2 : 2.4) * dt;
+    const keyFwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+    const keyStr = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+    const fwd = clamp(keyFwd + (touchWalkStick.y || 0), -1, 1);
+    const str = clamp(keyStr + (touchWalkStick.x || 0), -1, 1);
+    const mag = Math.hypot(fwd, str);
+    if (mag > 0.04) {
+      const stickSprint = !keyFwd && !keyStr && mag > 0.86;
+      const baseRate = (keys['ShiftLeft'] || keys['ShiftRight'] || stickSprint) ? 4.0 : 2.4;
+      const spd = baseRate * clamp(mag, 0, 1) * dt;
       const sy = Math.sin(G.walk.yaw), cy = Math.cos(G.walk.yaw);
       const dx = -sy * fwd + cy * str;
       const dz = -cy * fwd - sy * str;
@@ -551,7 +1170,7 @@ function updateGame(dt) {
   }
 
   train.setLever(G.lever);
-  train.update(G.s, G.v, dt);
+  train.update(G.s, G.v, simDt);
   /* 延后补装后期管线：首帧先让玩家能动，之后再把 Bloom 装上。
      放在这里而不是 buildService 末尾，是因为那时玩家还在看加载条，
      现在至少画面已经在动了。
@@ -565,9 +1184,12 @@ function updateGame(dt) {
   /* 手柄轮询（P3-2）：无手柄时立即返回，开销可忽略 */
   if (typeof window !== 'undefined' && window.__pollGamepad) window.__pollGamepad(dt);
   if (G.walk && G.walk.active) clampWalk();
-  /* AI 车停靠玩家所在车站、且玩家在步行（可能透过车窗看进去）时，
-     把它的轻量内饰升级成完整内饰（座椅 + 乘客）。只做一次，之后保持。 */
-  if (G.walk && G.walk.active && G._interiorTick !== Math.floor(G.clock / 2)) {
+  if (G.walk && G.walk.active && !G.walk.inTrain && renderer && typeof renderer.initTexture === 'function') {
+    const wSo = typeof stationObjFor === 'function' ? stationObjFor(G.walk.station) : (stationObjs && stationObjs[G.walk.station]);
+    if (wSo) warmStationConcourseTextures(wSo, 2);
+  }
+  /* AI 车停靠玩家所在车站且玩家在站台/车厢内时，把轻量内饰升级成完整内饰；位于站厅/梯道时不触发 */
+  if (G.walk && G.walk.active && (G.walk.inTrain || G.walk.level === 'platform') && G._interiorTick !== Math.floor(G.clock / 2)) {
     G._interiorTick = Math.floor(G.clock / 2);
     const wst = path.stations[G.walk.station];
     for (const ai of aiTrains) {
@@ -583,6 +1205,14 @@ function updateGame(dt) {
   updateCamera(dt);
   updateHUD();
   syncCabDisplay(false, dt);
+  let ns = null, nsIdx = -1, nd = 1e9;
+  if (path && path.stations) {
+    for (let i = 0; i < path.stations.length; i++) {
+      const st = path.stations[i];
+      const d = Math.abs(st.s - obsS);
+      if (d < nd) { nd = d; ns = st; nsIdx = i; }
+    }
+  }
   if (AUDIO.ready) {
     let audioSpeed = 0, audioTraction = 0, audioBrake = 0;
     if (ride) {
@@ -598,11 +1228,16 @@ function updateGame(dt) {
         audioBrake = G.eb ? 1 : Math.max(0, -G.lever);
       }
     }
+    const vvvfId = (typeof resolveLineVvvfProfile === 'function' && line)
+      ? resolveLineVvvfProfile(line).id
+      : ((line && (line.vvvfProfile || line.vvvf)) || 'ALSTOM_ONIX');
     AUDIO.update(dt, {
       speed: audioSpeed,
       traction: audioTraction,
       brake: audioBrake,
-      vvvfProfile: (line && (line.vvvfProfile || line.vvvf)) || 'ALSTOM_ONIX',
+      vvvfProfile: vvvfId,
+      stockModel: ((ride && ride.trainRef && ride.trainRef.line) || line || {}).model,
+      stockKey: ((ride && ride.trainRef) || train)?.group?.uuid || null,
       vmaxKmh: (line && line.vmax) || 80,
       s: obsS,
       dir: (ride && ride.aiRef) ? (ride.aiRef.dir || 1) : (typeof playerDirection === 'function' ? playerDirection() : 1),
@@ -611,23 +1246,33 @@ function updateGame(dt) {
       aiTrains: (typeof aiTrains !== 'undefined') ? aiTrains : null,
       bogieHalf: (train && train.bogieHalf) || 7.4,
       inTunnel: frame.pos.y < -2,
-      nearStation: path.stations.some(s => Math.abs(s.s - obsS) < 130)
+      elevated: frame.pos.y > 2.5,
+      maglev: !!(line && line.maglev),
+      apm: !!(line && line.apm),
+      exterior: !!(G.walk && G.walk.active && !G.walk.inTrain) || G.camMode !== 0,
+      nearStation: nd < 130
     });
     if (!G.walk?.active && G.atpWarn && !G.atpBeepT) { AUDIO.beep(); G.atpBeepT = setTimeout(() => { G.atpBeepT = null; }, 1800); }
   }
   // 阳光跟随 + 地下/地上光照过渡
-  /* 灯位跟随降到 10 Hz：位置重算按 G._lightT 节流，强度仍逐帧求值 */
-  G._lightT = (G._lightT || 0) + dt;
-  const lightMove = G._lightT >= 0.1;
-  if (lightMove) G._lightT = 0;
+  const walkSo = (G.walk && G.walk.active && !G.walk.inTrain && typeof stationObjFor === 'function')
+    ? stationObjFor(G.walk.station)
+    : null;
+  const walkInUndergroundConc = !!(walkSo && walkSo.concourseLayout && walkSo.concourseLayout.underground
+    && (G.walk.level === 'concourse' || G.walk.level === 'ramp'));
+  const indoor = frame.pos.y < -2.4 && (walkInUndergroundConc || !(G.walk && G.walk.active && G.walk.pos && G.walk.pos.y > -1.0));
+  const near = ns ? clamp(1 - (nd - 30) / 70, 0, 1) : 0;
   if (sun) {
-    const indoor = frame.pos.y < -2.4 && !(G.walk && G.walk.active && G.walk.pos && G.walk.pos.y > -1.0);
     const k = Math.min(1, dt * 1.6);
-    sun.intensity = lerp(sun.intensity, indoor ? 0.03 : theme.sunI, k);
+    if (walkInUndergroundConc && indoor && sun.intensity > 0.045) {
+      sun.intensity = 0.03;
+    } else {
+      sun.intensity = lerp(sun.intensity, indoor ? 0.03 : theme.sunI, k);
+    }
     hemi.intensity = lerp(hemi.intensity, indoor ? theme.hemi * 0.55 : theme.hemi, k);
     /* 阴影贴图按需重画：地下段日照几乎归零（receiveShadow=false 且隧道密闭），跳过每 12 m 的
        ShadowMap 离屏重绘并在出洞或强制刷新时立刻补绘一次。 */
-    const darkUnderground = indoor && sun.intensity <= 0.045;
+    const darkUnderground = indoor && (sun.intensity <= 0.045 || walkInUndergroundConc);
     if (darkUnderground) {
       if (!G._shadowUnderground && sun.shadow) {
         G._shadowUnderground = true;
@@ -653,36 +1298,37 @@ function updateGame(dt) {
           Math.round(frame.pos.y / snap) * snap,
           Math.round(frame.pos.z / snap) * snap
         );
-        sun.position.copy(sun.target.position).addScaledVector(theme.sunDir.clone().normalize(), 220);
+        sun.position.copy(sun.target.position).addScaledVector(_coreSunDir().copy(theme.sunDir).normalize(), 220);
         sun.target.updateMatrixWorld();
         if (sun.shadow) sun.shadow.needsUpdate = true;
       }
     }
-    // 站台补光
-    let ns = null, nd = 1e9;
-    for (const st of path.stations) {
-      const d = Math.abs(st.s - obsS);
-      if (d < nd) { nd = d; ns = st; }
-    }
-    const near = ns ? clamp(1 - (nd - 30) / 70, 0, 1) : 0;
+    // 站台/站厅补光：仅在最近站台或楼层层级切换时更新位置，避免每帧/定时重复计算
+    const nsObj = nsIdx >= 0 && typeof stationObjFor === 'function' ? stationObjFor(nsIdx) : null;
+    const nsConc = nsObj && nsObj.concourseLayout;
+    const walkConcMode = (G.walk && G.walk.active && !G.walk.inTrain
+      && (G.walk.level === 'concourse' || G.walk.level === 'ramp')
+      && nsConc && nsConc.concourseKind === 'hall')
+      ? 'hall'
+      : 'plat';
+    const posDirty = _stationLightRef !== ns || _stationLightMode !== walkConcMode;
+    const stOffs = (IS_MOBILE_GPU && typeof SL_OFF_MOBILE !== 'undefined') ? SL_OFF_MOBILE : SL_OFF;
+    const stIntMul = (IS_MOBILE_GPU && typeof SL_OFF_MOBILE !== 'undefined') ? 1.24 : 1.0;
     stationLights.forEach((L, i) => {
       if (!ns) { L.intensity = 0; return; }
-      if (lightMove) {
-        const off = SL_OFF[i];
+      if (posDirty) {
+        const off = stOffs[i] || stOffs[0];
+        const lyOff = walkConcMode === 'hall' ? (nsConc.hallFloorY + 3.2) : off[1];
         L.position.copy(ns.frame.pos)
           .addScaledVector(ns.frame.right, off[0])
           .addScaledVector(ns.frame.tan, off[2])
-          .addScaledVector(ns.frame.up, off[1]);
+          .addScaledVector(ns.frame.up, lyOff);
       }
-      /* 620 是「为了让地下站台亮起来」拍脑袋定的，实际 4 盏灯挂在 4.6 m 高处、
-         离站台只有几米，反平方衰减后地面被推到接近纯白（实测站台截图 p90=222）。
-         降到 260，配合已经调低的材质自发光，站台恢复明暗层次。 */
-      /* 260 仍然偏亮：4 盏灯在 4.6 m 高处、距站台中心 8 m，反平方后地面照度很高。
-         再降到 150，并把衰减指数交给 PointLight 的 distance=85 / decay=2（已是物理值），
-         站台就能看出「灯下亮、远处暗」的层次，而不是整片均匀发白。 */
-      const stUnder = ns.frame.pos.y < -2;
-      L.intensity = (stUnder ? 85 : G.tod === 'night' ? 95 : 22) * near;
+      const stUnder = ns.frame.pos.y < -2 || (walkConcMode === 'hall' && !!nsConc?.isElevatedHall);
+      L.intensity = (stUnder ? 85 : G.tod === 'night' ? 95 : 22) * stIntMul * near;
     });
+    _stationLightRef = ns;
+    _stationLightMode = walkConcMode;
   }
   /* 列车停站与步行巡检时自动切为近光示廓灯，防止强光聚光灯直射站台端换乘厅墙壁造成一片白曝 */
   if (train && train.headlight) {
@@ -690,10 +1336,21 @@ function updateGame(dt) {
     const on = G.headlightOn !== false;
     const baseI = on ? 26 * clamp(theme ? theme.headlight : 1, 0.55, 1.35) : 0;
     const tgtLow = !on ? 0 : (G.walk && G.walk.active) ? 14 : dockedOrWalk ? 14 : baseI;
-    const highBase = G.tod === 'night' ? 68 : (typeof underground !== 'undefined' && underground) ? 54 : 18;
+    const highBase = G.tod === 'night' ? 68 : frame.pos.y < -2 ? 54 : 18;
     const tgtHigh = !on ? 0 : (G.walk && G.walk.active) ? 0 : dockedOrWalk ? 0 : highBase * clamp(theme ? theme.headlight : 1, 0.55, 1.35);
     const hk = dt > 0 ? Math.min(1, dt * 8) : 1;
-    if (train.headSpot) train.headSpot.intensity = lerp(train.headSpot.intensity, tgtLow, hk);
+    if (train.headSpot) {
+      const combTarget = tgtLow + tgtHigh * 0.85;
+      train.headSpot.intensity = lerp(train.headSpot.intensity, combTarget, hk);
+      const highMix = clamp(tgtHigh / 54, 0, 1);
+      train.headSpot.distance = lerp(95, 175, highMix);
+      train.headSpot.angle = lerp(0.34, 0.24, highMix);
+      train.headSpot.penumbra = lerp(0.85, 0.78, highMix);
+      if (train.headSpot.target) {
+        const zH = train.headSpotZHead || 11.76;
+        train.headSpot.target.position.set(0, lerp(0.58, 1.25, highMix), zH + lerp(48, 118, highMix));
+      }
+    }
     if (train.headSpotHigh) train.headSpotHigh.intensity = lerp(train.headSpotHigh.intensity, tgtHigh, hk);
     if (train.headBeams) {
       const showBeam = on && G.camMode !== 0 && !(G.walk && G.walk.active) && G.tod === 'night';
@@ -701,8 +1358,9 @@ function updateGame(dt) {
     }
   }
   if (skyMesh) skyMesh.position.copy(camera.position);
-  /* 城市 LOD：只遍历约 25 个块，不做矩阵运算，开销可忽略 */
-  if (typeof updateCityLOD === 'function') updateCityLOD(camera.position);
+  /* 城市 LOD：只遍历约 25 个块，封闭地下视角跳过更新 */
+  const sealedCitySkip = isSealedUndergroundObserver(obsS, !G.walk?.inTrain ? walkSo : null).sealedUnderground;
+  if (!sealedCitySkip && typeof updateCityLOD === 'function') updateCityLOD(camera.position);
 
   // 洞口明暗自适应曝光过渡（隧道内提亮 ~1.38，出洞瞬间高曝并随 0.9s 平滑回落）
   {
@@ -722,28 +1380,46 @@ function updateGame(dt) {
     renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, tgtExp, ek);
   }
 
-  /* ---- 隧道照明跟随（建模提升）----
-     3 盏灯放在玩家前/中/后各一盏（间隔 22 m，与 buildTunnels 的灯具间距一致），
-     沿隧道拱顶布置。出隧道后立刻熄灭，不占无谓预算。
-     位置按里程取 frameAt，所以弯道里灯也会沿着洞顶走。 */
+  // 隧道内外 PMREM 环境贴图切换（均使用 CubeUVReflectionMapping 缓存纹理，零着色器重编译）
+  {
+    const envIndoor = frame.pos.y < -2.0 && (walkInUndergroundConc || !(G.walk && G.walk.active && G.walk.pos && G.walk.pos.y > -1.0));
+    if (scene && _envIndoorApplied !== envIndoor) {
+      const targetEnv = envIndoor
+        ? (typeof envTextureUnderground === 'function' ? envTextureUnderground() : null)
+        : (typeof envTextureFor === 'function' ? envTextureFor(theme) : null);
+      if (targetEnv && scene.environment !== targetEnv) scene.environment = targetEnv;
+      _envIndoorApplied = envIndoor;
+    }
+  }
+
+  /* ---- 隧道照明跟随（每帧平滑更新 + 远离驾驶室 ≥18 m，根除 10 Hz 闪烁与穿顶反光）---- */
   if (tunnelLights.length) {
     const inTunnel = frame.pos.y < -2;
-    /* 进出隧道的那一刻强制对齐位置，其余时间跟灯位节流一起走 */
-    const tunnelMove = lightMove || G._tunnelLit !== inTunnel;
-    G._tunnelLit = inTunnel;
+    const obsLat = (ride && ride.aiRef)
+      ? (Number.isFinite(ride.aiRef.lateral) ? ride.aiRef.lateral : (ride.aiRef.dir < 0 ? TRACK_LAT : -TRACK_LAT))
+      : (train && Number.isFinite(train.lateral) ? train.lateral : -TRACK_LAT);
+    const dirSign = (ride && ride.aiRef) ? (ride.aiRef.dir || 1) : (typeof playerDirection === 'function' ? playerDirection() : 1);
+    const plan = computeTunnelLightPlan({
+      inTunnel,
+      obsS,
+      dir: dirSign,
+      pathLength: path ? path.length : 0,
+      camMode: G.camMode,
+      walking: !!(G.walk && G.walk.active),
+      stationNear: near,
+      count: tunnelLights.length
+    });
+    const tSpec = typeof tunnelGeometrySpec === 'function' ? tunnelGeometrySpec(path) : null;
+    const lampY = tSpec ? (tSpec.boreCy + tSpec.boreR - 0.85) : 5.18;
+    const tlFrame = _coreTlFrame();
+    const hasInto = typeof path.frameAtInto === 'function';
     for (let i = 0; i < tunnelLights.length; i++) {
       const L = tunnelLights[i];
-      if (!inTunnel) { L.intensity = 0; continue; }
-      const off = (i - 1) * 22;                 // 前 / 当前位置 / 后
-      if (tunnelMove) {
-        const ss = clamp(obsS + off, 0, path.length - 1);
-        const tf = path.frameAt(ss);
-        L.position.copy(tf.pos).addScaledVector(tf.up, TUNNEL_R - 0.7);
-      }
-      /* three.js r155+ 的 PointLight 用物理单位（坎德拉），衰减为 1/d²。
-         站台补光用的是 620，这里按洞顶到洞壁约 6–8 m 换算，
-         取 420 才能让洞壁出现明显亮斑。距离越远越暗，避免照亮洞口外的空气。 */
-      L.intensity = 115 * clamp(1 - Math.abs(off) / 60, 0, 1);
+      const item = plan[i];
+      if (!item || item.intensity <= 0) { L.intensity = 0; continue; }
+      const tf = hasInto ? path.frameAtInto(item.s, tlFrame) : path.frameAt(item.s);
+      L.position.copy(tf.pos).addScaledVector(tf.right, obsLat).addScaledVector(tf.up, lampY);
+      L.intensity = item.intensity;
     }
   }
 
@@ -751,10 +1427,11 @@ function updateGame(dt) {
      按里程把远处车站整组隐藏（阈值 260/420 m，下站常驻上限 1000 m）。 */
   updateStationCulling();
 
-  // 乘客乘降与换乘通道客流
-  G._crowdT = (G._crowdT || 0) + dt;
-  if (G._crowdT > 1 / 30) {
-    const h = Math.min(0.12, G._crowdT);
+  // 乘客乘降与换乘通道客流（按 simDt 同步倍速并以 <=0.08s 子步推进）
+  G._crowdT = (G._crowdT || 0) + simDt;
+  const crowdStep = IS_MOBILE_GPU ? 1 / 18 : 1 / 30;
+  if (G._crowdT > crowdStep) {
+    let rem = Math.min(0.45, G._crowdT);
     G._crowdT = 0;
     let best = null, bd = 210;
     for (const so of stationObjs) {
@@ -775,31 +1452,33 @@ function updateGame(dt) {
     const crowdDoorT = ride
       ? (ride.aiRef ? ride.aiRef.doorT : G.doorT)
       : Math.max(best?.psdL?.t || 0, best?.psdR?.t || 0);
-    if (best && best.crowd) best.crowd.update(h, crowdDoorT, false, openSideOf(best));
-    if (G.walk && G.walk.active && G.walk.station != null) {
-      const wso = stationObjFor(G.walk.station);
+    const wso = (G.walk && G.walk.active && G.walk.station != null) ? stationObjFor(G.walk.station) : null;
+    const wDoorT = wso ? Math.max(wso.psdL?.t || 0, wso.psdR?.t || 0) : 0;
+    while (rem > 1e-4) {
+      const h = Math.min(0.08, rem);
+      rem -= h;
+      if (best && best.crowd) best.crowd.update(h, crowdDoorT, false, openSideOf(best));
       if (wso && wso !== best && wso.crowd) {
-        const wDoorT = Math.max(wso.psdL?.t || 0, wso.psdR?.t || 0);
         wso.crowd.update(h, wDoorT, false, openSideOf(wso));
       }
     }
   }
   // 速度曲线采样（每 1.5 秒）
-  G._logT = (G._logT || 0) + dt;
+  G._logT = (G._logT || 0) + simDt;
   if (G._logT > 1.5) {
     G._logT = 0;
     (G.speedLog || (G.speedLog = [])).push([G.s, G.v * 3.6]);
     if (G.speedLog.length > 900) G.speedLog.shift();
   }
   // 每秒刷新时刻表
-  G._ttT = (G._ttT || 0) + dt;
+  G._ttT = (G._ttT || 0) + simDt;
   if (G._ttT > 0.5) { G._ttT = 0; updateTimetable(); }
   updateSignals(dt);
-  IX.update(dt);
+  IX.update(simDt);
   updateWeather(dt);
   if (typeof ATS !== 'undefined') ATS.update(dt);
   // PIS 屏：每秒刷新当前与下一站
-  G._pisT = (G._pisT || 0) + dt;
+  G._pisT = (G._pisT || 0) + simDt;
   if (G._pisT > 1.0) { G._pisT = 0; updatePisDisplays(); }
 }
 let lastFrame = 0;
@@ -844,7 +1523,9 @@ function sampleFrame(dt) {
      3) 只影响本次游戏，不写入存档 —— 以前一次卡顿就把「流畅」永久存进设置，
         之后每次启动都是最低画质。 */
   const rsNow = G.renderScale == null ? 1 : G.renderScale;
-  if (G.autoQuality !== false && G.quality === 'high' && rsNow <= DRS_MIN + 0.011 && avg > FPS_TARGET_MS * 1.3) {
+  const android = typeof window !== 'undefined' && window.__METRO_ANDROID__;
+  const qualityFloor = android ? drsMinScale() : DRS_MIN;
+  if (G.autoQuality !== false && G.quality === 'high' && rsNow <= qualityFloor + 0.011 && avg > FPS_TARGET_MS * 1.3) {
     G._slowStreak = (G._slowStreak || 0) + 1;
     if (G._slowStreak >= 3) {
       G._slowStreak = 0;
@@ -871,8 +1552,9 @@ function sampleFrame(dt) {
    让玩家（和我）能直接判断当前设备是否达到 60 fps 目标。 */
 /* 分辨率 + 档位文案，徽章里多处用到 */
 function res0() {
-  const w = Math.round(window.innerWidth * (G.renderPR || 1));
-  const h = Math.round(window.innerHeight * (G.renderPR || 1));
+  const vp = viewportSize();
+  const w = Math.round(vp.w * (G.renderPR || 1));
+  const h = Math.round(vp.h * (G.renderPR || 1));
   const names = { high: '精细', medium: '标准', low: '流畅' };
   const dm = (typeof DIAG_MODES !== 'undefined' && G.diagIdx) ? '  [' + DIAG_MODES[G.diagIdx] + ']' : '';
   const rs = G.renderScale == null ? 1 : G.renderScale;
@@ -890,8 +1572,9 @@ function updatePerfBadge() {
     return;
   }
   const n = G._fpsBuf ? G._fpsBuf.length : 0;
-  const w = Math.round(window.innerWidth * (G.renderPR || 1));
-  const h = Math.round(window.innerHeight * (G.renderPR || 1));
+  const vp = viewportSize();
+  const w = Math.round(vp.w * (G.renderPR || 1));
+  const h = Math.round(vp.h * (G.renderPR || 1));
   const names = { high: '精细', medium: '标准', low: '流畅' };
   const res = `${w}×${h}  ${names[G.quality] || G.quality}`;
   if (!G.fps || n < 12) {
@@ -916,13 +1599,20 @@ function togglePerfBadge() {
 function loop() {
   requestAnimationFrame(loop);
   const rawDt = clock.getDelta();
-  if (document.hidden) { G._fpsBuf = null; return; }
+  if (document.hidden || G._glLost) { G._fpsBuf = null; return; }
   const dt = Math.min(0.06, rawDt);
   sampleFrame(rawDt);
   if (G.mode === 'menu') {
-    if (hero) {
+    const modalOpen = ($('briefing') && !$('briefing').classList.contains('hidden'))
+      || ($('fareModal') && !$('fareModal').classList.contains('hidden'))
+      || ($('saveCodeModal') && !$('saveCodeModal').classList.contains('hidden'));
+    if (hero && !modalOpen) {
       updateHero(dt);
-      if (composer && G.quality !== 'low') composer.render(); else renderer.render(hero.scene, camera);
+      const nowMs = performance.now();
+      if (!IS_MOBILE_GPU || !_lastHeroRenderAt || nowMs - _lastHeroRenderAt >= 45) {
+        _lastHeroRenderAt = nowMs;
+        if (composer && usePostComposer()) composer.render(); else renderer.render(hero.scene, camera);
+      }
     }
     return;
   }
@@ -931,25 +1621,47 @@ function loop() {
   }
   if (G.mode === 'turnback') {
     updateTurnback(dt);
-    if (composer && G.quality !== 'low') composer.render(); else renderer.render(scene, camera);
+    if (composer && usePostComposer()) composer.render(); else renderer.render(scene, camera);
     return;
   }
   if (G.mode === 'driving' || G.mode === 'paused' || G.mode === 'results') {
     updateGame(dt);
-    if (composer && G.quality !== 'low') composer.render(); else renderer.render(scene, camera);
+    const hasOccl = typeof beginRenderOcclusion === 'function' && typeof endRenderOcclusion === 'function';
+    if (hasOccl) beginRenderOcclusion();
+    try {
+      if (composer && usePostComposer()) composer.render(); else renderer.render(scene, camera);
+    } finally {
+      if (hasOccl) endRenderOcclusion();
+    }
+    if (!renderer.getContext().isContextLost()) STARTUP_RECOVERY.rendered(performance.now());
   }
 }
 const keys = {};
+const touchWalkStick = { x: 0, y: 0 };
 document.addEventListener('visibilitychange', () => {
   clock.getDelta();
   G._fpsBuf = null;
   G._fpsSum = 0;
-  if (document.hidden) AUDIO.pausePA(true);
-  else if (G.mode === 'driving' && !G.paused) AUDIO.pausePA(false);
+  if (document.hidden) {
+    if (G.mode === 'driving') AUDIO.pausePA(true);
+  } else if (!G.paused) {
+    AUDIO.pausePA(false);
+    if (typeof AUDIO.unlockPA === 'function') AUDIO.unlockPA();
+  }
 });
+const _wakeAudioOnGesture = () => {
+  if (typeof AUDIO === 'undefined' || typeof AUDIO.unlockPA !== 'function') return;
+  if (!AUDIO._paUnlocked || AUDIO._paPendingPlay || (AUDIO.ctx && AUDIO.ctx.state === 'suspended')) {
+    AUDIO.unlockPA();
+  }
+};
+window.addEventListener('pointerdown', _wakeAudioOnGesture, { passive: true });
+window.addEventListener('touchstart', _wakeAudioOnGesture, { passive: true });
+window.addEventListener('keydown', _wakeAudioOnGesture, { passive: true });
 function togglePause(on) {
   if (G.mode === 'driving' && on) {
     G.mode = 'paused';
+    touchWalkStick.x = 0; touchWalkStick.y = 0;
     $('pause').classList.remove('hidden');
     $('pauseSub').textContent = `${line.name} · ${routeDef.seg} · ${path.stations[G.targetIdx].zh}`;
     const saveBtn = $('pSaveQuit');

@@ -591,7 +591,7 @@ class RoutePath {
   }
 
   /** 按三次 Hermite 插值采样水平基准姿态，并附带 cant（弧度） */
-  frameAt(s) {
+  frameAtInto(s, out) {
     const sc = clamp(isFinite(s) ? s : 0, 0, this.length);
     const f = clamp(sc / this.ds, 0, this.N - 1e-4);
     const i = Math.floor(f), t = f - i;
@@ -603,17 +603,27 @@ class RoutePath {
     const h10 = (t3 - 2 * t2 + t) * chord;
     const h01 = -2 * t3 + 3 * t2;
     const h11 = (t3 - t2) * chord;
-    const p = new THREE.Vector3()
+    out.pos.set(0, 0, 0)
       .addScaledVector(p0, h00)
       .addScaledVector(t0, h10)
       .addScaledVector(p1, h01)
       .addScaledVector(t1, h11);
-    const tan = new THREE.Vector3().lerpVectors(t0, t1, t).normalize();
-    const right = new THREE.Vector3().lerpVectors(this.R[i], this.R[i + 1], t).normalize();
-    const up = new THREE.Vector3().crossVectors(tan, right).normalize();
-    const cant = this.cantAt(sc);
-    if (Number.isFinite(s) && s < 0) p.addScaledVector(tan, s);
-    return { pos: p, tan, right, up, cant };
+    out.tan.lerpVectors(t0, t1, t).normalize();
+    out.right.lerpVectors(this.R[i], this.R[i + 1], t).normalize();
+    out.up.crossVectors(out.tan, out.right).normalize();
+    out.cant = this.cantAt(sc);
+    if (Number.isFinite(s) && s < 0) out.pos.addScaledVector(out.tan, s);
+    return out;
+  }
+  frameAt(s) {
+    const out = {
+      pos: new THREE.Vector3(),
+      tan: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+      up: new THREE.Vector3(),
+      cant: 0
+    };
+    return this.frameAtInto(s, out);
   }
   pointAt(s, lateral = 0, vert = 0) {
     const f = clamp(s / this.ds, 0, this.N - 1e-4);
@@ -665,6 +675,77 @@ class RoutePath {
       lat += t.delta * smoothstep((s - t.s0) / (t.s1 - t.s0));
     }
     return lat;
+  }
+
+  /** 零分配采样含横向偏移与外轨超高 Cant 的轨道位姿；needBasis=false 时仅保证 pos/tan 精确一致 */
+  poseAtInto(s, lateral = 0, useSiding = false, out, needBasis = false) {
+    let sc = this._poseScratch;
+    if (!sc) {
+      const mkF = () => ({
+        pos: new THREE.Vector3(), tan: new THREE.Vector3(),
+        right: new THREE.Vector3(), up: new THREE.Vector3(), cant: 0
+      });
+      sc = this._poseScratch = {
+        f: mkF(), fa: mkF(), fb: mkF(),
+        pa: new THREE.Vector3(), pb: new THREE.Vector3(),
+        t2: new THREE.Vector3(), upY: new THREE.Vector3(0, 1, 0),
+        r0: new THREE.Vector3(), u0: new THREE.Vector3()
+      };
+    }
+    const f = this.frameAtInto(s, sc.f);
+    const hasXo = this.xo && this.xo.length;
+    const hasSiding = useSiding && this.sidingRanges && this.sidingRanges.length;
+    if (!hasXo && !hasSiding) {
+      out.pos.copy(f.pos).addScaledVector(f.right, lateral);
+      out.tan.copy(f.tan);
+      if (needBasis) {
+        const cant = f.cant || 0;
+        if (Math.abs(cant) > 1e-5) {
+          const c = Math.cos(cant), sn = Math.sin(cant);
+          out.right.copy(f.right).multiplyScalar(c).addScaledVector(f.up, -sn).normalize();
+          out.up.copy(f.up).multiplyScalar(c).addScaledVector(f.right, sn).normalize();
+          out.cant = cant;
+        } else {
+          out.right.copy(f.right);
+          out.up.copy(f.up);
+          out.cant = 0;
+        }
+      }
+      return out;
+    }
+    out.pos.copy(f.pos).addScaledVector(f.right, this.lateralAt(s, lateral, useSiding));
+    out.tan.copy(f.tan);
+    if (needBasis) {
+      sc.r0.copy(f.right);
+      sc.u0.copy(f.up);
+    }
+    const h = 2.0;
+    const sa = clamp(s - h, 0, this.length), sb = clamp(s + h, 0, this.length);
+    const fa = this.frameAtInto(sa, sc.fa), fb = this.frameAtInto(sb, sc.fb);
+    sc.pa.copy(fa.pos).addScaledVector(fa.right, this.lateralAt(sa, lateral, useSiding));
+    sc.pb.copy(fb.pos).addScaledVector(fb.right, this.lateralAt(sb, lateral, useSiding));
+    sc.t2.subVectors(sc.pb, sc.pa).normalize();
+    if (isFinite(sc.t2.x)) {
+      out.tan.copy(sc.t2);
+      if (needBasis) {
+        sc.r0.crossVectors(sc.upY, out.tan).normalize();
+        sc.u0.crossVectors(out.tan, sc.r0).normalize();
+      }
+    }
+    if (needBasis) {
+      const cant = f.cant || 0;
+      if (Math.abs(cant) > 1e-5) {
+        const c = Math.cos(cant), sn = Math.sin(cant);
+        out.right.copy(sc.r0).multiplyScalar(c).addScaledVector(sc.u0, -sn).normalize();
+        out.up.copy(sc.u0).multiplyScalar(c).addScaledVector(sc.r0, sn).normalize();
+        out.cant = cant;
+      } else {
+        out.right.copy(sc.r0);
+        out.up.copy(sc.u0);
+        out.cant = 0;
+      }
+    }
+    return out;
   }
 
   /** 含横向偏移与外轨超高 Cant 的真实轨道位姿 */
@@ -725,7 +806,9 @@ class RoutePath {
   }
   buildSchedule(startOverride) {
     const st = this.stations;
-    const startSec = (startOverride != null) ? startOverride : parseClock(this.def.start);
+    const requestedStart = (startOverride != null) ? startOverride : parseClock(this.def.start);
+    const startSec = this.def.operating && typeof operatingNextStart === 'function'
+      ? operatingNextStart(requestedStart, this.def.operating) : requestedStart;
     const order = st.map((s, i) => i).filter(i => st[i].served !== false);
     const first = order[0];
     const off = this.def.officialRunTimes !== undefined

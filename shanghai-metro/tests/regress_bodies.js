@@ -13,8 +13,11 @@ const { PAGE_URL, CHROME, launchArgs } = require('./testenv');
 
 const out = { passed: false, checks: {} };
 
+let browser;
+let phase = 'launch';
+
 (async () => {
-  const browser = await puppeteer.launch({
+  browser = await puppeteer.launch({
     executablePath: CHROME, headless: 'new', args: launchArgs(),
     defaultViewport: { width: 1280, height: 720 }
   });
@@ -24,13 +27,16 @@ const out = { passed: false, checks: {} };
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
+  phase = 'load';
   await page.goto(PAGE_URL, { waitUntil: 'load', timeout: 120000 });
   await wait(2500);
+  phase = 'select-route';
   await page.evaluate(i => document.querySelectorAll('.route-card')[i].click(), 0);
   await wait(400);
   await page.evaluate(() => document.getElementById('startBtn').click());
   await wait(300);
   await page.evaluate(() => document.getElementById('brGo').click());
+  phase = 'wait-driving';
   let ok = false;
   for (let k = 0; k < 300; k++) {
     await wait(250);
@@ -38,6 +44,7 @@ const out = { passed: false, checks: {} };
   }
   if (!ok) { console.log(JSON.stringify({ passed: false, reason: '未进入驾驶' })); process.exit(1); }
 
+  phase = 'physics';
   const r = await page.evaluate(() => {
     const S = window.__sim, G = S.G;
     Math.random = () => 1;
@@ -111,6 +118,7 @@ const out = { passed: false, checks: {} };
     return res;
   });
 
+  phase = 'assertions';
   out.checks = r;
 
   const c = out.checks;
@@ -132,4 +140,10 @@ const out = { passed: false, checks: {} };
   console.log(JSON.stringify(out, null, 1));
   await browser.close();
   process.exit(out.passed ? 0 : 1);
-})().catch(e => { console.error('FATAL', e.stack || e.message); process.exit(1); });
+})().catch(async e => {
+  console.error('FATAL [bodies:' + phase + ']', e.stack || e.message);
+  if (browser) {
+    try { await browser.close(); } catch (closeError) { console.error('Browser cleanup:', closeError.message); }
+  }
+  process.exit(1);
+});

@@ -3,49 +3,49 @@
   "results": [
     {
       "zh": "外环路",
-      "err": -0.0421,
+      "err": 0.1027,
       "stopScore": 100,
-      "arrT": 133.725,
+      "arrT": 132.675,
       "depDelay": 0.958
     },
     {
       "zh": "莲花路",
-      "err": -0.0433,
+      "err": 0.1037,
       "stopScore": 100,
-      "arrT": 255.725,
+      "arrT": 254.875,
       "depDelay": 0.958
     },
     {
       "zh": "锦江乐园",
-      "err": -0.042,
+      "err": 0.1032,
       "stopScore": 100,
-      "arrT": 429.783,
+      "arrT": 430.458,
       "depDelay": 0.958
     },
     {
       "zh": "上海南站",
-      "err": -0.0431,
+      "err": 0.1031,
       "stopScore": 100,
-      "arrT": 613.008,
+      "arrT": 614.325,
       "depDelay": 0.958
     },
     {
       "zh": "漕宝路",
-      "err": -0.043,
+      "err": 0.1028,
       "stopScore": 100,
-      "arrT": 789.358,
+      "arrT": 790.192,
       "depDelay": 0.958
     },
     {
       "zh": "上海体育馆",
-      "err": -0.0425,
+      "err": 0.1021,
       "stopScore": 100,
-      "arrT": 969.933,
+      "arrT": 970.558,
       "depDelay": 0
     }
   ],
-  "maxErr": 0.0433,
+  "maxErr": 0.1037,
   "avgStopScore": 100,
-  "energy": 33.823,
-  "vMax": 74.84
+  "energy": 34.026,
+  "vMax": 78
 }

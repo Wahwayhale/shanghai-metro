@@ -61,7 +61,7 @@ function chooseDirection(n) {
 const LINE_SPECS = {
   1:  { consistFamily: 'Metro-8A',      nominalCars: 8, cars: 8, doors: 4, model: 'AC04', stock: 'AC-04 / AC-06',    vvvf: 'GTO',  vvvfProfile: 'SIEMENS_GTO',      noseStyle: 'square_classic',        vmax: 80,  thirdRail: false },
   2:  { consistFamily: 'Metro-8A',      nominalCars: 8, cars: 8, doors: 4, model: 'AC02', stock: 'AC-02 / AC-08',    vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX',      noseStyle: 'round_modern',          vmax: 80,  thirdRail: false },
-  3:  { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'AC03', stock: 'AC-03',            vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX',      noseStyle: 'alstom_arc',            vmax: 80,  thirdRail: false },
+  3:  { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'L3',   stock: 'AC-03',            vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX',      noseStyle: 'alstom_arc',            vmax: 80,  thirdRail: false },
   4:  { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'AC05', stock: 'AC-05',            vvvf: 'IGBT', vvvfProfile: 'SIEMENS_GTO',      noseStyle: 'square_classic',        vmax: 80,  thirdRail: false },
   5:  { consistFamily: 'Metro-C',       nominalCars: 4, cars: 4, doors: 4, model: '05C01', stock: '05C01 / 05C02',   vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX',      noseStyle: 'alstom_arc',            vmax: 80,  thirdRail: false },
   6:  { consistFamily: 'Metro-C',       nominalCars: 4, cars: 4, doors: 4, model: '06C01', stock: '06C01 / 06C02',   vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX',      noseStyle: 'alstom_arc',            vmax: 80,  thirdRail: false },
@@ -69,17 +69,17 @@ const LINE_SPECS = {
   8:  { consistFamily: 'Metro-C',       nominalCars: 7, cars: 7, doors: 4, model: '08C01', stock: '08C01 / 08C02',   vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX',      noseStyle: 'alstom_arc',            vmax: 80,  thirdRail: false },
   9:  { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'AC05', stock: '09A02 / 09A03',    vvvf: 'IGBT', vvvfProfile: 'BOMBARDIER_MITRAC', noseStyle: 'bombardier_streamline', vmax: 80,  thirdRail: false },
   10: { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'AC05', stock: '10A01 / 10A02',    vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX',      noseStyle: 'round_modern',          vmax: 80,  thirdRail: false, goa4: true },
-  11: { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'AC06', stock: 'AC-06 / 11A01',    vvvf: 'IGBT', vvvfProfile: 'SIEMENS_GTO',      noseStyle: 'round_modern',          vmax: 100, thirdRail: false },
+  11: { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 5, model: 'L11', stock: '11A01 (ZSSSC)',    vvvf: 'IGBT', vvvfProfile: 'SIEMENS_GTO',      noseStyle: 'round_modern',          vmax: 100, thirdRail: false },
   12: { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'AC05', stock: '12A01',            vvvf: 'IGBT', vvvfProfile: 'BOMBARDIER_MITRAC', noseStyle: 'bombardier_streamline', vmax: 80,  thirdRail: false },
   13: { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'AC05', stock: '13A01',            vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX',      noseStyle: 'round_modern',          vmax: 80,  thirdRail: false },
   14: { consistFamily: 'Metro-8A',      nominalCars: 8, cars: 8, doors: 4, model: 'AC05', stock: '14A01',            vvvf: 'IGBT', vvvfProfile: 'CRRC_PM',          noseStyle: 'round_modern',          vmax: 80,  thirdRail: false, goa4: true },
   15: { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 5, model: 'SH15', stock: 'SH15',             vvvf: 'IGBT', vvvfProfile: 'CRRC_PM',          noseStyle: 'round_modern',          vmax: 80,  thirdRail: false, goa4: true },
-  16: { consistFamily: 'Express-16A',   nominalCars: 6, cars: 6, doors: 3, model: 'AC16', stock: 'AC-16',            vvvf: 'PM',   vvvfProfile: 'CRRC_PM',          noseStyle: 'bombardier_streamline', vmax: 120, thirdRail: true },
+  16: { consistFamily: 'Express-16A',   nominalCars: 6, cars: 6, doors: 3, model: 'L16',  stock: '16A02',            vvvf: 'PM',   vvvfProfile: 'CRRC_PM',          noseStyle: 'bombardier_streamline', vmax: 120, thirdRail: true },
   17: { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'AC05', stock: '17A01',            vvvf: 'IGBT', vvvfProfile: 'CRRC_PM',          noseStyle: 'round_modern',          vmax: 100, thirdRail: true },
   18: { consistFamily: 'Metro-6A',      nominalCars: 6, cars: 6, doors: 4, model: 'AC05', stock: '18A01',            vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX',      noseStyle: 'round_modern',          vmax: 80,  thirdRail: false, goa4: true },
   41: { consistFamily: 'APM-Rubber',    nominalCars: 4, cars: 4, doors: 2, model: 'AC04', stock: 'APM-300R',         vvvf: 'IGBT', vvvfProfile: 'BOMBARDIER_MITRAC', noseStyle: 'apm_glass',             vmax: 80,  thirdRail: true,  goa4: true, apm: true },
-  51: { consistFamily: 'Suburban-CRHC', nominalCars: 4, cars: 4, doors: 2, model: 'AC05', stock: 'CCD2031 市域动车', vvvf: 'IGBT', vvvfProfile: 'CRRC_PM',          noseStyle: 'bullet_crhc',           vmax: 160, thirdRail: false },
-  CF: { consistFamily: 'Maglev',        nominalCars: 3, cars: 3, doors: 2, model: 'AC05', stock: 'SMT 磁浮列车',      vvvf: 'PM',   vvvfProfile: 'CRRC_PM',          noseStyle: 'bullet_crhc',           vmax: 430, thirdRail: false, goa4: true, maglev: true }
+  51: { consistFamily: 'Suburban-CRHC', nominalCars: 4, cars: 4, doors: 3, model: 'CRH3A', stock: 'CCD2031 市域动车', vvvf: 'IGBT', vvvfProfile: 'CRRC_PM',          noseStyle: 'bullet_crhc',           vmax: 160, thirdRail: false },
+  CF: { consistFamily: 'Maglev',        nominalCars: 3, cars: 3, doors: 2, model: 'AC05', stock: 'SMT 磁浮列车',      vvvf: 'PM',   vvvfProfile: 'CRRC_PM',          noseStyle: 'bullet_crhc',           vmax: 431, thirdRail: false, goa4: true, maglev: true }
 };
 
 const lineName = n => n === 41 ? '浦江线' : n === 51 ? '市域机场线' : n === 'CF' ? '磁浮线' : `${n}号线`;
@@ -303,7 +303,7 @@ NETWORK_ROUTES.push({
   seg: '全线',
   segEn: 'FULL LINE',
   title: '龙阳路 → 浦东1号2号航站楼',
-  sub: '2 站 · 磁浮 · 430 km/h',
+  sub: '2 站 · 磁浮 · 431 km/h',
   desc: '上海磁浮示范运营线，采用真实 WGS-84 龙阳路与浦东机场站位。',
   tags: ['磁浮线', '全线', '2 站', 'Maglev'],
   start: '06:45:00',

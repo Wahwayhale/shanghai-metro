@@ -24,6 +24,7 @@ export interface WorldState {
   weather: string;
   diff: DifficultyLevel;
   voice: 'on' | 'off';
+  timeScale: number;
   quality: 'low' | 'medium' | 'high';
   autoQuality: boolean;
   autoDRS: boolean;
@@ -81,6 +82,7 @@ export interface ConsistState {
   doorsOpen: boolean;
   doorSide: 'L' | 'R' | 'BOTH';
   doorT: number;
+  _doorOpenClock?: number;
   doorWarned: boolean;
   drive: Record<string, unknown> | null;
   slipping: boolean;
@@ -181,6 +183,8 @@ export interface DutyState {
   cabCheckConfirmed: boolean;
   wrongDoorSideCount: number;
   turnbackQuickCount: number;
+  dutyPaid: boolean;
+  lastDutyPay: Record<string, unknown> | null;
 }
 
 export interface SandboxState {
@@ -201,6 +205,7 @@ export interface SandboxState {
   atsActions: Array<Record<string, unknown>>;
   cabHover: Record<string, unknown> | null;
   roamingAutoEnter: boolean;
+  fareTrip: Record<string, unknown> | null;
 }
 
 export interface MetroStore {

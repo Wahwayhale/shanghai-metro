@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const dir = __dirname;
+require('./official/build_operations.js').verifyOperationSources();
 
 function resolveThreeNodeModules() {
   const candidates = [
@@ -87,6 +88,13 @@ const exportBody = READABLE
   ? '\n' + names.map(n => '  ' + n).join(',\n') + '\n'
   : names.join(',');
 const threeBlock = `const THREE = (function(){\n${threeSrc}\nreturn {${exportBody}};\n})();\n`;
+
+/* Pin the MIT-licensed inflater already shipped with Three 0.160.1.
+   Keep its scope separate from both Three and the other JSM modules. */
+const rtmInflateSource = fs.readFileSync(path.join(NM, 'three/examples/jsm/libs/fflate.module.js'), 'utf8')
+  .replace(/export\s*\{[\s\S]*?\};?/g, '')
+  .replace(/\bexport\s+(?=function|class|var|const|let)/g, '');
+const rtmInflateBlock = 'const RTM_SHANGHAI_INFLATE = (function(){\n' + rtmInflateSource + '\nreturn inflateSync;\n})();\n';
 
 /* ---------- 2. jsm 模块 ---------- */
 const ENTRIES = [
@@ -174,6 +182,9 @@ return { ${want.join(', ')} };
 /* ---------- 3. 模块化源码装配（__metroDefine / __metroRequire 闭包注册表） ---------- */
 const parts = fs.readdirSync(path.join(dir, 'parts')).filter(f => /\.(js|html)$/.test(f)).sort();
 const stationKit = require('./scripts/station-assets').readStationKit(dir);
+require('./scripts/shmetro-assets').checkData(dir);
+require('./scripts/convert-mtc-track').checkGenerated(dir);
+require('./scripts/convert-rtm-shanghai').checkGenerated();
 
 function extractExportedKeyNames(src) {
   const keys = new Set();
@@ -332,6 +343,7 @@ const bundle = `(function(){
 'use strict';
 ${threeBlock}
 ${jsmBlock}
+${rtmInflateBlock}
 ${js}
 })();`;
 
@@ -341,7 +353,7 @@ ${bundle}
 </script>
 </body>
 </html>
-`;
+`.replace(/\r\n?/g, '\n'); // Canonical HTML newlines; archived input bytes remain untouched.
 const target = READABLE
   ? path.join(dir, '..', '上海地铁模拟驾驶-可读版.html')
   : path.join(dir, '..', '上海地铁模拟驾驶.html');

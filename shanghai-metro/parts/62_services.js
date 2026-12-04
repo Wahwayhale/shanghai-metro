@@ -41,6 +41,7 @@ const SHORT_TURN_RULES = {
     { id: 'short_xjwc', kind: '小交路', title: '虹桥火车站 ↔ 新江湾城', seg: '小交路', segEn: 'SHORT TURN', slice: [0, 27] }
   ],
   full11: [
+    { id: 'huaqiao', kind: '大交路', title: '罗山路 ↔ 花桥', seg: '花桥支线', segEn: 'HUAQIAO', slice: [3, 36] },
     { id: 'main_jd', kind: '大交路', title: '迪士尼 ↔ 嘉定北', seg: '嘉定主线', segEn: 'MAIN LINE', spliceJiading: true, startIdx: 0 },
     { id: 'short_sl', kind: '小交路', title: '三林 ↔ 嘉定北', seg: '小交路', segEn: 'SHORT TURN', spliceJiading: true, startIdx: 8 },
     { id: 'short_ls', kind: '小交路', title: '迪士尼 ↔ 罗山路', seg: '小交路', segEn: 'SHORT TURN', slice: [0, 3] }
@@ -53,7 +54,8 @@ const SHORT_TURN_RULES = {
     { id: 'short_sb', kind: '小交路', title: '双柏路 ↔ 古浪路', seg: '小交路', segEn: 'SHORT TURN', slice: [3, 24] }
   ],
   full16: [
-    { id: 'express', kind: '大站车', title: '龙阳路 → 滴水湖（大站车）', seg: '大站车', segEn: 'EXPRESS', stopPlan: [0, 2, 6, 8, 11, 12] },
+    { id: 'express', kind: '大站车', title: '龙阳路 → 滴水湖（大站车）', seg: '大站车', segEn: 'EXPRESS', start: '07:00:00', stopPlan: [0, 2, 6, 8, 11, 12],
+      runTimes: [150, 140, 155, 155, 150, 155, 225, 225, 220, 270, 270, 154] },
     { id: 'short_hn', kind: '小交路', title: '龙阳路 ↔ 惠南', seg: '小交路', segEn: 'SHORT TURN', slice: [0, 8] }
   ],
   full18: [
@@ -69,6 +71,10 @@ function routeVariantsFor(def) {
     id: 'std', kind: stdKind, seg: def.seg || stdKind, segEn: def.segEn || 'STANDARD',
     title: def.title, stopPlan: def.stopPlan || null, loop: !!def.loop
   }];
+  /* The official combined Line 5 station source also contains the Minhang branch.
+     A standard main-line journey must not detour into that dead-end branch. */
+  if (def.id === 'full5') out[0].pickIndices = SHORT_TURN_RULES.full5[0].pickIndices;
+  if (def.id === 'full11') { out[0].spliceJiading = true; out[0].startIdx = 0; out[0].title = '迪士尼 ↔ 嘉定北'; }
   const extras = SHORT_TURN_RULES[def.id] || [];
   for (const ex of extras) out.push(ex);
   return out;
@@ -93,10 +99,12 @@ function buildEffectiveRouteDef(def, baseLine, variantId, reverse, linesArr) {
   let origRun = resolveBaseOfficialRun(def);
   let runTimes = origRun ? origRun.slice() : null;
 
-  if (chosen && chosen.id !== 'std') {
+  if (chosen && (chosen.id !== 'std' || chosen.pickIndices || chosen.spliceJiading)) {
     if (chosen.pickIndices) {
       sts = chosen.pickIndices.map(i => srcStations[i]).filter(Boolean);
-      runTimes = null;
+      const supplied = typeof OPERATION_RUN_TIMES !== 'undefined' && OPERATION_RUN_TIMES[def.id + ':' + chosen.id];
+      runTimes = supplied ? supplied.slice() : null;
+      if (chosen.id === 'std') origRun = runTimes;
       stopPlan = null;
       isLoop = false;
     } else if (chosen.slice) {
@@ -117,14 +125,22 @@ function buildEffectiveRouteDef(def, baseLine, variantId, reverse, linesArr) {
       const L = linesArr || (typeof LINES !== 'undefined' ? LINES : []);
       const legacy11 = L.find(x => x && x.id === 'L11');
       const jdn = srcStations.findIndex(s => s.zh === '嘉定新城');
-      const stem = jdn >= 0 ? srcStations.slice(chosen.startIdx || 0, jdn + 1) : srcStations.slice(chosen.startIdx || 0);
+      const startI = chosen.startIdx || 0;
+      const stem = jdn >= 0 ? srcStations.slice(startI, jdn + 1) : srcStations.slice(startI);
       const jdBranch = legacy11 ? [legacy11.stations[2], legacy11.stations[1], legacy11.stations[0]].filter(Boolean).map(s => Object.assign({}, s)) : [];
       sts = [...stem, ...jdBranch];
-      runTimes = null;
+      if (origRun && jdn >= 0 && origRun.length >= jdn) {
+        runTimes = [...origRun.slice(startI, jdn), 152, 212, 92];
+      } else {
+        runTimes = null;
+      }
       stopPlan = null;
       isLoop = false;
     } else if (chosen.stopPlan) {
       stopPlan = chosen.stopPlan.slice();
+      const supplied = typeof OPERATION_RUN_TIMES !== 'undefined' && OPERATION_RUN_TIMES[def.id + ':' + chosen.id];
+      if (supplied) runTimes = supplied.slice();
+      else if (chosen.runTimes) runTimes = chosen.runTimes.slice();
     }
   }
 
@@ -132,10 +148,14 @@ function buildEffectiveRouteDef(def, baseLine, variantId, reverse, linesArr) {
   const allowReverse = !!reverse && !isLoop && !stopPlan;
   if (allowReverse) {
     sts = sts.slice().reverse().map(s => Object.assign({}, s));
-    if (runTimes && runTimes.length === sts.length) runTimes = [null, ...runTimes.slice(1).reverse()];
+    const reverseRun = typeof OPERATION_RUN_TIMES !== 'undefined' && OPERATION_RUN_TIMES[def.id + ':' + chosen.id + ':reverse'];
+    if (reverseRun) runTimes = reverseRun.slice();
+    else if (runTimes && runTimes.length === sts.length - 1) runTimes = runTimes.slice().reverse();
+    else if (runTimes && runTimes.length === sts.length) runTimes = [null, ...runTimes.slice(1).reverse()];
     else runTimes = null;
   }
 
+  if (chosen.id === 'std' && chosen.spliceJiading) origRun = runTimes;
   const effTitle = sts.length >= 2
     ? (isLoop ? `${sts[0].zh} → ${sts[0].zh}` : `${sts[0].zh} → ${sts[sts.length - 1].zh}`)
     : def.title;
@@ -144,6 +164,7 @@ function buildEffectiveRouteDef(def, baseLine, variantId, reverse, linesArr) {
     title: effTitle,
     seg: chosen.id === 'std' ? (allowReverse ? def.seg + '·返' : def.seg) : chosen.seg,
     segEn: chosen.id === 'std' ? def.segEn : chosen.segEn,
+    start: (chosen && chosen.start) || def.start,
     loop: isLoop,
     stopPlan,
     stations: sts,
@@ -152,6 +173,10 @@ function buildEffectiveRouteDef(def, baseLine, variantId, reverse, linesArr) {
     officialRunTimes: (chosen.id === 'std' && !allowReverse) ? origRun : runTimes
   });
   const effLine = Object.assign({}, baseLine, { stations: sts });
+  if (typeof operatingOptionsFor === 'function' && typeof OPERATION_TIMES !== 'undefined') {
+    effDef.operating = operatingOptionsFor(effDef, effLine, OPERATION_TIMES, def.operationWeekday == null ? 1 : def.operationWeekday);
+    if (effDef.operating) effDef.start = ttOperationStart(effDef.start, effDef.operating);
+  }
   return { def: effDef, line: effLine, reverse: allowReverse, serviceKind: chosen.kind, variant: chosen };
 }
 
@@ -208,6 +233,28 @@ function assignAiServiceMeta(ai, lineObj, stations, slotIdx) {
   ai.destZh = endZh;
 }
 
+function ttOperationStart(start, operation) {
+  const sec = operationClock(start);
+  const adjusted = operatingNextStart(sec == null ? operation.first : sec, operation);
+  const local = ((adjusted % 86400) + 86400) % 86400;
+  return [Math.floor(local / 3600), Math.floor(local / 60) % 60, Math.floor(local) % 60].map(n => String(n).padStart(2, '0')).join(':');
+}
+
+/** The first page lists physical lines; route IDs remain stable for saves/ATS. */
+function linePickerGroups(routes, lines) {
+  const keys = Array.from({ length: 18 }, (_, i) => String(i + 1)).concat(['41', '51', 'CF']);
+  return keys.map(key => {
+    const routeIdx = routes.findIndex(r => r.id === 'full' + key);
+    if (routeIdx < 0) return null;
+    const routeIndices = [routeIdx];
+    routes.forEach((r, i) => {
+      const l = lines[r.line];
+      if (i !== routeIdx && l && (String(l.lineNo) === key || (key === '3' && l.id === 'L34'))) routeIndices.push(i);
+    });
+    return { key, routeIdx, routeIndices };
+  }).filter(Boolean);
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SHORT_TURN_RULES, routeVariantsFor, buildEffectiveRouteDef, routePaCoverage, assignAiServiceMeta };
+  module.exports = { SHORT_TURN_RULES, routeVariantsFor, buildEffectiveRouteDef, routePaCoverage, assignAiServiceMeta, linePickerGroups };
 }

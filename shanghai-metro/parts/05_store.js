@@ -53,6 +53,7 @@ function createDefaultWorld() {
     weather: 'clear',
     diff: 'normal',
     voice: 'on',
+    timeScale: 1,
     quality: 'medium',
     autoQuality: true,
     autoDRS: true,
@@ -94,6 +95,7 @@ function createDefaultWorld() {
     /* 运行期内部节流与渲染状态 */
     _bloomAt: 0,
     _bloomPending: null,
+    _glLost: false,
     _shadowDirty: false,
     _shadowForce: false,
     _shadowQuality: null,
@@ -149,6 +151,7 @@ function createConsistState(overrides) {
     doorsOpen: false,
     doorSide: 'L',
     doorT: 0,
+    _doorOpenClock: 0,
     doorWarned: false,
     drive: null,
     _driveResponse: null,
@@ -262,6 +265,8 @@ function createDefaultDuty() {
     cabCheckConfirmed: true,
     wrongDoorSideCount: 0,
     turnbackQuickCount: 0,
+    dutyPaid: false,
+    lastDutyPay: null,
     _faultRng: null
   };
 }
@@ -294,7 +299,8 @@ function createDefaultSandbox() {
     transferPending: null,
     atsActions: [],
     cabHover: null,
-    roamingAutoEnter: false
+    roamingAutoEnter: false,
+    fareTrip: null
   };
 }
 

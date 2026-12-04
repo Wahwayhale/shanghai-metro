@@ -11,9 +11,11 @@
 const ENV_CACHE = new Map();
 
 function sharedRenderRoots() {
-  return [TEX_CACHE, MAT_CACHE, MAT, SHAPE_CACHE, STATION_KIT_CACHE, UNIT_BOX, UNIT_PLANE,
+  return [TEX_CACHE, MAT_CACHE, MAT, SHAPE_CACHE, STATION_KIT_CACHE, shmetroSharedResources(), UNIT_BOX, UNIT_PLANE,
     CITY_PROTO_CACHE, CITY_FAR_GEO_CACHE, INT_MAT, PAX_MATS, TRAIN_MATS,
-    PSDGroup, ENV_CACHE, SH15, hero && hero.scene];
+    typeof CAR_INTERIOR_CACHE !== 'undefined' ? CAR_INTERIOR_CACHE : null,
+    typeof RTM_SHANGHAI !== 'undefined' ? RTM_SHANGHAI : null,
+    PSDGroup, ENV_CACHE, SH15, typeof L3 !== 'undefined' ? L3 : null, typeof L11 !== 'undefined' ? L11 : null, typeof L16 !== 'undefined' ? L16 : null, hero && hero.scene];
 }
 
 function envTextureFor(theme2) {
@@ -31,6 +33,31 @@ function envTextureFor(theme2) {
   try { pm.dispose(); } catch (e) { /* 忽略 */ }
   disposeSceneResources(es, [TEX_CACHE]);
   ENV_CACHE.set(key, tex);
+  return tex;
+}
+
+/* 地下隧道/车站专用暗中性 PMREM 环境贴图：消除白天太阳高光圆斑随曲率/颠簸在驾驶室玻璃上扫过闪烁，
+   并与室外 sky PMREM 共用 CubeUVReflectionMapping 格式以实现零着色器重编译无缝切换。 */
+function envTextureUnderground() {
+  if (ENV_CACHE.has('underground')) return ENV_CACHE.get('underground');
+  const pm = new THREE.PMREMGenerator(renderer);
+  const es = new THREE.Scene();
+  es.background = new THREE.Color(0x14191f);
+  es.add(new THREE.HemisphereLight(0x28323c, 0x0b0e12, 0.7));
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(20, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0x161c24, side: THREE.BackSide })
+  );
+  es.add(dome);
+  let tex = null;
+  try {
+    tex = pm.fromScene(es, 0.02).texture;
+  } catch (e) {
+    console.warn('[PMREM] underground 降级', e);
+  }
+  try { pm.dispose(); } catch (e) { /* 忽略 */ }
+  disposeSceneResources(es, [TEX_CACHE]);
+  ENV_CACHE.set('underground', tex);
   return tex;
 }
 
@@ -82,10 +109,12 @@ function buildHero() {
     color: new THREE.Color(line.color), roughness: 0.5, metalness: 0.25, emissive: new THREE.Color(line.color), emissiveIntensity: 0.25
   }));
   fascia.position.set(-8, 6.70, 30); s.add(fascia);
-  // 雨棚灯带
-  for (let i = 0; i < 26; i++) {
+  // 雨棚灯带（移动端减半减少主菜单绘制调用）
+  const lightCount = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU) ? 12 : 26;
+  const lightStep = 200 / lightCount;
+  for (let i = 0; i < lightCount; i++) {
     const l = new THREE.Mesh(new THREE.BoxGeometry(6, 0.06, 0.3), MAT.strip);
-    l.position.set(-8, 6.0, -70 + i * 8); s.add(l);
+    l.position.set(-8, 6.0, -70 + i * lightStep); s.add(l);
   }
   // 站台吊挂站名牌
   const signMat = new THREE.MeshStandardMaterial({
@@ -97,10 +126,11 @@ function buildHero() {
     sg.position.set(-7.4, 4.3, z); sg.material.side = THREE.DoubleSide;
     s.add(sg);
   }
-  // 远景天际线（带亮窗）
+  // 远景天际线（带亮窗；移动端收敛建筑数以保障菜单滑动流畅）
   const rng = mulberry32(4242);
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  for (let i = 0; i < 90; i++) {
+  const skyBldCount = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU) ? 36 : 90;
+  for (let i = 0; i < skyBldCount; i++) {
     const h = 24 + rng() * 150;
     const w = 16 + rng() * 30;
     const b = new THREE.Mesh(boxGeo, MAT.bld[Math.floor(rng() * 9)]);
@@ -185,6 +215,23 @@ function createPlayerStock(root) {
   });
 }
 
+const RTM_PROFILE_KEYS = new Set(['L1', 'L2', 'L4', 'L7', 'L9', 'L12', 'L13']);
+
+async function ensureRouteDataLoaded(lineObj) {
+  if (typeof window === 'undefined' || typeof window.__METRO_ENSURE_DATA__ !== 'function') return;
+  const need = ['SHMETRO_DATA', 'MTC_TRACK_DATA'];
+  if (lineObj && lineObj.rtmStock !== false) {
+    const rtmKey = lineObj.lineNo != null ? 'L' + lineObj.lineNo : lineObj.id;
+    if (RTM_PROFILE_KEYS.has(rtmKey)) need.push('RTM_SHANGHAI_DATA');
+  }
+  const model = lineObj && lineObj.model;
+  if (model === 'L16') need.push('L16_DATA', 'L16_LCD_DATA', 'L16_AUDIO_DATA');
+  else if (model === 'L3') need.push('L3_DATA');
+  else if (model === 'L11') need.push('L11_DATA');
+  else if (model === 'CRH3A') need.push('CRH3A_DATA');
+  await window.__METRO_ENSURE_DATA__(need);
+}
+
 async function buildService(routeIdx, reverse, opts = {}) {
   const rawDef = ROUTES[routeIdx];
   const baseLine = LINES[rawDef.line];
@@ -224,6 +271,16 @@ async function buildService(routeIdx, reverse, opts = {}) {
   G.routeIdx = routeIdx;
   renderer.toneMappingExposure = theme.exposure;
 
+  STARTUP_RECOVERY.begin(rawDef.id);
+  /* Drop the previous menu/service targets before allocating the new route. */
+  releasePostChain();
+  if (renderer.renderLists) renderer.renderLists.dispose();
+  applyRenderScale(true);
+  if (renderer.getContext().isContextLost()) throw new Error('图形资源正在恢复，请稍后重试');
+  if (typeof window !== 'undefined' && typeof window.__METRO_ENSURE_DATA__ === 'function') {
+    await loadStep('正在加载线路与车站模型…', 0.02);
+    await ensureRouteDataLoaded(line);
+  }
   await loadStep('正在解算线路中心线…', 0.04);
   path = new RoutePath(routeDef, line);
 
@@ -253,6 +310,9 @@ async function buildService(routeIdx, reverse, opts = {}) {
     path.timetable = ttBuildTimetable(ttStations, {
       fromSec: startSec - 1800,
       toSec: startSec + 3 * 3600,
+      serviceWindow: routeDef.operating ? operatingWindowAt(startSec, routeDef.operating) : null,
+      departures: routeDef.operating && routeDef.operating.departures ? routeDef.operating.departures.map(t => Math.floor(startSec / 86400) * 86400 + t) : null,
+      headwayResolver: routeDef.operating ? t => operatingHeadwayAt(t, routeDef.operating) : null,
       dwell: routeDef.dwell,
       vmax: line.vmax,
       runTimes: off
@@ -266,7 +326,12 @@ async function buildService(routeIdx, reverse, opts = {}) {
     /* 运营日下一段的发车时刻不一定落在发车间隔网格上：
        整张运行图平移，让本务那趟车精确从 pendingStart 发车，
        否则 HUD/ATO/AI 三方会差出半个间隔（最多 150 s）。 */
-    if (best && typeof ttShiftTimetable === 'function' && Math.abs(best.startSec - startSec) > 1e-6) {
+    if (routeDef.operating) {
+      best = ttComputeService(ttStations, { runTimes: off, dwell: routeDef.dwell, vmax: line.vmax, startSec, dir: 1, no: best ? best.no : '1001' });
+      path.timetable.services = path.timetable.services.filter(svc => Math.abs(svc.startSec - startSec) > 1e-6);
+      path.timetable.services.push(best);
+      path.timetable.services.sort((a, b) => a.startSec - b.startSec);
+    } else if (best && typeof ttShiftTimetable === 'function' && Math.abs(best.startSec - startSec) > 1e-6) {
       ttShiftTimetable(path.timetable, startSec - best.startSec);
     }
     path.playerService = best;
@@ -296,9 +361,23 @@ async function buildService(routeIdx, reverse, opts = {}) {
   matInited = true;
 
   if (scene) {
+    if (train && train.line && train.line.model === 'L16') { l16DisposeDisplays(train); l16DisposeDestination(train); }
+    for (const ai of aiTrains) if (ai.train && ai.train.line && ai.train.line.model === 'L16') { l16DisposeDisplays(ai.train); l16DisposeDestination(ai.train); }
     G.resourceDisposal = disposeSceneResources(scene, sharedRenderRoots());
+    /* Disposed GPU objects can still retain their CPU arrays through these owners. */
+    train = null; aiTrains = []; stationObjs = []; stationLights = []; tunnelLights = []; worldGroup = null; surfaceWorldGroup = null; trackWorldGroup = null;
+  }
+  if (typeof resetSceneRuntimeCaches === 'function') resetSceneRuntimeCaches();
+  /* 移动端进入正线后菜单 3D 场景不再渲染（返回菜单走页面重载），立即释放其独享网格/材质降低峰值内存 */
+  if (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU && hero && hero.scene) {
+    disposeSceneResources(hero.scene, sharedRenderRoots().filter(r => r !== hero.scene));
+    hero = null;
+  }
+  if (typeof evictRouteCaches === 'function') {
+    evictRouteCaches([hero && hero.scene]);
   }
   AUDIO.stopPA();
+  if (typeof l16AudioStop === 'function') l16AudioStop(AUDIO, true);
   const s = new THREE.Scene();
   scene = s;
   s.fog = new THREE.FogExp2(theme.fog, theme.fogD);
@@ -307,22 +386,24 @@ async function buildService(routeIdx, reverse, opts = {}) {
   /* 同一主题的环境贴图在菜单 hero 场景里已经生成过，这里直接复用。
      之前每次进线路都重跑一次 fromScene，是「初始化材质」耗时 2 s 的主因。 */
   const env = envTextureFor(theme);
-  if (env) s.environment = env;
+  const envUnder = envTextureUnderground();
 
-  hemi = new THREE.HemisphereLight(0xc2d8e8, 0x2c2a22, theme.hemi);
+  const startIndoor = !!(path && path.stations && path.stations[0] && path.stations[0].y < -2.4);
+  const initEnv = startIndoor ? (envUnder || env) : env;
+  if (initEnv) s.environment = initEnv;
+  hemi = new THREE.HemisphereLight(0xc2d8e8, 0x2c2a22, startIndoor ? theme.hemi * 0.55 : theme.hemi);
   s.add(hemi);
   s.add(new THREE.AmbientLight(0xffffff, theme.amb * 0.35));
-  sun = new THREE.DirectionalLight(theme.sun, theme.sunI);
+  sun = new THREE.DirectionalLight(theme.sun, startIndoor ? 0.03 : theme.sunI);
   sun.position.copy(theme.sunDir).multiplyScalar(200);
   sun.castShadow = G.quality !== 'low';
-  /* 阴影贴图 1024²（原 1536²）：阴影 pass 每帧要重画一遍所有投影体，
-     面积缩到 44% 后帧时间明显下降；1024² 配 PCFSoft 在这套场景里几乎看不出差别。 */
-  sun.shadow.mapSize.set(1024, 1024);
-  /* 阴影范围从 ±90 m 收到 ±55 m：地铁站台半长 70 m，但玩家视野里真正需要投影的
-     区域就是身边这几十米。范围缩小后同样的 1024² 采样密度提高 2.7 倍，
-     阴影反而更清晰，同时 cull 掉大量远处的投影体。 */
-  sun.shadow.camera.left = -55; sun.shadow.camera.right = 55;
-  sun.shadow.camera.top = 55; sun.shadow.camera.bottom = -55;
+  /* 阴影贴图：桌面 1024² ±55 m；移动端标准档收敛至 512² ±38 m 降低阴影 pass 填充开销 */
+  const mobileMedShadow = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU && (G.quality !== 'high' || STARTUP_RECOVERY.ios));
+  const shadowRes = mobileMedShadow ? 512 : 1024;
+  const shadowHalf = mobileMedShadow ? 38 : 55;
+  sun.shadow.mapSize.set(shadowRes, shadowRes);
+  sun.shadow.camera.left = -shadowHalf; sun.shadow.camera.right = shadowHalf;
+  sun.shadow.camera.top = shadowHalf; sun.shadow.camera.bottom = -shadowHalf;
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 500;
   sun.shadow.bias = -0.0009;
   sun.shadow.normalBias = 0.4;
@@ -334,24 +415,24 @@ async function buildService(routeIdx, reverse, opts = {}) {
   s.add(sun); s.add(sun.target);
 
   stationLights = [];
-  for (let i = 0; i < SL_OFF.length; i++) {
+  const stationLightOffs = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU && typeof SL_OFF_MOBILE !== 'undefined') ? SL_OFF_MOBILE : SL_OFF;
+  const stationLightDist = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU) ? 105 : 85;
+  for (let i = 0; i < stationLightOffs.length; i++) {
     /* 站台用暖白，与隧道的中性冷白形成色温对比 —— 
        原来站台灯和隧道灯几乎同色（都是暖黄），进出隧道没有光线氛围的切换感。 */
-    const L = new THREE.PointLight(0xffe6c4, 0, 85, 2);
+    const L = new THREE.PointLight(0xffe6c4, 0, stationLightDist, 2);
     /* 点光源一律不投影：阴影只由太阳光提供，避免逐帧多出 4 个阴影 pass */
     L.castShadow = false;
     s.add(L);
     stationLights.push(L);
   }
 
-  /* 隧道照明：3 盏跟随玩家的 PointLight。
-     原来隧道里 0 个真实光源，只有自发光灯条 —— 自发光不会照亮周围，
-     所以洞壁永远是均匀暗色，没有「灯下亮斑、灯间暗区」。
-     只点亮玩家附近 3 盏（间距 22 m 与灯具布置一致），远处不占预算。 */
+  /* 隧道照明：2 盏前方/外侧跟随 PointLight（距驾驶室 >=18 m，每帧平滑随动消除 10 Hz 跳变闪烁，
+     并减少 1 盏全局 PointLight 降低全场景 PBR 片段着色器开销）。 */
   tunnelLights = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     /* 隧道用中性偏冷白：与站台暖白拉开色温差，进出隧道时氛围能明显切换 */
-    const L = new THREE.PointLight(0xd6e2f5, 0, 34, 2);
+    const L = new THREE.PointLight(0xd6e2f5, 0, 42, 2);
     L.castShadow = false;
     s.add(L);
     tunnelLights.push(L);
@@ -361,33 +442,46 @@ async function buildService(routeIdx, reverse, opts = {}) {
   worldGroup = root;
   s.add(root);
 
-  await loadStep('正在铺设轨道与道床…', 0.2);
-  buildTrack(path, root, G.quality);
+  trackWorldGroup = new THREE.Group();
+  trackWorldGroup.name = 'track-world';
+  root.add(trackWorldGroup);
 
   await loadStep('正在开挖隧道…', 0.33);
-  buildTunnels(path, root);
+  buildTunnels(path, trackWorldGroup);
 
-  await loadStep('正在架设高架桥…', 0.42);
-  buildViaduct(path, root);
+  await loadStep('正在铺设轨道与道床…', 0.38);
+  buildTrack(path, trackWorldGroup, G.quality);
+
+  if (typeof mergeWorldStatics === 'function') {
+    const mergedTrack = mergeWorldStatics(trackWorldGroup);
+    if (mergedTrack) console.log('[world] 轨道隧道静态网格已合并', mergedTrack, '个');
+  }
+
+  surfaceWorldGroup = new THREE.Group();
+  surfaceWorldGroup.name = 'surface-world';
+  root.add(surfaceWorldGroup);
+
+  await loadStep('正在架设高架桥…', 0.44);
+  buildViaduct(path, surfaceWorldGroup);
 
   await loadStep('正在还原黄浦江与地面…', 0.5);
-  const river = buildGround(path, root);
+  const river = buildGround(path, surfaceWorldGroup);
 
   await loadStep('正在铺设地面道路…', 0.56);
-  buildRoads(path, root);
+  buildRoads(path, surfaceWorldGroup);
 
   await loadStep('正在生成沿线城市…', 0.6);
-  buildCity(path, root, river.riverPts);
+  buildCity(path, surfaceWorldGroup, river.riverPts);
 
   await loadStep('正在布置地标建筑…', 0.7);
-  buildLandmarks(path, root, theme);
+  buildLandmarks(path, surfaceWorldGroup, theme);
 
   /* 静态世界合并：把路灯/桥墩/护栏/地标零件等一次性小网格按材质并成少数几个大 mesh，
      draw call 从「网格数」降到「材质种类数」。必须在车站建造之前做，
      这样车站自己的构件不会被并进来（车站需要按距离整组隐藏）。 */
   if (typeof mergeWorldStatics === 'function') {
-    const mergedN = mergeWorldStatics(root);
-    if (mergedN) console.log('[world] 静态网格已合并', mergedN, '个');
+    const mergedSurface = mergeWorldStatics(surfaceWorldGroup);
+    if (mergedSurface) console.log('[world] 地面城市静态网格已合并', mergedSurface, '个');
   }
 
   /* 逐站建造：用 chunked 分帧，避免 27 站连续同步执行形成 2 s 长任务。
@@ -405,11 +499,14 @@ async function buildService(routeIdx, reverse, opts = {}) {
 
   await loadStep('列车整备中…', 0.94);
   AUDIO.vType = line.vvvf || 'IGBT';
-  AUDIO.vvvfProfile = line.vvvfProfile || line.vvvf || 'ALSTOM_ONIX';
+  AUDIO.vvvfProfile = typeof resolveLineVvvfProfile === 'function'
+    ? resolveLineVvvfProfile(line).id
+    : (line.vvvfProfile || line.vvvf || 'ALSTOM_ONIX');
   createPlayerStock(root);
 
-  buildSignals(path, root);
-  IX.build(path, root);
+  buildSignals(path, trackWorldGroup);
+  IX.build(path, trackWorldGroup);
+  if (typeof buildTrackWorldCullIndex === 'function') buildTrackWorldCullIndex(trackWorldGroup);
   buildWeather(scene);
   applyWeather(G.weather, scene);
   spawnAiTrains(path, line, root);

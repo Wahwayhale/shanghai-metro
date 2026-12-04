@@ -38,3 +38,25 @@ _msg.txt
 
 # 会议临时目录
 .roundtable/
+
+# 本次运营时间核对的日志、截图与一次性探针
+/.tmp/route-tables-20261130/
+
+# Android generated packages, local keys and SDK output
+/android/build/
+/android/releases/
+/android/.signing/
+
+# 回归截图（tests 自身产出，仅本地保留）
+shanghai-metro/tests/shots/
+
+# Python 字节码缓存
+__pycache__/
+*.pyc
+
+# 本地工具与临时目录（探针、日志、下载的原始素材，不入库）
+/.tmp/
+/.dsh-ops/
+/.dsh-vision-router/
+/sfx_demo/
+/stgj-mirror-raw/

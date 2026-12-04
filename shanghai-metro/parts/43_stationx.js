@@ -31,7 +31,7 @@ function texTransferPortalSign(trName, arrow = '↑', stationName = '', destinat
   const key = ['trportal2', trName, arrow, stationName, destination].join('_');
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 1024, H = 192;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   const col = trColorOf(trName);
   x.fillStyle = '#090f14'; x.fillRect(0, 0, W, H);
   x.fillStyle = col; x.fillRect(0, 0, W, 12);
@@ -64,7 +64,7 @@ function texTransferTotem(st, line) {
   const key = 'trtotem_' + st.zh + (st.tr || []).join('');
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 512, H = 1024;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   x.fillStyle = '#0a1015'; x.fillRect(0, 0, W, H);
   x.fillStyle = line.color; x.fillRect(0, 0, W, 16);
   x.fillStyle = '#eef6fa'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -109,7 +109,7 @@ function texTransferWayfinding(st, line, doors) {
   const key = 'trwayfinding_' + st.zh + '_' + doors.map(d => d.line + d.dir).join('_');
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
   const W = 1280, H = 256;
-  const [c, x] = cv2d(W, H);
+  const [c, x] = cv2dScaled(W, H);
   x.fillStyle = '#081117'; x.fillRect(0, 0, W, H);
   x.fillStyle = line.color; x.fillRect(0, 0, W, 8);
   x.textBaseline = 'middle'; x.textAlign = 'left';
@@ -377,11 +377,12 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
   // 站台端入口立体门套（无缝对接站台端墙封板，消除突变台阶感）
   pmesh(g, ARCH_FRAME(W - 0.24, 2.38, 0.56, 0.85, 0.24), MAT.darkMetal, 0, pt, zA + 0.24);
   pmesh(g, RBOX(W + 0.08, 0.02, 0.28, 0.008), MAT.metal, 0, pt + 0.01, zA + 0.12);
+  const trOccl = [];
   // 走廊拱顶与线性灯槽折边
   pmesh(g, VAULT(W - 0.48, corrLen, 0.78, 20), vaultMat, 0, pt + 3.26, corrMid);
   const ribPs = [];
   for (let rz = zA + 1.1; rz <= zM - 0.6; rz += 2.15) ribPs.push({ x: 0, y: pt + 3.24, z: rz });
-  addFacilityInstances(g, VAULT_RIB(W - 0.52, 0.72, 0.10, 0.12, 18), MAT.darkMetal, ribPs);
+  trOccl.push(addFacilityInstances(g, VAULT_RIB(W - 0.52, 0.72, 0.10, 0.12, 18), MAT.darkMetal, ribPs));
 
   // 两侧墙、不锈钢护壁、圆角扶手、双线路色腰带与广告灯箱（遇门洞整段断开）
   const pilasterPs = [], railWallPs = [];
@@ -406,12 +407,14 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
     }));
     for (const az of [zA + 5.8, zA + 15.0]) {
       if (inDoorGap(side, az, 2.28)) continue;
-      pmesh(g, RBOX(0.14, 1.48, 4.58, 0.04), MAT.darkMetal, side * (W / 2 - 0.11), pt + 1.98, az);
+      pmesh(g, RBOX(0.14, 1.48, 4.58, 0.04, 1), MAT.darkMetal, side * (W / 2 - 0.11), pt + 1.98, az);
       pplane(g, 4.4, 1.3, adMat, side * (W / 2 - 0.19), pt + 1.98, az, side > 0 ? -PI / 2 : PI / 2);
     }
   }
-  addFacilityInstances(g, RBOX(0.12, HH - 0.1, 0.16, 0.03), MAT.metal, pilasterPs);
-  addFacilityInstances(g, CYL(0.025, 1, 10), MAT.metal, railWallPs);
+  trOccl.push(
+    addFacilityInstances(g, RBOX(0.12, HH - 0.1, 0.16, 0.03, 1), MAT.metal, pilasterPs),
+    addFacilityInstances(g, CYL(0.025, 1, 10), MAT.metal, railWallPs)
+  );
   // 走廊拱腰侧向铝板折边 + 柔光洗墙灯槽 + 嵌入式圆形筒灯
   for (const side of [-1, 1]) {
     pbox(g, 0.46, 0.10, corrLen, ceilPanelMat, side * (W / 2 - 0.24), pt + 3.23, corrMid);
@@ -424,8 +427,10 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
       downlightGlowPs.push({ x: sx * 2.35, y: pt + 3.38, z });
     }
   }
-  addFacilityInstances(g, CYL(0.18, 0.05, 16), MAT.darkMetal, downlightBezelPs);
-  addFacilityInstances(g, CYL(0.13, 0.03, 16), MAT.stripCool, downlightGlowPs);
+  trOccl.push(
+    addFacilityInstances(g, CYL(0.18, 0.05, 16), MAT.darkMetal, downlightBezelPs),
+    addFacilityInstances(g, CYL(0.13, 0.03, 16), MAT.stripCool, downlightGlowPs)
+  );
 
   // 墙面细节：踢脚线、搪瓷板竖缝、检修门、疏散指示、通风百叶与消防栓箱
   const exitTex = texExitSign();
@@ -443,8 +448,8 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
       pplane(g, 0.62, 0.24, exitSignMat, side * (W / 2 - 0.13), pt + 0.52, ez, side > 0 ? -PI / 2 : PI / 2);
     }
     if (!inDoorGap(side, zA + 9.6, 0.34)) {
-      pmesh(g, RBOX(0.04, 0.94, 0.66, 0.02), MAT.darkMetal, side * (W / 2 - 0.12), pt + 1.06, zA + 9.6);
-      pmesh(g, RBOX(0.03, 0.84, 0.56, 0.015), MAT.concreteDark, side * (W / 2 - 0.132), pt + 1.06, zA + 9.6);
+      pmesh(g, RBOX(0.04, 0.94, 0.66, 0.02, 1), MAT.darkMetal, side * (W / 2 - 0.12), pt + 1.06, zA + 9.6);
+      pmesh(g, RBOX(0.03, 0.84, 0.56, 0.015, 1), MAT.concreteDark, side * (W / 2 - 0.132), pt + 1.06, zA + 9.6);
     }
     for (const vz of [zA + 2.4, zA + 10.6, zM - 1.4]) {
       if (inDoorGap(side, vz, 0.44)) continue;
@@ -460,23 +465,25 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
     map: fireTex, emissive: 0xffffff, emissiveMap: fireTex, emissiveIntensity: 0.25, roughness: 0.5
   }));
   if (!inDoorGap(-1, zA + 6.8, 0.39)) {
-    pmesh(g, RBOX(0.17, 1.08, 0.78, 0.03), MAT.darkMetal, -W / 2 + 0.09, pt + 1.34, zA + 6.8);
+    pmesh(g, RBOX(0.17, 1.08, 0.78, 0.03, 1), MAT.darkMetal, -W / 2 + 0.09, pt + 1.34, zA + 6.8);
     pplane(g, 0.66, 0.98, fireSignMat, -W / 2 + 0.18, pt + 1.34, zA + 6.8, PI / 2);
   }
 
   // 中央双向客流分流钢化玻璃不锈钢护栏（圆柱立柱 + 底座法兰 + 玻璃镶板 + 圆润扶手）
   const railSpan = 16.0, railMid = zA + 10.5;
-  pmesh(g, RBOX(0.07, 0.048, railSpan, 0.022), MAT.metal, 0, pt + 0.94, railMid);
-  pmesh(g, RBOX(0.045, 0.035, railSpan, 0.015), MAT.metal, 0, pt + 0.32, railMid);
+  pmesh(g, RBOX(0.07, 0.048, railSpan, 0.022, 1), MAT.metal, 0, pt + 0.94, railMid);
+  pmesh(g, RBOX(0.045, 0.035, railSpan, 0.015, 1), MAT.metal, 0, pt + 0.32, railMid);
   const railPostPs = [], railBasePs = [], railGlassPs = [];
   for (let rz = zA + 2.5; rz <= zA + 18.5; rz += 2.66) {
     railPostPs.push({ x: 0, y: pt + 0.47, z: rz });
     railBasePs.push({ x: 0, y: pt + 0.015, z: rz });
     if (rz < zA + 18.0) railGlassPs.push({ x: 0, y: pt + 0.62, z: rz + 1.33 });
   }
-  addFacilityInstances(g, CYL(0.030, 0.94, 12), MAT.metal, railPostPs);
-  addFacilityInstances(g, CYL(0.072, 0.03, 12), MAT.darkMetal, railBasePs);
-  addFacilityInstances(g, RBOX(0.022, 0.54, 2.48, 0.008), MAT.psdGlass, railGlassPs);
+  trOccl.push(
+    addFacilityInstances(g, CYL(0.030, 0.94, 12), MAT.metal, railPostPs),
+    addFacilityInstances(g, CYL(0.072, 0.03, 12), MAT.darkMetal, railBasePs),
+    addFacilityInstances(g, RBOX(0.022, 0.54, 2.48, 0.008, 1), MAT.concourseGlass || MAT.pavilionGlass || MAT.psdGlass, railGlassPs)
+  );
 
   // 左右分流车道地面换乘导向色带（严格分置盲道两侧，消除Z冲突穿插）
   for (const gz of [zA + 2.0, zA + 6.5, zA + 11.0, zA + 15.5, zA + 19.5]) {
@@ -505,10 +512,9 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
     map: texTransferFloorArrow(trPrimaryCol), transparent: true, toneMapped: false,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, opacity: 0.92
   }));
-  for (const az of arrowZs) {
-    const ap = pplane(g, 1.36, 2.72, arrowMat, 0, pt + 0.018, az, 0, -PI / 2);
-    ap.rotation.z = PI;   // 贴图箭头指向通道前进方向（+z）
-  }
+  trOccl.push(addFacilityInstances(g, UNIT_PLANE, arrowMat, arrowZs.map(az => ({
+    x: 0, y: pt + 0.018, z: az, scaleX: 1.36, scaleY: 2.72, rotationX: -PI / 2, rotationZ: PI
+  }))));
 
   // 2. 换乘分流大厅（宽度严格收敛在双线轨行区净空之内）：多线换乘门洞与圆顶藻井大厅
   const hallLen = zB - zM, hallMid = (zM + zB) / 2;
@@ -548,7 +554,7 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
     pbox(g, 0.42, 0.04, 0.42, MAT.darkMetal, Math.sin(ang) * lampRx, pt + HH2 - 0.02, hallMid + Math.cos(ang) * 3.8);
     pbox(g, 0.30, 0.02, 0.30, MAT.stripCool, Math.sin(ang) * lampRx, pt + HH2 - 0.036, hallMid + Math.cos(ang) * 3.8);
   }
-  addFacilityInstances(g, RBOX(0.08, 0.08, cofferR * 0.66, 0.02), MAT.metal, spokePs);
+  trOccl.push(addFacilityInstances(g, RBOX(0.08, 0.08, cofferR * 0.66, 0.02, 1), MAT.metal, spokePs));
 
   // 扩宽段侧向连接肩墙 + 两侧换乘门洞封堵（精确非重叠尺寸，杜绝共面 Z-fighting 三角噪斑）
   const shW = Math.max(0.1, (W2 - W) / 2);
@@ -597,28 +603,28 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
       for (const lz of [-0.88, 0.88]) pmesh(g, CYL(0.036, 0.38, 10), MAT.darkMetal, bx, pt + 0.19, bz + lz);
       for (let s = 0; s < 3; s++) {
         const sz = bz - 0.72 + s * 0.72;
-        pmesh(g, RBOX(0.56, 0.06, 0.64, 0.025), benchMat, bx, pt + 0.43, sz);
-        const back = pmesh(g, RBOX(0.07, 0.38, 0.62, 0.025), benchMat, side * (W2 / 2 - 0.66), pt + 0.66, sz);
+        pmesh(g, RBOX(0.56, 0.06, 0.64, 0.025, 1), benchMat, bx, pt + 0.43, sz);
+        const back = pmesh(g, RBOX(0.07, 0.38, 0.62, 0.025, 1), benchMat, side * (W2 / 2 - 0.66), pt + 0.66, sz);
         back.rotation.z = -side * 0.10;
       }
       for (const az of [-1.08, 0, 1.08]) {
-        pmesh(g, RBOX(0.52, 0.08, 0.05, 0.02), MAT.darkMetal, bx, pt + 0.54, bz + az);
+        pmesh(g, RBOX(0.52, 0.08, 0.05, 0.02, 1), MAT.darkMetal, bx, pt + 0.54, bz + az);
       }
     }
   }
   for (const side of [-1, 1]) {
-    pmesh(g, RBOX(0.46, 0.82, 0.50, 0.05), binGray, side * (W2 / 2 - 0.55), pt + 0.41, zB - 1.3);
-    pmesh(g, RBOX(0.42, 0.30, 0.44, 0.05), binBlue, side * (W2 / 2 - 0.55), pt + 0.96, zB - 1.3);
-    pmesh(g, RBOX(0.46, 0.06, 0.46, 0.025), MAT.darkMetal, side * (W2 / 2 - 0.55), pt + 1.13, zB - 1.3);
+    pmesh(g, RBOX(0.46, 0.82, 0.50, 0.05, 1), binGray, side * (W2 / 2 - 0.55), pt + 0.41, zB - 1.3);
+    pmesh(g, RBOX(0.42, 0.30, 0.44, 0.05, 1), binBlue, side * (W2 / 2 - 0.55), pt + 0.96, zB - 1.3);
+    pmesh(g, RBOX(0.46, 0.06, 0.46, 0.025, 1), MAT.darkMetal, side * (W2 / 2 - 0.55), pt + 1.13, zB - 1.3);
   }
   const vendMat = sharedMat('tr_vend', () => new THREE.MeshStandardMaterial({ color: 0xdde5e8, roughness: 0.42, metalness: 0.22 }));
   const vendAdMat = sharedMat('tr_vend_ad', () => new THREE.MeshStandardMaterial({
     map: texAd(2), emissive: 0xffffff, emissiveMap: texAd(2), emissiveIntensity: 0.34, roughness: 0.42
   }));
-  pmesh(g, RBOX(0.76, 1.94, 1.08, 0.06), vendMat, -W2 / 2 + 0.47, pt + 0.97, zM + 1.6);
-  pmesh(g, RBOX(0.08, 1.68, 0.88, 0.02), MAT.darkMetal, -W2 / 2 + 0.82, pt + 1.02, zM + 1.6);
+  pmesh(g, RBOX(0.76, 1.94, 1.08, 0.06, 1), vendMat, -W2 / 2 + 0.47, pt + 0.97, zM + 1.6);
+  pmesh(g, RBOX(0.08, 1.68, 0.88, 0.02, 1), MAT.darkMetal, -W2 / 2 + 0.82, pt + 1.02, zM + 1.6);
   pplane(g, 0.84, 1.50, vendAdMat, -W2 / 2 + 0.87, pt + 1.06, zM + 1.6, PI / 2);
-  pmesh(g, RBOX(0.06, 0.24, 0.52, 0.02), MAT.darkMetal, -W2 / 2 + 0.85, pt + 0.28, zM + 1.6);
+  pmesh(g, RBOX(0.06, 0.24, 0.52, 0.02, 1), MAT.darkMetal, -W2 / 2 + 0.85, pt + 0.28, zM + 1.6);
   // 无障碍电梯（大厅左后角：嵌入式不锈钢门套 + 视窗中分厅门 + 呼梯显示板）
   const liftZ = zB - 2.3;
   const liftFace = -W2 / 2 + 0.16;
@@ -626,23 +632,24 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
     map: texElevatorSign(false), emissive: 0xffffff, emissiveMap: texElevatorSign(false),
     emissiveIntensity: 0.36, roughness: 0.4
   }));
-  pmesh(g, RBOX(0.32, 2.48, 2.18, 0.045), MAT.darkMetal, liftFace - 0.09, pt + 1.24, liftZ);
-  pmesh(g, RBOX(0.06, 2.08, 0.80, 0.015), MAT.metal, liftFace + 0.04, pt + 1.04, liftZ - 0.42);
-  pmesh(g, RBOX(0.06, 2.08, 0.80, 0.015), MAT.metal, liftFace + 0.04, pt + 1.04, liftZ + 0.42);
+  pmesh(g, RBOX(0.32, 2.48, 2.18, 0.045, 1), MAT.darkMetal, liftFace - 0.09, pt + 1.24, liftZ);
+  pmesh(g, RBOX(0.06, 2.08, 0.80, 0.015, 1), MAT.metal, liftFace + 0.04, pt + 1.04, liftZ - 0.42);
+  pmesh(g, RBOX(0.06, 2.08, 0.80, 0.015, 1), MAT.metal, liftFace + 0.04, pt + 1.04, liftZ + 0.42);
+  const trLiftGlassMat = MAT.concourseGlass || MAT.pavilionGlass || MAT.psdGlass;
   for (const ws of [-1, 1]) {
-    pbox(g, 0.07, 1.25, 0.16, MAT.psdGlass, liftFace + 0.045, pt + 1.26, liftZ + ws * 0.22);
+    pbox(g, 0.07, 1.25, 0.16, trLiftGlassMat, liftFace + 0.045, pt + 1.26, liftZ + ws * 0.22);
   }
   pbox(g, 0.025, 2.10, 0.025, MAT.darkMetal, liftFace + 0.075, pt + 1.05, liftZ);
-  pmesh(g, RBOX(0.20, 0.03, 1.72, 0.01), MAT.metal, liftFace + 0.08, pt + 0.015, liftZ);
-  pmesh(g, RBOX(0.06, 0.28, 0.14, 0.02), MAT.darkMetal, liftFace + 0.05, pt + 1.26, liftZ + 1.18);
+  pmesh(g, RBOX(0.20, 0.03, 1.72, 0.01, 1), MAT.metal, liftFace + 0.08, pt + 0.015, liftZ);
+  pmesh(g, RBOX(0.06, 0.28, 0.14, 0.02, 1), MAT.darkMetal, liftFace + 0.05, pt + 1.26, liftZ + 1.18);
   pbox(g, 0.04, 0.04, 0.04, MAT.stripCool, liftFace + 0.08, pt + 1.32, liftZ + 1.18);
   pplane(g, 0.72, 0.28, trLiftSignMat, liftFace + 0.09, pt + 2.26, liftZ, PI / 2);
 
   // 大厅中央四面换乘导向立柱（按 zM 动态锚定，适配 4/6/8 节编组不同站台长度）
   const pz = zM + 5.6;
-  pmesh(g, RBOX(1.06, 0.22, 1.06, 0.04), MAT.darkMetal, 0, pt + 0.11, pz);
-  pmesh(g, RBOX(0.96, 0.12, 0.96, 0.03), MAT.metal, 0, pt + 0.26, pz);
-  pmesh(g, RBOX(0.88, 2.06, 0.88, 0.04), MAT.darkMetal, 0, pt + 1.35, pz);
+  pmesh(g, RBOX(1.06, 0.22, 1.06, 0.04, 1), MAT.darkMetal, 0, pt + 0.11, pz);
+  pmesh(g, RBOX(0.96, 0.12, 0.96, 0.03, 1), MAT.metal, 0, pt + 0.26, pz);
+  pmesh(g, RBOX(0.88, 2.06, 0.88, 0.04, 1), MAT.darkMetal, 0, pt + 1.35, pz);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     pmesh(g, CYL(0.032, 2.08, 10), MAT.metal, sx * 0.43, pt + 1.35, pz + sz * 0.43);
   }
@@ -655,8 +662,8 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
     const a = f * PI / 2;
     pplane(g, 1.00, 1.94, totemMat, Math.sin(a) * 0.45, pt + 1.36, pz + Math.cos(a) * 0.45, a);
   }
-  pmesh(g, RBOX(1.04, 0.10, 1.04, 0.03), trBandMat, 0, pt + 2.41, pz);
-  pmesh(g, RBOX(0.94, 0.05, 0.94, 0.02), MAT.stripCool, 0, pt + 2.48, pz);
+  pmesh(g, RBOX(1.04, 0.10, 1.04, 0.03, 1), trBandMat, 0, pt + 2.41, pz);
+  pmesh(g, RBOX(0.94, 0.05, 0.94, 0.02, 1), MAT.stripCool, 0, pt + 2.48, pz);
 
   /* ---------------- 每条换乘线路一扇实体门 + 放射状拱形延续支通道 ---------------- */
   const doorArrow = { N: '↑', S: '↓', E: '→', W: '←' };
@@ -685,11 +692,11 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
     arch.position.z = -0.18;
     grp.add(arch);
     for (const hs of [-1, 1]) {
-      const trim = new THREE.Mesh(RBOX(0.10, 2.16, 0.30, 0.03), dMat);
+      const trim = new THREE.Mesh(RBOX(0.10, 2.16, 0.30, 0.03, 1), dMat);
       trim.position.set(hs * 1.74, 1.08, -0.16);
       grp.add(trim);
     }
-    const lintel = new THREE.Mesh(RBOX(3.60, 0.50, 0.38, 0.06), MAT.darkMetal);
+    const lintel = new THREE.Mesh(RBOX(3.60, 0.50, 0.38, 0.06, 1), MAT.darkMetal);
     lintel.position.set(0, BR_H + 0.25, 0);
     grp.add(lintel);
     pplane(grp, 3.32, 0.44, sMat, 0, BR_H + 0.25, -0.20, PI);
@@ -719,7 +726,7 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
       pbox(g, 2.7, BR_H - 2.0, 0.14, MAT.darkMetal, d.x, pt + 2.55, z1);
       pbox(g, 2.5, 2.05, 0.06, brGlass, d.x, pt + 1.04, z1);
       for (const ds of [-0.6, 0, 0.6]) pbox(g, 0.05, 2.08, 0.09, MAT.metal, d.x + ds, pt + 1.04, z1);
-      for (const ds of [-0.28, 0.28]) pmesh(g, RBOX(0.32, 0.04, 0.08, 0.015), MAT.metal, d.x + ds, pt + 0.98, z1 - sgn * 0.05);
+      for (const ds of [-0.28, 0.28]) pmesh(g, RBOX(0.32, 0.04, 0.08, 0.015, 1), MAT.metal, d.x + ds, pt + 0.98, z1 - sgn * 0.05);
       pbox(g, 3.34, 0.66, 0.10, MAT.darkMetal, d.x, pt + 2.48, z1 - sgn * 0.18);
       pplane(g, 3.10, 0.58, sMat, d.x, pt + 2.48, z1 - sgn * 0.24, sgn > 0 ? PI : 0);
       const ag = new THREE.Group();
@@ -776,7 +783,7 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
     map: tex, roughness: 0.4, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.30
   }));
   for (const sz of [zA + 0.55, zA + 11.0, zM + 0.35]) {
-    const lightbox = new THREE.Mesh(RBOX(4.76, 1.04, 0.16, 0.07), MAT.darkMetal);
+    const lightbox = new THREE.Mesh(RBOX(4.76, 1.04, 0.16, 0.07, 1), MAT.darkMetal);
     lightbox.position.set(0, pt + 2.62, sz);
     g.add(lightbox);
     pplane(g, 4.6, 0.92, mat, 0, pt + 2.62, sz - 0.09, PI);
@@ -785,14 +792,15 @@ function buildTransferPassage(g, st, line, underground, pt, H, platHalf = 70, op
     pmesh(g, CYL(0.025, 0.72, 8), MAT.metal, 2.1, pt + 3.30, sz);
   }
 
-  return { zA, zM, zB, outerPlat: false, xOff: 0, corrHalfW: W / 2, hallHalfW: W2 / 2, doors };
+  return { zA, zM, zB, outerPlat: false, xOff: 0, corrHalfW: W / 2, hallHalfW: W2 / 2, doors, _occlNodes: trOccl.filter(Boolean) };
 }
 
 /* ---------------- 高架站出入口地面亭 ---------------- */
-function buildEntrancePavilion(g, st, line, pt) {
+function buildEntrancePavilion(g, st, line, pt, concLayout) {
   const gy = -st.y;                  // 站台组内地面标高
   if (!(gy < -3)) return null;
-  const sideX = 15.0;
+  const isElevHall = !!(concLayout && concLayout.mode === 'elevated_under_hall');
+  const sideX = isElevHall ? Math.max(15.0, concLayout.SIDE + 5.1) : 15.0;
   const grp = new THREE.Group();
   grp.position.set(sideX, gy, 8);
   const glass = MAT.pavilionGlass || MAT.psdGlass;
@@ -804,9 +812,12 @@ function buildEntrancePavilion(g, st, line, pt) {
   pmesh(grp, RBOX(6.4, 0.24, 9.6, 0.05), MAT.concrete, 0, 0.12, 0);
   pmesh(grp, RBOX(4.6, 0.12, 1.1, 0.03), MAT.concreteDark, 0, 0.06, 5.1);
   // 玻璃幕墙与圆柱不锈钢幕墙立梃
-  for (const sx of [-1, 1]) pbox(grp, 0.09, 3.0, 8.6, glass, sx * 2.6, 1.74, 0);
-  pbox(grp, 5.2, 3.0, 0.09, glass, 0, 1.74, -4.3);
-  pbox(grp, 5.2, 3.0, 0.09, glass, 0, 1.74, 4.3);
+  const pavGlassPs = [
+    { x: -2.6, y: 1.74, z: 0, scaleX: 0.09, scaleY: 3.0, scaleZ: 8.6 },
+    { x: 2.6, y: 1.74, z: 0, scaleX: 0.09, scaleY: 3.0, scaleZ: 8.6 },
+    { x: 0, y: 1.74, z: -4.3, scaleX: 5.2, scaleY: 3.0, scaleZ: 0.09 },
+    { x: 0, y: 1.74, z: 4.3, scaleX: 5.2, scaleY: 3.0, scaleZ: 0.09 }
+  ];
   for (const sx of [-1, 1]) {
     for (const sz of [-4.3, 0, 4.3]) {
       pmesh(grp, CYL(0.085, 3.25, 12), MAT.metal, sx * 2.6, 1.84, sz);
@@ -825,32 +836,57 @@ function buildEntrancePavilion(g, st, line, pt) {
   pplane(grp, 3.4, 1.0, signMat, 0, 3.02, 4.44, PI);
   pmesh(grp, RBOX(0.44, 2.85, 0.22, 0.04), MAT.darkMetal, -3.5, 1.43, 5.0);
   pmesh(grp, RBOX(0.46, 0.56, 0.24, 0.03), bandMat, -3.5, 2.55, 5.0);
-  // 天桥玻璃连廊通向车站
-  const len = sideX - 6.2;
-  pbox(grp, len, 0.18, 3.6, MAT.concrete, -len / 2 - 3.1, 2.5, 0);
-  for (const sz of [-1, 1]) {
-    pbox(grp, len, 2.4, 0.12, glass, -len / 2 - 3.1, 3.8, sz * 1.8);
-    pmesh(grp, CYL(0.055, 2.5, 10), MAT.metal, -3.4, 3.8, sz * 1.8);
-    pmesh(grp, CYL(0.055, 2.5, 10), MAT.metal, -len / 2 - 3.1, 3.8, sz * 1.8);
+  // 连廊通向车站：桥下站厅直连二层东侧厅口，其余按天桥高度平滑衔接
+  if (isElevHall) {
+    const hallLocalX = concLayout.SIDE - sideX;
+    const hallRelY = concLayout.hallFloorY - gy;
+    const xStart = -2.6;
+    const dx = hallLocalX - xStart;
+    const dy = hallRelY - 0.12;
+    const span = Math.hypot(dx, dy);
+    const pitch = Math.atan2(dy, Math.abs(dx));
+    const midX = (xStart + hallLocalX) * 0.5;
+    const midY = (0.12 + hallRelY) * 0.5;
+    const bridgeDeck = pbox(grp, span + 0.4, 0.18, 3.6, MAT.concrete, midX, midY, 0);
+    bridgeDeck.rotation.z = -pitch;
+    for (const sz of [-1, 1]) {
+      pavGlassPs.push({ x: midX, y: midY + 1.25, z: sz * 1.8, scaleX: span + 0.3, scaleY: 2.35, scaleZ: 0.10, rotationZ: -pitch });
+    }
+    const bridgeRoof = pbox(grp, span + 0.4, 0.16, 3.9, MAT.vaultCeil || MAT.metal, midX, midY + 2.55, 0);
+    bridgeRoof.rotation.z = -pitch;
+    pmesh(grp, CYL(0.16, hallRelY + 0.2, 10), MAT.concrete, hallLocalX + 1.0, hallRelY * 0.5, -1.65);
+    pmesh(grp, CYL(0.16, hallRelY + 0.2, 10), MAT.concrete, hallLocalX + 1.0, hallRelY * 0.5, 1.65);
+  } else {
+    const len = sideX - 6.2;
+    pbox(grp, len, 0.18, 3.6, MAT.concrete, -len / 2 - 3.1, 2.5, 0);
+    for (const sz of [-1, 1]) {
+      pavGlassPs.push({ x: -len / 2 - 3.1, y: 3.8, z: sz * 1.8, scaleX: len, scaleY: 2.4, scaleZ: 0.12 });
+      pmesh(grp, CYL(0.055, 2.5, 10), MAT.metal, -3.4, 3.8, sz * 1.8);
+      pmesh(grp, CYL(0.055, 2.5, 10), MAT.metal, -len / 2 - 3.1, 3.8, sz * 1.8);
+    }
+    const skyRoof = pmesh(grp, VAULT(3.8, len, 0.52, 12), MAT.vaultCeil || MAT.metal, -len / 2 - 3.1, 5.02, 0);
+    skyRoof.rotation.y = PI / 2;
+    for (let k = 0; k < 4; k++) {
+      pbox(grp, 1.4, 0.05, 0.24, MAT.strip, -4.6 - k * 2.2, 4.96, 0);
+    }
+    pbox(grp, 3.6, 6.4, 3.4, MAT.concrete, -7.6, 6.6, 0);
   }
-  const skyRoof = pmesh(grp, VAULT(3.8, len, 0.52, 12), MAT.vaultCeil || MAT.metal, -len / 2 - 3.1, 5.02, 0);
-  skyRoof.rotation.y = PI / 2;
-  for (let k = 0; k < 4; k++) {
-    pbox(grp, 1.4, 0.05, 0.24, MAT.strip, -4.6 - k * 2.2, 4.96, 0);
-  }
-  pbox(grp, 3.6, 6.4, 3.4, MAT.concrete, -7.6, 6.6, 0);
+  addFacilityInstances(grp, RBOX(1, 1, 1, 0), glass, pavGlassPs);
   g.add(grp);
   return grp;
 }
 
 /* ---------------- 地下站地面出入口 ---------------- */
-function buildUndergroundExit(g, st, line, pt, H) {
+function buildUndergroundExit(g, st, line, pt, H, hallYOverride, sideOverride) {
   const surface = -st.y;
-  const hallY = H + 3.6;
+  const hallY = Number.isFinite(hallYOverride) ? hallYOverride : (H + 3.6);
   const depth = surface - hallY;
-  if (depth < 0.6 || depth > 8) return null;
+  if (depth < 0.6 || depth > 15.5) return null;
+  const sideW = Number.isFinite(sideOverride) ? sideOverride : 9.9;
+  const grpX = Math.max(14, sideW + 4.1);
+  const connLen = Math.max(4.4, grpX - sideW + 0.5);
   const grp = new THREE.Group();
-  grp.position.set(14, surface, 47);
+  grp.position.set(grpX, surface, 48.5);
 
   // 人行铺装与街道（中间留出楼梯井）
   pbox(grp, 13, 0.08, 3.0, MAT.sidewalk, 0, 0.04, -6.8);
@@ -884,9 +920,12 @@ function buildUndergroundExit(g, st, line, pt, H) {
     color: new THREE.Color(line.color), roughness: 0.42, metalness: 0.18,
     emissive: new THREE.Color(line.color), emissiveIntensity: 0.20
   }));
-  for (const sx of [-1, 1]) pbox(grp, 0.09, 3.0, 7.0, glass, sx * 2.65, 1.65, 0);
-  pbox(grp, 5.2, 3.0, 0.09, glass, 0, 1.65, -3.55);
-  pbox(grp, 5.2, 3.0, 0.09, glass, 0, 1.65, 3.55);
+  const ugGlassPs = [
+    { x: -2.65, y: 1.65, z: 0, scaleX: 0.09, scaleY: 3.0, scaleZ: 7.0 },
+    { x: 2.65, y: 1.65, z: 0, scaleX: 0.09, scaleY: 3.0, scaleZ: 7.0 },
+    { x: 0, y: 1.65, z: -3.55, scaleX: 5.2, scaleY: 3.0, scaleZ: 0.09 },
+    { x: 0, y: 1.65, z: 3.55, scaleX: 5.2, scaleY: 3.0, scaleZ: 0.09 }
+  ];
   for (const sx of [-1, 1]) for (const sz of [-3.55, 0, 3.55]) {
     pmesh(grp, CYL(0.085, 3.25, 12), MAT.metal, sx * 2.65, 1.75, sz);
   }
@@ -904,28 +943,32 @@ function buildUndergroundExit(g, st, line, pt, H) {
   pmesh(grp, RBOX(0.42, 2.95, 0.22, 0.04), MAT.darkMetal, -3.5, 1.48, 4.2);
   pmesh(grp, RBOX(0.44, 0.56, 0.24, 0.03), bandMat, -3.5, 2.65, 4.2);
 
-  // 下行楼梯与防滑黄条 + 两侧不锈钢扶手
-  const stairN = 12, run = 0.33, rise = depth / stairN;
+  // 下行楼梯与防滑黄条 + 两侧不锈钢扶手（自适应任意埋深）
+  const stairN = Math.max(12, Math.round(depth * 2.2));
+  const stairSpanZ = 4.4;
+  const run = stairSpanZ / stairN, rise = depth / stairN;
   for (let k = 0; k < stairN; k++) {
     const sy = -rise * (k + 0.5), sz = 2.8 - k * run;
     pbox(grp, 3.4, rise + 0.05, run + 0.05, MAT.concrete, 0, sy, sz);
     pbox(grp, 3.36, 0.02, 0.04, MAT.safety, 0, sy + (rise + 0.05) / 2 + 0.01, sz + run * 0.42);
   }
-  const sAng = Math.atan2(depth, stairN * run);
-  const sLen = Math.hypot(depth, stairN * run);
+  const sAng = Math.atan2(depth, stairSpanZ);
+  const sLen = Math.hypot(depth, stairSpanZ);
   for (const sx of [-1.62, 1.62]) {
-    const hr = pmesh(grp, CYL(0.032, sLen, 10), MAT.metal, sx, -depth / 2 + 0.92, 2.8 - (stairN * run) / 2);
+    const hr = pmesh(grp, CYL(0.032, sLen, 10), MAT.metal, sx, -depth / 2 + 0.92, 2.8 - stairSpanZ / 2);
     hr.rotation.x = PI / 2 - sAng;
   }
   pbox(grp, 0.2, depth, 6.4, MAT.concreteDark, 1.95, -depth / 2, 0);
   pbox(grp, 4.0, depth, 0.2, MAT.concreteDark, 0, -depth / 2, -3.15);
   pbox(grp, 4.0, depth, 0.2, MAT.concreteDark, 0, -depth / 2, 3.15);
 
-  pbox(grp, 4.6, 0.14, 3.8, MAT.concrete, -2.5, -depth + 0.07, 0);
-  pbox(grp, 4.6, 0.12, 0.18, MAT.concreteDark, -2.5, -depth + 2.2, -1.85);
-  pbox(grp, 4.6, 0.12, 0.18, MAT.concreteDark, -2.5, -depth + 2.2, 1.85);
-  for (const sz of [-1, 1]) pbox(grp, 4.6, 1.9, 0.14, glass, -2.5, -depth + 1.05, sz * 1.9);
-  for (const z of [-1.2, 0, 1.2]) pbox(grp, 0.9, 0.04, 0.16, MAT.strip, -1.0, -depth + 2.35, z);
+  const connCx = -connLen * 0.5;
+  pbox(grp, connLen, 0.14, 3.8, MAT.concrete, connCx, -depth + 0.07, 0);
+  pbox(grp, connLen, 0.12, 0.18, MAT.concreteDark, connCx, -depth + 2.2, -1.85);
+  pbox(grp, connLen, 0.12, 0.18, MAT.concreteDark, connCx, -depth + 2.2, 1.85);
+  for (const sz of [-1, 1]) ugGlassPs.push({ x: connCx, y: -depth + 1.05, z: sz * 1.9, scaleX: connLen, scaleY: 1.9, scaleZ: 0.14 });
+  addFacilityInstances(grp, RBOX(1, 1, 1, 0), glass, ugGlassPs);
+  for (const z of [-1.2, 0, 1.2]) pbox(grp, 0.9, 0.04, 0.16, MAT.strip, connCx + 0.8, -depth + 2.35, z);
 
   g.add(grp);
   return grp;
@@ -933,9 +976,8 @@ function buildUndergroundExit(g, st, line, pt, H) {
 
 /* ---------------- 站台 PIS 显示屏 ---------------- */
 function makePisCanvas() {
-  const c = document.createElement('canvas');
-  c.width = 640; c.height = 176;
-  return { c, x: c.getContext('2d') };
+  const [c, x] = typeof cv2dScaled === 'function' ? cv2dScaled(640, 176) : cv2d(640, 176);
+  return { c, x };
 }
 
 function drawPis(pis, info) {
@@ -1009,7 +1051,7 @@ function buildPis(g, st, line, underground, pt, opts = {}) {
   pis.tex = toTex(pis.c);
   const mat = new THREE.MeshBasicMaterial({ map: pis.tex, toneMapped: false });
   const y = underground ? 3.86 : 3.74;
-  const ceilY = underground ? 7.4 : 5.8;
+  const ceilY = opts.ceilY || (underground ? 7.4 : 5.8);
   const grp = new THREE.Group();
   const bodyGeo = RBOX(2.60, 0.78, 0.16, 0.05);
   const bodyMat = sharedMat('pis_body', () => new THREE.MeshStandardMaterial({ color: 0x161b20, roughness: 0.45, metalness: 0.4 }));

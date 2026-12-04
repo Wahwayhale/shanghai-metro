@@ -161,5 +161,15 @@ test('维护 ID 格式和对应标题必须存在', root => {
   assert.throws(() => recordMaintenance(root, 'MAINT-20261120-99'), /不存在对应标题/);
 });
 
+test('全网接入活跃计划和双端同步脚本不能漏出维护门禁', root => {
+  write(root, 'miniapp/scripts/sync-parts.mjs', 'const sync = 1;\n');
+  recordMaintenance(root, 'MAINT-20261120-01');
+  append(root, 'docs/SHMETRO_INTEGRATION_PLAN.md', '\nP1验收调整。\n');
+  assert.throws(() => checkMaintenance(root), /SHMETRO_INTEGRATION_PLAN/);
+  updateDocs(root); recordMaintenance(root, 'MAINT-20261120-02');
+  append(root, 'miniapp/scripts/sync-parts.mjs', 'const check = 2;\n');
+  assert.throws(() => checkMaintenance(root), /sync-parts/);
+});
+
 console.log(JSON.stringify({ passed: failed.length === 0, pass, fail: failed.length, failed }, null, 1));
 process.exitCode = failed.length ? 1 : 0;

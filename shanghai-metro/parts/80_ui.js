@@ -47,13 +47,25 @@ function routeMapSVG(route) {
    导出结构（带版本与时间戳，便于跨设备迁移）：
      { v:1, at:<ISO>, routes:{...}, settings:{...} }
    分层目的：用户换电脑/清缓存后能带走成绩，不再「一清就没」。 */
+let _hostSaveSuppressed = false;
+function notifyHostSaveDirty(kind) {
+  if (_hostSaveSuppressed) return;
+  const host = typeof window !== 'undefined' ? window.__METRO_HOST_STORAGE__ : null;
+  if (host && typeof host.markDirty === 'function') {
+    try { host.markDirty(kind || 'profile'); } catch (e) {}
+  }
+}
+
 function loadCareer() {
   try { return JSON.parse(localStorage.getItem('sm_career') || '{}'); } catch (e) { return {}; }
 }
 function saveCareer(id, score, grade) {
   const c = loadCareer();
   if (!c[id] || score > c[id].score) c[id] = { score, grade };
-  try { localStorage.setItem('sm_career', JSON.stringify(c)); } catch (e) { console.warn('[career] 存档写入失败', e); }
+  try {
+    localStorage.setItem('sm_career', JSON.stringify(c));
+    notifyHostSaveDirty('profile');
+  } catch (e) { console.warn('[career] 存档写入失败', e); }
 }
 
 /** 按线路分组，供菜单显示「本线已完成几个交路」 */
@@ -81,49 +93,155 @@ function careerByLine() {
   return Object.values(out).sort((a, b) => (parseInt(a.badge) || 99) - (parseInt(b.badge) || 99));
 }
 
+function utf8ByteLength(str) {
+  const s = String(str || '');
+  if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s).length;
+  return unescape(encodeURIComponent(s)).length;
+}
+
+/** 构造紧凑存档载荷，并按 maxBytes 预算自适应裁剪流水以适配云端 16KB 限制 */
+function buildCompactSavePayload(opts) {
+  const onboarded = (() => {
+    try { return typeof localStorage !== 'undefined' && !!localStorage.getItem('sm_onboarded'); } catch (e) { return false; }
+  })();
+  const wallet = typeof loadFareWallet === 'function' ? loadFareWallet() : undefined;
+  const payload = {
+    v: 1,
+    updatedAt: Date.now(),
+    at: new Date().toISOString(),
+    routes: loadCareer(),
+    settings: loadSettings(),
+    fareWallet: wallet,
+    onboarded
+  };
+  const maxBytes = opts && Number(opts.maxBytes) > 0 ? Number(opts.maxBytes) : 0;
+  if (!maxBytes) return JSON.stringify(payload, null, 2);
+
+  let json = JSON.stringify(payload);
+  if (utf8ByteLength(json) <= maxBytes || !payload.fareWallet) return json;
+
+  payload.fareWallet = JSON.parse(JSON.stringify(payload.fareWallet));
+  if (Array.isArray(payload.fareWallet.incomeLog)) payload.fareWallet.incomeLog = payload.fareWallet.incomeLog.slice(0, 6);
+  if (Array.isArray(payload.fareWallet.trips)) payload.fareWallet.trips = payload.fareWallet.trips.slice(0, 6);
+  json = JSON.stringify(payload);
+  if (utf8ByteLength(json) <= maxBytes) return json;
+
+  payload.fareWallet.incomeLog = [];
+  payload.fareWallet.trips = [];
+  json = JSON.stringify(payload);
+  if (utf8ByteLength(json) <= maxBytes) return json;
+
+  if (Array.isArray(payload.fareWallet.tickets)) {
+    payload.fareWallet.tickets = payload.fareWallet.tickets.slice(0, 12);
+    json = JSON.stringify(payload);
+  }
+  return json;
+}
+
 /** 导出存档为可下载的 JSON 字符串 */
 function exportSave() {
   const payload = {
     v: 1,
+    updatedAt: Date.now(),
     at: new Date().toISOString(),
     routes: loadCareer(),
-    settings: loadSettings()
+    settings: loadSettings(),
+    fareWallet: typeof loadFareWallet === 'function' ? loadFareWallet() : undefined
   };
   return JSON.stringify(payload, null, 2);
 }
 
-/** 导入存档。返回 {ok, routes, settings, reason} */
-function importSave(text) {
+/** 导入存档。返回 {ok, routes, added, settings, wallet, reason} */
+function importSave(text, opts) {
+  const o = opts || {};
   let data;
   try { data = JSON.parse(text); } catch (e) {
     return { ok: false, reason: '不是合法的 JSON' };
   }
   if (!data || typeof data !== 'object') return { ok: false, reason: '内容为空' };
   if (data.v !== 1) return { ok: false, reason: `不支持的存档版本：${data.v}` };
-  if (!data.routes || typeof data.routes !== 'object') return { ok: false, reason: '缺少成绩数据' };
 
-  /* 只接受结构正确的条目，脏数据丢弃而不是整包失败 */
   const clean = {};
-  for (const id in data.routes) {
-    const v = data.routes[id];
-    if (!v || typeof v.score !== 'number' || typeof v.grade !== 'string') continue;
-    clean[id] = { score: Math.round(v.score), grade: String(v.grade).slice(0, 2) };
+  if (data.routes && typeof data.routes === 'object') {
+    for (const id in data.routes) {
+      const v = data.routes[id];
+      if (!v || typeof v.score !== 'number' || typeof v.grade !== 'string') continue;
+      clean[id] = { score: Math.round(v.score), grade: String(v.grade).slice(0, 2) };
+    }
   }
-  if (!Object.keys(clean).length) return { ok: false, reason: '没有可用的成绩记录' };
+  const hasRoutes = Object.keys(clean).length > 0;
+  const hasWallet = !!(data.fareWallet && typeof data.fareWallet === 'object');
+  const hasSettings = !!(data.settings && typeof data.settings === 'object');
+  if (!hasRoutes && !hasWallet && !hasSettings) return { ok: false, reason: '没有可用的成绩或钱包记录' };
 
-  /* 与现有成绩合并，取高分，不覆盖更优记录 */
   const cur = loadCareer();
   let added = 0;
+  let upgraded = 0;
   for (const id in clean) {
-    if (!cur[id] || clean[id].score > cur[id].score) { cur[id] = clean[id]; added++; }
+    if (!cur[id]) { cur[id] = clean[id]; added++; }
+    else if (clean[id].score > cur[id].score) { cur[id] = clean[id]; upgraded++; }
   }
   try { localStorage.setItem('sm_career', JSON.stringify(cur)); } catch (e) {
     return { ok: false, reason: '写入失败：' + e.message };
   }
-  if (data.settings) {
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign(loadSettings(), data.settings))); } catch (e) { /* 设置写入失败不影响成绩 */ }
+  if (hasSettings) {
+    try {
+      const hadLocal = !!localStorage.getItem(SETTINGS_KEY);
+      if (!o.fromHostSync || !hadLocal) {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign(loadSettings(), data.settings)));
+      }
+    } catch (e) { /* 设置写入失败不影响成绩 */ }
   }
-  return { ok: true, routes: Object.keys(clean).length, added, settings: !!data.settings };
+  if (hasWallet && typeof mergeImportedFareWallet === 'function') {
+    try {
+      mergeImportedFareWallet(data.fareWallet, undefined, { skipNotify: !!o.fromHostSync });
+      if (typeof refreshWalletUi === 'function') refreshWalletUi();
+    } catch (e) {}
+  }
+  if (data.onboarded) {
+    try { localStorage.setItem('sm_onboarded', '1'); } catch (e) {}
+  }
+  if (!o.fromHostSync) notifyHostSaveDirty('profile');
+  return { ok: true, routes: Object.keys(clean).length, added, upgraded, settings: hasSettings, wallet: hasWallet };
+}
+
+/** 供小黑盒小程序合并云存档/本地隔离存储并刷新界面 */
+function applyExternalSaveSnapshot(profileObj, sessionStr) {
+  let routesAdded = 0;
+  let restoredWallet = false;
+  let restoredSession = false;
+  _hostSaveSuppressed = true;
+  try {
+    if (profileObj && typeof profileObj === 'object') {
+      const txt = JSON.stringify(profileObj);
+      const r = importSave(txt, { fromHostSync: true });
+      if (r.ok) {
+        routesAdded = (r.added || 0) + (r.upgraded || 0);
+        restoredWallet = !!r.wallet;
+      }
+    }
+    if (typeof sessionStr === 'string' && sessionStr.trim() && typeof sessionFromSave === 'function') {
+      const existing = (() => {
+        try { return localStorage.getItem(SESSION_KEY); } catch (e) { return null; }
+      })();
+      if (!existing && sessionFromSave(sessionStr).ok) {
+        try {
+          localStorage.setItem(SESSION_KEY, sessionStr);
+          restoredSession = true;
+        } catch (e) {}
+      }
+    }
+  } finally {
+    _hostSaveSuppressed = false;
+  }
+  const changed = routesAdded > 0 || restoredWallet || restoredSession;
+  if (changed) {
+    if (typeof renderRouteCards === 'function') renderRouteCards();
+    if (typeof applySettings === 'function') applySettings();
+    if (typeof refreshWalletUi === 'function') refreshWalletUi();
+    if (restoredSession && typeof sessionResumePrompt === 'function') sessionResumePrompt();
+  }
+  return { changed, routesAdded, restoredWallet, restoredSession };
 }
 
 /* ---------------- 设置持久化 ----------------
@@ -149,12 +267,20 @@ function loadSettings() {
   if (THEMES[s.tod]) out.tod = s.tod;
   if (typeof WEATHER !== 'undefined' && WEATHER[s.weather]) out.weather = s.weather;
   if (['easy', 'normal', 'hard'].includes(s.diff)) out.diff = s.diff;
-  if (['high', 'medium', 'low'].includes(s.quality)) out.quality = s.quality;
+  if (['high', 'medium', 'low'].includes(s.quality)) {
+    out.quality = s.quality;
+  } else if (typeof detectMobileGpu === 'function' && detectMobileGpu()) {
+    out.quality = 'medium';
+  }
   /* 旧版本的「帧率偏低自动降档」会把「流畅」永久写进存档。没有「手动选择」标记的 low 一律视为
      自动降档遗留，回到标准档；用户手动选的流畅（带 qualityManual 标记）则保留。 */
   if (out.quality === 'low' && !s.qualityManual) out.quality = SETTINGS_DEFAULTS.quality === 'low' ? 'medium' : SETTINGS_DEFAULTS.quality;
   if (s.qualityManual) out.qualityManual = true;
-  if (['on', 'off'].includes(s.voice)) out.voice = s.voice;
+  /* v1.0 无随包原声或横屏窄栏误触会把 voice:'off' 永久留在同源 localStorage 中，导致升级后一直显示「静音字幕」。
+     比照上方 qualityManual：仅带 voiceManual 显式标记的 off 才保留，旧遗留无标记 off 自动恢复默认开启。 */
+  if (s.voice === 'on') out.voice = 'on';
+  else if (s.voice === 'off' && s.voiceManual) out.voice = 'off';
+  if (s.voiceManual) out.voiceManual = true;
   if (typeof s.shakeOn === 'boolean') out.shakeOn = s.shakeOn;
   if (typeof s.hudMinimal === 'boolean') out.hudMinimal = s.hudMinimal;
   if (typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1) out.volume = s.volume;
@@ -164,7 +290,10 @@ function loadSettings() {
 function saveSettings(patch) {
   const cur = loadSettings();
   const next = Object.assign(cur, patch || {});
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch (e) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    notifyHostSaveDirty('profile');
+  } catch (e) {
     console.warn('[settings] 写入失败', e);
   }
   return next;
@@ -202,6 +331,7 @@ function applySettings() {
   mark('diffGroup', s.diff);
   mark('qualGroup', s.quality);
   mark('voiceGroup', s.voice);
+  mark('pVoiceGroup', s.voice);
   mark('shakeGroup', s.shakeOn ? 'on' : 'off');
   const vol = $('volRange');
   if (vol) vol.value = Math.round(s.volume * 100);
@@ -212,7 +342,7 @@ function applySettings() {
 function routeMatchQuery(r, q) {
   if (!q) return true;
   const l = LINES[r.line] || {};
-  const parts = [l.name, l.badge, r.seg, r.segEn, r.title, r.sub, r.desc, r.start];
+  const parts = [l.name, l.badge, r.seg, r.segEn, r.title, r.sub, r.desc, r.start, String(l.lineNo) === '51' ? '机场联络线' : ''];
   const st = r.stations || l.stations || [];
   for (const s of st) parts.push(s.zh, s.en);
   if (r.stopPlan && l.stations) {
@@ -228,11 +358,15 @@ function renderRouteCards() {
   const searchEl = $('routeSearch');
   const q = searchEl ? String(searchEl.value || '').trim().toLowerCase() : '';
   const emptyEl = $('routeEmpty');
-  $('statRoutes') && ($('statRoutes').textContent = ROUTES.length);
+  const groups = linePickerGroups(ROUTES, LINES);
+  $('statRoutes') && ($('statRoutes').textContent = groups.length);
   box.innerHTML = '';
   let shown = 0;
-  ROUTES.forEach((r, i) => {
-    if (!routeMatchQuery(r, q)) return;
+  groups.forEach(group => {
+    const i = group.routeIdx, base = ROUTES[i];
+    if (!group.routeIndices.some(idx => routeMatchQuery(ROUTES[idx], q))) return;
+    const r = buildEffectiveRouteDef(base, LINES[base.line], 'std', false, LINES).def;
+    if (base.id === 'full5' || base.id === 'full11') r.sub = `${r.stations.length} 站 · 标准主线 · ${LINES[base.line].vmax} km/h`;
     shown++;
     const l = LINES[r.line];
     const km = routeTT(r);
@@ -245,18 +379,26 @@ function renderRouteCards() {
       card.style.setProperty('--rc2', l.color2);
     }
     card.dataset.i = i;
-    card.classList.toggle('on', i === G.routeIdx);
+    card.dataset.line = group.key;
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `${l.name}，选择交路与方向`);
+    card.classList.toggle('on', group.routeIndices.includes(G.routeIdx));
     const best = career[r.id], rev = career[r.id + ':rev'], day = career[r.id + ':day'];
     const sp = typeof lineConsistSpec === 'function' ? lineConsistSpec(l) : { label: l.stock, cars: l.cars, vmax: l.vmax || 80 };
     card.innerHTML = `
       <div>
-        <div class="rc-line"><span class="rc-badge">${l.badge}</span><span class="rc-seg">${l.name} · ${r.seg} · ${r.segEn}</span>${best ? `<span class="rc-career">${best.grade} · ${best.score}</span>` : ''}${rev ? `<span class="rc-career rev">反 ${rev.grade} · ${rev.score}</span>` : ''}${day ? `<span class="rc-career day">日 ${day.grade} · ${day.score}</span>` : ''}</div>
+        <div class="rc-line"><span class="rc-badge">${l.badge}</span><span class="rc-seg">${String(l.lineNo) === '51' ? '机场联络线' : l.name} · 选择交路与方向</span>${best ? `<span class="rc-career">${best.grade} · ${best.score}</span>` : ''}${rev ? `<span class="rc-career rev">反 ${rev.grade} · ${rev.score}</span>` : ''}${day ? `<span class="rc-career day">日 ${day.grade} · ${day.score}</span>` : ''}</div>
         <div class="rc-title">${r.title}<small>${r.sub}</small></div>
-        <div class="rc-meta"><span><i>里程</i> ${km.toFixed(1)} km</span><span><i>车底</i> ${l.stock}</span><span><i>编组</i> ${sp.cars} 辆</span><span><i>限速</i> ${sp.vmax} km/h</span></div>
+        <div class="rc-meta"><span><i>里程</i> ${km.toFixed(1)} km</span><span><i>车底</i> ${l.stock}</span><span><i>编组</i> ${sp.cars} 辆</span><span><i>最高时速</i> ${sp.vmax} km/h</span></div>
         <div class="rc-desc">${r.desc}</div>
       </div>
       <div class="rc-map">${routeMapSVG(r)}</div>`;
-    card.addEventListener('click', () => selectRoute(i));
+    const open = () => { selectRoute(i); $('startBtn').click(); };
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+    });
     box.appendChild(card);
   });
   if (emptyEl) emptyEl.classList.toggle('on', shown === 0);
@@ -286,10 +428,11 @@ function selectRoute(i) {
   const def = ROUTES[i];
   const l = LINES[def.line];
   line = l;
-  /* 检索过滤后卡片序号与 ROUTES 下标不再连续，选中态按 dataset.i 比对 */
-  document.querySelectorAll('.route-card').forEach(c => c.classList.toggle('on', Number(c.dataset.i) === i));
-  $('statDist').textContent = routeTT(def).toFixed(1);
-  $('statStops').textContent = def.stopPlan ? def.stopPlan.length : (def.stations || l.stations).length;
+  const group = linePickerGroups(ROUTES, LINES).find(g => g.routeIndices.includes(i));
+  document.querySelectorAll('.route-card').forEach(c => c.classList.toggle('on', !!group && c.dataset.line === group.key));
+  const display = buildEffectiveRouteDef(def, l, 'std', false, LINES).def;
+  $('statDist').textContent = routeTT(display).toFixed(1);
+  $('statStops').textContent = display.stopPlan ? display.stopPlan.length : display.stations.length;
   document.documentElement.style.setProperty('--line', l.color);
   document.documentElement.style.setProperty('--line-ink', typeof contrastInk === 'function' ? contrastInk(l.color) : '#0a1206');
   document.documentElement.style.setProperty('--line-glow', l.color + '66');
@@ -305,13 +448,20 @@ function selectRoute(i) {
 
 function rebuildHero() {
   if (hero) {
-    hero.train.group.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
-    hero.scene.traverse(o => { if (o.isMesh && o.geometry && o.geometry !== UNIT_BOX) o.geometry.dispose(); });
+    const heroScene = hero.scene;
+    if (typeof disposeSceneResources === 'function' && typeof sharedRenderRoots === 'function') {
+      disposeSceneResources(heroScene, sharedRenderRoots().filter(r => r !== heroScene));
+    }
     hero = null;
   }
-  buildHero();
-  if (typeof setComposerScene === 'function') setComposerScene(hero.scene);
-  else makeComposer(hero.scene);
+  try {
+    buildHero();
+    if (typeof setComposerScene === 'function') setComposerScene(hero.scene);
+    else makeComposer(hero.scene);
+  } catch (err) {
+    hero = null;
+    console.warn('[hero] 预览场景初始化降级', err);
+  }
 }
 
 function bindMenu() {
@@ -399,14 +549,42 @@ function bindMenu() {
     saveSettings({ diff: G.diff });
     [...$('diffGroup').children].forEach(x => x.classList.toggle('on', x === b));
   });
-  $('voiceGroup').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    G.voice = b.dataset.v;
-    saveSettings({ voice: G.voice });
+  function setVoiceSetting(val, fromHudPill = false) {
+    G.voice = val === 'off' ? 'off' : 'on';
+    saveSettings({ voice: G.voice, voiceManual: true });
     AUDIO.voiceOn = G.voice === 'on';
-    if (!AUDIO.voiceOn && typeof AUDIO.stopPA === 'function') AUDIO.stopPA();
-    [...$('voiceGroup').children].forEach(x => x.classList.toggle('on', x === b));
+    ['voiceGroup', 'pVoiceGroup'].forEach(id => {
+      const box = $(id);
+      if (!box) return;
+      [...box.children].forEach(x => x.classList.toggle('on', x.dataset.v === G.voice));
+    });
+    if (!AUDIO.voiceOn) {
+      if (typeof AUDIO.stopPA === 'function') AUDIO.stopPA();
+    } else if (fromHudPill) {
+      AUDIO.init();
+      if (typeof AUDIO.unlockPA === 'function') AUDIO.unlockPA();
+      const replayed = typeof AUDIO.replayLastMutedPA === 'function' && AUDIO.replayLastMutedPA();
+      if (!replayed) {
+        const box = $('hudPa');
+        if (box) box.classList.remove('muted');
+      }
+      if (typeof toast === 'function') toast('已开启语音报站', 'good', 2400);
+    }
+  }
+  ['voiceGroup', 'pVoiceGroup'].forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      setVoiceSetting(b.dataset.v, false);
+    });
   });
+  const hudPaEl = $('hudPa');
+  if (hudPaEl) {
+    hudPaEl.addEventListener('click', () => {
+      if (!AUDIO.voiceOn) setVoiceSetting('on', true);
+    });
+  }
   const paMountBtn = $('paMountBtn'), paDirInput = $('paDirInput'), paMountStatus = $('paMountStatus');
   if (paMountBtn && paDirInput) {
     paMountBtn.addEventListener('click', () => paDirInput.click());
@@ -423,6 +601,19 @@ function bindMenu() {
   function refreshBriefing() {
     const def = ROUTES[G.routeIdx];
     const l = LINES[def.line];
+    const group = linePickerGroups(ROUTES, LINES).find(g => g.routeIndices.includes(G.routeIdx));
+    const routeSelect = $('brRouteSelect');
+    if (routeSelect && group) {
+      routeSelect.replaceChildren(...group.routeIndices.map(idx => {
+        const r = ROUTES[idx], option = document.createElement('option');
+        option.value = String(idx);
+        const legacy = !r.id.startsWith('full') && !r.id.startsWith('br');
+        const title = buildEffectiveRouteDef(r, LINES[r.line], 'std', false, LINES).def.title;
+        option.textContent = `${legacy ? '训练区段 · ' : ''}${r.seg} · ${title}`;
+        option.selected = idx === G.routeIdx;
+        return option;
+      }));
+    }
     const variants = (typeof routeVariantsFor === 'function')
       ? routeVariantsFor(def)
       : [{ id: 'std', kind: def.loop ? '环线' : (def.stopPlan ? '大站车' : '大交路'), title: def.title, seg: def.seg, segEn: def.segEn }];
@@ -479,6 +670,10 @@ function bindMenu() {
     if ($('brAtoHint')) $('brAtoHint').textContent = sp.goa4 ? 'GoA4 全自动驾驶（FAO 自动折返运行 · 支持手动接管）' : 'ATO 自动运行 · 自动停站开门（按 A）';
     if ($('brShiftRow')) $('brShiftRow').style.display = G.playMode === 'day' ? '' : 'none';
     $('brDepart').textContent = eff.def.start;
+    if ($('brOperatingHours')) {
+      const op = eff.def.operating;
+      $('brOperatingHours').textContent = op ? `${ttFormatClock(op.first)}–${ttFormatClock(op.last)} · 工作日` : '训练交路 · 不套用未核实首末班';
+    }
     const hasOfficial = eff.def.officialRunTimes
       || (G.briefVariant === 'std' && !eff.reverse && (
         (typeof OFFICIAL_RUN !== 'undefined' && OFFICIAL_RUN[def.id])
@@ -493,12 +688,27 @@ function bindMenu() {
     const paHint = $('brPaHint');
     if (paHint && typeof routePaCoverage === 'function') {
       const cov = routePaCoverage(l.badge, st, { isLoop: eff.def.loop, isExpress: !!eff.def.stopPlan, stopPlan: eff.def.stopPlan });
-      paHint.textContent = (cov.nextHit > 0 || cov.arrHit > 0)
+      const mutedSuffix = G.voice !== 'on' ? ' · 当前已关闭语音（仅静音字幕）' : '';
+      paHint.textContent = ((cov.nextHit > 0 || cov.arrHit > 0)
         ? `真声 MP3：下站 ${cov.nextHit}/${cov.total} · 到站 ${cov.arrHit}/${cov.total}${cov.nextHit === cov.total && cov.arrHit === cov.total ? '（全程原声）' : '（缺录站仅显示字幕）'}`
-        : '暂无该线原声录音（仅显示字幕）';
+        : '暂无该线原声录音（仅显示字幕）') + mutedSuffix;
+    }
+    const brFare = $('brFare');
+    if (brFare && typeof calcRouteFullFare === 'function') {
+      const fr = calcRouteFullFare(eff.def, eff.line, typeof getFareGraph === 'function' ? getFareGraph() : null);
+      brFare.textContent = (fr && fr.text) || '—';
     }
   }
 
+  const brRouteSelect = $('brRouteSelect');
+  if (brRouteSelect) brRouteSelect.addEventListener('change', () => {
+    const idx = Number(brRouteSelect.value);
+    const group = linePickerGroups(ROUTES, LINES).find(g => g.routeIndices.includes(G.routeIdx));
+    if (!group || !group.routeIndices.includes(idx)) return;
+    selectRoute(idx);
+    G.briefVariant = 'std'; G.briefReverse = false;
+    refreshBriefing();
+  });
   const brSvcGroup = $('brServiceGroup');
   if (brSvcGroup) brSvcGroup.addEventListener('click', e => {
     const b = e.target.closest('button[data-v]'); if (!b) return;
@@ -523,7 +733,10 @@ function bindMenu() {
     $('briefing').classList.remove('hidden');
   });
   $('brBack').addEventListener('click', () => $('briefing').classList.add('hidden'));
-  $('brGo').addEventListener('click', async () => {
+  const startSelectedService = async () => {
+    if ($('brGo').disabled || G.mode === 'loading') return;
+    $('brGo').disabled = true;
+    $('loadActions').classList.add('hidden');
     $('briefing').classList.add('hidden');
     $('menu').classList.add('hidden');
     $('hud').classList.remove('on');
@@ -531,6 +744,8 @@ function bindMenu() {
     G.mode = 'loading';
     G.session = null;
     try {
+      AUDIO.init();
+      if (typeof AUDIO.unlockPA === 'function') AUDIO.unlockPA();
       await buildService(G.routeIdx, !!G.briefReverse, { variantId: G.briefVariant });
       /* 运营日：建时段编排与事件时间轴；单趟/考试保持原流程 */
       if (G.playMode === 'day' && !G.exam && typeof sessionStart === 'function') {
@@ -541,8 +756,21 @@ function bindMenu() {
     } catch (err) {
       console.error(err);
       $('loadStep').textContent = '构建失败：' + (err && err.message ? err.message : err);
-      $('loadPct').textContent = '请刷新页面重试';
+      STARTUP_RECOVERY.failed();
+      G.mode = 'menu'; G.ready = false;
+      $('loadPct').textContent = '进度已保留，可重试或返回选线';
+      $('loadActions').classList.remove('hidden');
+    } finally {
+      $('brGo').disabled = false;
     }
+  };
+  $('brGo').addEventListener('click', startSelectedService);
+  $('loadRetry').addEventListener('click', startSelectedService);
+  $('loadBack').addEventListener('click', () => {
+    if (G.mode === 'loading') return;
+    $('loading').classList.add('hidden');
+    $('menu').classList.remove('hidden');
+    G.mode = 'menu';
   });
 
   // 暂停
@@ -569,7 +797,7 @@ function bindMenu() {
     G.quality = b.dataset.v;
     saveSettings({ quality: G.quality, qualityManual: true });
     [...$('qualGroup').children].forEach(x => x.classList.toggle('on', x === b));
-    if (sun) sun.castShadow = G.quality !== 'low';
+    if (sun) { sun.castShadow = G.quality !== 'low'; G._shadowForce = true; }
     /* 换档要立刻重算像素预算与后期管线，否则要等下一次 resize 才生效 */
     if (typeof applyRenderScale === 'function') applyRenderScale();
     if (typeof applyQualityEffects === 'function') applyQualityEffects();
@@ -633,9 +861,21 @@ function bindMenu() {
     setTimeout(() => location.reload(), 400);
   });
 
-  /* ---------------- 存档导出 / 导入（P3-3）---------------- */
+  /* ---------------- 存档导出 / 导入（桌面 JSON + 小程序存档码与云同步） ---------------- */
+  initSaveCodeModalUi();
   const expBtn = $('saveExport');
-  if (expBtn) expBtn.addEventListener('click', () => {
+  if (expBtn) expBtn.addEventListener('click', async () => {
+    const host = typeof window !== 'undefined' ? window.__METRO_HOST_STORAGE__ : null;
+    if (host && host.isMiniapp) {
+      if (typeof host.markDirty === 'function') host.markDirty('profile');
+      const compact = buildCompactSavePayload({ maxBytes: 9800 });
+      openSaveCodeModal('export', compact);
+      if (typeof host.copyText === 'function') {
+        const copied = await host.copyText(compact);
+        toast(copied ? '存档码已复制到剪贴板 · 可跨设备粘贴恢复' : '已生成存档码 · 可点击复制保存', copied ? 'good' : 'info', 3400);
+      }
+      return;
+    }
     const text = exportSave();
     const blob = new Blob([text], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -647,13 +887,20 @@ function bindMenu() {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     const n = Object.keys(loadCareer()).length;
-    toast(`已导出 ${n} 条成绩记录`, 'good', 3000);
+    toast(`已导出 ${n} 条成绩与钱包记录`, 'good', 3000);
   });
 
   const impBtn = $('saveImport');
   const fileEl = $('saveFile');
   if (impBtn && fileEl) {
-    impBtn.addEventListener('click', () => fileEl.click());
+    impBtn.addEventListener('click', () => {
+      const host = typeof window !== 'undefined' ? window.__METRO_HOST_STORAGE__ : null;
+      if (host && host.isMiniapp) {
+        openSaveCodeModal('import', '');
+        return;
+      }
+      fileEl.click();
+    });
     fileEl.addEventListener('change', () => {
       const f = fileEl.files && fileEl.files[0];
       if (!f) return;
@@ -662,21 +909,622 @@ function bindMenu() {
         const r = importSave(String(rd.result || ''));
         if (r.ok) {
           toast(`导入成功 · ${r.added} 条新成绩（共 ${r.routes} 条）`, 'good', 4000);
-          /* 重新渲染卡片以显示新成绩 */
           if (typeof renderRouteCards === 'function') renderRouteCards();
           if (typeof applySettings === 'function') applySettings();
+          if (typeof refreshWalletUi === 'function') refreshWalletUi();
+          closeSaveCodeModal();
         } else {
           toast('导入失败 · ' + r.reason, 'bad', 5000);
         }
-        fileEl.value = '';       // 允许重复导入同一文件
+        fileEl.value = '';
       };
       rd.onerror = () => toast('导入失败 · 文件读取错误', 'bad', 4000);
       rd.readAsText(f);
     });
   }
 
+  /* ---------------- 小黑盒赞赏码入口（仅受支持小程序宿主显式显示，直接由点击触发） ---------------- */
+  document.querySelectorAll('[data-support="1"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const api = typeof window !== 'undefined' ? window.__METRO_HOST_APPRECIATION__ : null;
+      if (api && typeof api.open === 'function') {
+        void api.open();
+      }
+    });
+  });
+
+  /* ---------------- 2026.12 上海地铁全网票价与售票中心弹窗 ---------------- */
+  initFareCenterUi();
+
   window.addEventListener('beforeunload', () => {
     if (typeof AUDIO !== 'undefined' && AUDIO.stopPA) AUDIO.stopPA();
+  });
+}
+
+function updateSaveSyncPill() {
+  const pill = $('saveSyncStatus');
+  if (!pill) return;
+  const host = typeof window !== 'undefined' ? window.__METRO_HOST_STORAGE__ : null;
+  if (!host || !host.isMiniapp) {
+    pill.className = 'save-sync-pill';
+    pill.textContent = '当前为独立网页版 · 自动保存于浏览器本地存储，可通过下方存档码导出备份';
+    return;
+  }
+  const st = typeof host.getStatus === 'function' ? host.getStatus() : {};
+  const cloudTxt = st.cloudStatus === 'ready'
+    ? '云存档已开启（换设备登录同账号自动同步）'
+    : st.cloudStatus === 'unauthorized'
+      ? '云存档未登录（仅本机已自动备份 · 登录小黑盒后可同步）'
+      : '本机隔离存储已自动备份';
+  pill.className = 'save-sync-pill ' + (st.cloudStatus === 'ready' ? 'good' : (st.cloudStatus === 'unauthorized' ? 'warn' : ''));
+  pill.textContent = st.syncing ? `${cloudTxt} · 正在同步…` : cloudTxt;
+}
+
+function openSaveCodeModal(mode, prefillText) {
+  const modal = $('saveCodeModal');
+  if (!modal) return false;
+  const isExport = mode !== 'import';
+  const ta = $('saveCodeText');
+  const title = $('saveCodeTitle');
+  const sub = $('saveCodeSub');
+  const copyBtn = $('saveCodeCopy');
+  const applyBtn = $('saveCodeApply');
+  const cloudBtn = $('saveCodeCloudSync');
+  const fileBtn = $('saveCodeFileBtn');
+  if (title) title.textContent = isExport ? '导出存档 · 存档码与云备份' : '导入存档 · 粘贴存档码';
+  if (sub) sub.textContent = isExport
+    ? '已包含成绩、驾驶钱包、月票/单程票与偏好设置'
+    : '粘贴之前复制的 JSON 存档码（高分成绩与票卡将智能合并，不会覆盖更优记录）';
+  if (ta) {
+    ta.readOnly = isExport;
+    ta.value = prefillText != null ? String(prefillText) : (isExport ? buildCompactSavePayload({ maxBytes: 9800 }) : '');
+  }
+  if (copyBtn) copyBtn.classList.toggle('hidden', !isExport);
+  if (applyBtn) applyBtn.classList.toggle('hidden', isExport);
+  if (fileBtn) fileBtn.classList.toggle('hidden', isExport);
+  const host = typeof window !== 'undefined' ? window.__METRO_HOST_STORAGE__ : null;
+  if (cloudBtn) cloudBtn.classList.toggle('hidden', !(host && host.isMiniapp && typeof host.syncNow === 'function'));
+  updateSaveSyncPill();
+  modal.classList.remove('hidden');
+  return true;
+}
+
+function closeSaveCodeModal() {
+  const modal = $('saveCodeModal');
+  if (!modal) return false;
+  modal.classList.add('hidden');
+  return true;
+}
+
+function initSaveCodeModalUi() {
+  const modal = $('saveCodeModal');
+  if (!modal) return;
+  if ($('saveCodeClose')) $('saveCodeClose').addEventListener('click', closeSaveCodeModal);
+  modal.addEventListener('click', e => { if (e.target === modal) closeSaveCodeModal(); });
+  if ($('saveCodeCopy')) $('saveCodeCopy').addEventListener('click', async () => {
+    const ta = $('saveCodeText');
+    const txt = ta ? ta.value : buildCompactSavePayload({ maxBytes: 9800 });
+    const host = typeof window !== 'undefined' ? window.__METRO_HOST_STORAGE__ : null;
+    let ok = false;
+    if (host && typeof host.copyText === 'function') ok = await host.copyText(txt);
+    else if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {}
+    }
+    if (!ok && ta) {
+      try { ta.select(); ok = document.execCommand('copy'); } catch (e) {}
+    }
+    toast(ok ? '存档码已复制！请妥善保存' : '自动复制受限，请全选文本框内容手动复制', ok ? 'good' : 'warn', 3400);
+  });
+  if ($('saveCodeApply')) $('saveCodeApply').addEventListener('click', () => {
+    const ta = $('saveCodeText');
+    const r = importSave(ta ? ta.value : '');
+    if (r.ok) {
+      toast(`导入成功 · 新增 ${r.added} 条成绩${r.wallet ? ' · 钱包票卡已合并' : ''}`, 'good', 4000);
+      if (typeof renderRouteCards === 'function') renderRouteCards();
+      if (typeof applySettings === 'function') applySettings();
+      if (typeof refreshWalletUi === 'function') refreshWalletUi();
+      closeSaveCodeModal();
+    } else {
+      toast('导入失败 · ' + r.reason, 'bad', 4500);
+    }
+  });
+  if ($('saveCodeFileBtn') && $('saveFile')) {
+    $('saveCodeFileBtn').addEventListener('click', () => $('saveFile').click());
+  }
+  if ($('saveCodeCloudSync')) $('saveCodeCloudSync').addEventListener('click', async () => {
+    const host = typeof window !== 'undefined' ? window.__METRO_HOST_STORAGE__ : null;
+    if (!host || typeof host.syncNow !== 'function') return;
+    updateSaveSyncPill();
+    const res = await host.syncNow();
+    updateSaveSyncPill();
+    if (res && res.cloudOk) {
+      toast('云存档同步成功！登录同账号的设备均可自动恢复进度', 'good', 3800);
+    } else if (res && res.cloudStatus === 'unauthorized') {
+      toast('请先登录小黑盒账号后再试，当前已写入本机隔离备份', 'warn', 4200);
+    } else {
+      toast(res && res.hostOk ? '本机隔离备份已更新（云端暂不可用）' : '同步未完成，请稍后重试', 'info', 3400);
+    }
+  });
+}
+
+let _fareUseCard = true;
+let _fareTab = 'single';
+let _fareLastRes = null;
+let _fareStationsPopulated = false;
+let _farePickTarget = 'to';
+let _farePickLine = '';
+let _fareSuggestField = null;
+let _fareLinePriceCache = { key: '', map: new Map() };
+
+function refreshWalletUi() {
+  if (typeof loadFareWallet !== 'function') return;
+  const wal = loadFareWallet();
+  const active = typeof getActivePasses === 'function' ? getActivePasses(wal) : [];
+  const topPass = active[0];
+  const isDebt = wal.balance < 0;
+  const debtAbs = Math.abs(wal.balance);
+  const maxDebt = typeof MAX_OVERDRAFT_LIMIT !== 'undefined' ? MAX_OVERDRAFT_LIMIT : 100;
+  const fareBtn = $('fareQueryBtn');
+  if (fareBtn) {
+    const tag = topPass
+      ? (topPass.kind === 'count' ? `${topPass.shortName}(${topPass.remainingRides}次)` : topPass.shortName)
+      : '';
+    if (tag) {
+      fareBtn.textContent = isDebt
+        ? `购票/月票 · ${tag} · 欠-¥${debtAbs.toFixed(0)}`
+        : `购票/月票 · ${tag} · ¥${wal.balance.toFixed(0)}`;
+    } else {
+      fareBtn.textContent = isDebt
+        ? `购票/月票 · 欠款 -¥${debtAbs.toFixed(1)}`
+        : `购票/月票 · 余额 ¥${wal.balance.toFixed(1)}`;
+    }
+  }
+  if ($('fareBalVal')) {
+    $('fareBalVal').textContent = isDebt ? `-¥${debtAbs.toFixed(1)}（欠款）` : `¥${wal.balance.toFixed(1)}`;
+    $('fareBalVal').classList.toggle('debt', isDebt);
+  }
+  if ($('fareEarnedVal')) {
+    $('fareEarnedVal').textContent = isDebt
+      ? `赊账 ¥${debtAbs.toFixed(1)} / ¥${maxDebt} · 开车挣钱自动抵消`
+      : `累计薪酬 ¥${(wal.totalEarned || 0).toFixed(1)} · 执勤 ${wal.dutyCount || 0} 次`;
+  }
+  const pillsBox = $('fareAcctPills');
+  if (pillsBox) {
+    const nowMs = Date.now();
+    const pills = active.map(p => {
+      if (p.kind === 'count') return `<span class="fare-pill">${p.shortName} · 余${p.remainingRides}次</span>`;
+      const hrs = Math.max(1, Math.ceil((p.expiresAt - nowMs) / 3600000));
+      const timeTxt = hrs >= 24 ? `余${Math.ceil(hrs / 24)}天` : `余${hrs}小时`;
+      return `<span class="fare-pill">${p.shortName} · ${timeTxt}</span>`;
+    });
+    if (wal.tickets && wal.tickets.length) {
+      pills.push(`<span class="fare-pill">单程票 ×${wal.tickets.length}</span>`);
+    }
+    if (!pills.length) pills.push('<span class="fare-pill dim">暂无生效票卡</span>');
+    pillsBox.innerHTML = pills.join('');
+  }
+  const st = typeof getDailyCheckInStatus === 'function' ? getDailyCheckInStatus(wal) : null;
+  const syncCiBtn = (btn) => {
+    if (!btn || !st) return;
+    btn.classList.toggle('avail', st.canCheckIn);
+    btn.classList.toggle('done', !st.canCheckIn);
+    if (st.canCheckIn) {
+      btn.textContent = `每日签到 +¥${st.reward}`;
+      btn.title = `每日签到领取 ¥${st.reward} 乘车金（累计已签 ${st.totalCheckIns} 天）`;
+    } else {
+      btn.textContent = `今日已签 · 连签${st.streak}天`;
+      btn.title = `今日已签到（连签 ${st.streak} 天 · 累计 ${st.totalCheckIns} 天），明天再来领 ¥${st.reward}`;
+    }
+  };
+  syncCiBtn($('dailyCheckInBtn'));
+  syncCiBtn($('fareCheckInBtn'));
+}
+
+function renderFarePassGrid() {
+  const grid = $('farePassGrid');
+  if (!grid || typeof PASS_CATALOG === 'undefined' || typeof loadFareWallet !== 'function') return;
+  const wal = loadFareWallet();
+  const active = typeof getActivePasses === 'function' ? getActivePasses(wal) : [];
+  const nowMs = Date.now();
+  grid.innerHTML = PASS_CATALOG.map(spec => {
+    const owned = active.find(p => p.id === spec.id);
+    let statusTxt = '';
+    if (owned) {
+      if (owned.kind === 'count') statusTxt = `已持有（余 ${owned.remainingRides} 次）`;
+      else {
+        const hrs = Math.max(1, Math.ceil((owned.expiresAt - nowMs) / 3600000));
+        statusTxt = `生效中（${hrs >= 24 ? '余' + Math.ceil(hrs / 24) + '天' : '余' + hrs + '小时'}）`;
+      }
+    }
+    const canBuy = wal.balance + 1e-6 >= spec.price;
+    const btnTxt = (owned && spec.kind === 'unlimited') ? `续期 ¥${spec.price}` : `购买 ¥${spec.price}`;
+    return `<div class="fare-pass-card${owned ? ' active' : ''}">`
+      + `<div><div class="fare-pass-top"><b>${spec.name}</b><span class="fare-pass-tag">${statusTxt || spec.tag}</span></div>`
+      + `<div class="fare-pass-desc" style="margin-top:4px">${spec.desc}</div></div>`
+      + `<div class="fare-pass-foot"><span class="fare-pass-price">¥${spec.price}</span>`
+      + `<button type="button" class="fare-pass-btn" data-buy-pass="${spec.id}">${canBuy ? btnTxt : `余额差 ¥${(spec.price - wal.balance).toFixed(0)}`}</button></div>`
+      + `</div>`;
+  }).join('');
+}
+
+function renderFareWalletDetail() {
+  const box = $('fareWalletDetail');
+  if (!box || typeof loadFareWallet !== 'function') return;
+  const wal = loadFareWallet();
+  const active = typeof getActivePasses === 'function' ? getActivePasses(wal) : [];
+  const nowMs = Date.now();
+  const passesHtml = active.length
+    ? active.map(p => {
+        const detail = p.kind === 'count'
+          ? `剩余 ${p.remainingRides} 次`
+          : (p.kind === 'maglev_combo' ? (p.maglevUsed ? '磁浮已用 · 地铁无限次' : '含磁浮1次 + 地铁无限次') : `剩余 ${Math.max(1, Math.ceil((p.expiresAt - nowMs) / 3600000))} 小时`);
+        return `<div class="fare-log-row"><span>${p.name}</span><span class="amt pos">${detail}</span></div>`;
+      }).join('')
+    : '<div style="font-size:11px;color:#8fa6b5">暂无生效月票/日票/计次卡，可在「月票 / 计次卡」页签购买。</div>';
+  const ticketsHtml = (wal.tickets && wal.tickets.length)
+    ? wal.tickets.map(t => `<div class="fare-log-row"><span>${t.from} ⇄ ${t.to}（${(t.km || 0).toFixed(1)} km）</span><span class="amt pos">¥${t.price} · 待核销</span></div>`).join('')
+    : '<div style="font-size:11px;color:#8fa6b5">暂无单程票库存，可在「单程票 &amp; 查价」页签用驾驶工资购买。</div>';
+  const logHtml = (wal.incomeLog && wal.incomeLog.length)
+    ? wal.incomeLog.slice(0, 8).map(it => {
+        const pos = it.amount >= 0;
+        const amt = pos ? `+¥${Number(it.amount).toFixed(1)}` : `-¥${Math.abs(Number(it.amount)).toFixed(1)}`;
+        const sub = it.detail ? `（${it.detail}）` : '';
+        return `<div class="fare-log-row"><span>${it.label}${sub}</span><span class="amt ${pos ? 'pos' : 'neg'}">${amt}</span></div>`;
+      }).join('')
+    : '<div style="font-size:11px;color:#8fa6b5">完成一趟驾驶值乘或乘车出站后，流水将显示在这里。</div>';
+  box.innerHTML = `<div class="fare-wallet-sec"><h6>生效中的月票 / 日票 / 计次卡</h6>${passesHtml}</div>`
+    + `<div class="fare-wallet-sec"><h6>已购买单程票（${(wal.tickets || []).length} 张）</h6>${ticketsHtml}</div>`
+    + `<div class="fare-wallet-sec"><h6>最近收支与乘车流水（累计驾驶收入 ¥${(wal.totalEarned || 0).toFixed(1)} · 累计签到 ${wal.totalCheckIns || 0} 天）</h6>${logHtml}</div>`;
+}
+
+function syncFareTargetUi() {
+  const grp = $('fareTargetGroup');
+  if (grp) [...grp.children].forEach(b => b.classList.toggle('on', b.dataset.target === _farePickTarget));
+  if ($('fareFromField')) $('fareFromField').classList.toggle('active-target', _farePickTarget === 'from');
+  if ($('fareToField')) $('fareToField').classList.toggle('active-target', _farePickTarget === 'to');
+}
+
+function setFarePickTarget(target) {
+  _farePickTarget = target === 'from' ? 'from' : 'to';
+  syncFareTargetUi();
+  renderFareModalAll();
+}
+
+function pickFareStation(stationName, targetOverride) {
+  const name = String(stationName || '').trim();
+  if (!name) return;
+  const target = (targetOverride === 'from' || targetOverride === 'to') ? targetOverride : _farePickTarget;
+  _fareSuggestField = null;
+  if (target === 'from') {
+    if ($('fareFrom')) $('fareFrom').value = name;
+    _farePickTarget = 'to';
+  } else {
+    if ($('fareTo')) $('fareTo').value = name;
+    _farePickTarget = 'to';
+  }
+  renderFareModalAll();
+}
+
+function renderFareSuggestions(g) {
+  const box = $('fareSuggest');
+  if (!box) return;
+  if (!_fareSuggestField || typeof searchFareStations !== 'function') {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  const input = _fareSuggestField === 'from' ? $('fareFrom') : $('fareTo');
+  const q = input ? input.value.trim() : '';
+  const list = q ? searchFareStations(g, q, 14) : [];
+  if (!list.length || (list.length === 1 && list[0].name === q)) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = list.map(item => {
+    const badges = item.lines.slice(0, 4).map(l => {
+      const ink = typeof contrastInk === 'function' ? contrastInk(l.color) : '#08110a';
+      return `<span class="fare-sug-b" style="background:${l.color};color:${ink}">${l.badge}</span>`;
+    }).join('');
+    return `<button type="button" class="fare-sug-btn" data-station="${item.name}"><span>${item.name}</span><span class="fare-sug-badges">${badges}</span></button>`;
+  }).join('');
+  box.classList.remove('hidden');
+}
+
+function renderFareLinePicker(g, fromRaw, toRaw, wal) {
+  const lineBar = $('fareLineBar');
+  const grid = $('fareStationGrid');
+  if (!lineBar || !grid || !g) return;
+  const lines = Array.isArray(g.lineList) ? g.lineList : [...(g.lineMeta ? g.lineMeta.values() : [])];
+  if (!lines.length) return;
+  const fromCanon = typeof resolveFareStation === 'function' ? (resolveFareStation(g, fromRaw) || '') : fromRaw;
+  const toCanon = typeof resolveFareStation === 'function' ? (resolveFareStation(g, toRaw) || '') : toRaw;
+  if (!_farePickLine || !lines.some(l => l.name === _farePickLine)) {
+    const curRouteLine = (typeof G !== 'undefined' && typeof ROUTES !== 'undefined' && typeof LINES !== 'undefined' && ROUTES[G.routeIdx]) ? LINES[ROUTES[G.routeIdx].line] : null;
+    const curLineObj = (typeof line !== 'undefined' && line) || curRouteLine;
+    const curLineName = curLineObj && curLineObj.name ? curLineObj.name : '';
+    const fromFirst = fromCanon && g.stationLines && g.stationLines.get(fromCanon) && g.stationLines.get(fromCanon)[0];
+    if (curLineName && lines.some(l => l.name === curLineName)) _farePickLine = curLineName;
+    else if (fromFirst && lines.some(l => l.name === fromFirst)) _farePickLine = fromFirst;
+    else _farePickLine = lines[0].name;
+  }
+  const activeMeta = g.lineMeta.get(_farePickLine) || lines[0];
+  lineBar.innerHTML = lines.map(l => {
+    const on = l.name === activeMeta.name;
+    const ink = typeof contrastInk === 'function' ? contrastInk(l.color) : '#08110a';
+    const style = on ? `background:${l.color};color:${ink};border-color:transparent` : '';
+    const dotStyle = on ? `background:${ink}` : `background:${l.color}`;
+    return `<button type="button" class="fare-line-btn${on ? ' on' : ''}" data-line="${l.name}" style="${style}"><span class="dot" style="${dotStyle}"></span>${l.name}</button>`;
+  }).join('');
+
+  const anchor = _farePickTarget === 'to' ? fromCanon : toCanon;
+  const cacheKey = `${activeMeta.name}|${anchor}|${_farePickTarget}|${_fareUseCard ? 1 : 0}|${wal.month || ''}|${(wal.spent || 0).toFixed(2)}`;
+  if (_fareLinePriceCache.key !== cacheKey) {
+    const priceMap = new Map();
+    if (anchor) {
+      for (const st of activeMeta.stations) {
+        if (!st || !st.zh || priceMap.has(st.zh)) continue;
+        const r = _farePickTarget === 'to'
+          ? queryNetworkFare(g, anchor, st.zh, { useCard: _fareUseCard })
+          : queryNetworkFare(g, st.zh, anchor, { useCard: _fareUseCard });
+        if (r && r.ok) priceMap.set(st.zh, { fare: r.actualFare, km: r.totalKm });
+      }
+    }
+    _fareLinePriceCache = { key: cacheKey, map: priceMap };
+  }
+  const prices = _fareLinePriceCache.map;
+  grid.innerHTML = activeMeta.stations.map(st => {
+    const zh = st && st.zh;
+    if (!zh) return '';
+    const isFrom = zh === fromCanon;
+    const isTo = zh === toCanon;
+    const cls = ['fare-st-btn', isFrom ? 'from' : '', isTo ? 'to' : ''].filter(Boolean).join(' ');
+    const tagTxt = isFrom && isTo ? '同站' : isFrom ? '进' : isTo ? '出' : '';
+    const tagHtml = tagTxt ? `<span class="fare-st-tag">${tagTxt}</span>` : '';
+    const info = prices.get(zh);
+    const fareHtml = info ? `<span class="fare-st-fare">¥${info.fare}</span>` : '';
+    const tip = info ? `点击设为${_farePickTarget === 'from' ? '进站' : '出站'} · ¥${info.fare}（${info.km.toFixed(1)} km）` : `点击设为${_farePickTarget === 'from' ? '进站' : '出站'}`;
+    return `<button type="button" class="${cls}" data-station="${zh}" title="${tip}">${tagHtml}<span class="fare-st-name">${zh}</span>${fareHtml}</button>`;
+  }).join('');
+  if ($('farePickerMeta')) {
+    const actTxt = _farePickTarget === 'from' ? '正在选进站' : '正在选出站';
+    $('farePickerMeta').textContent = `${activeMeta.name}（${activeMeta.stations.length}站）· 全网 ${lines.length} 线 ${g.stations.length} 站 · ${actTxt}`;
+  }
+  const focusBtn = grid.querySelector(_farePickTarget === 'from' ? '.fare-st-btn.from' : '.fare-st-btn.to')
+    || grid.querySelector('.fare-st-btn.to, .fare-st-btn.from');
+  if (focusBtn) grid.scrollTop = Math.max(0, focusBtn.offsetTop - grid.offsetTop - 26);
+  syncFareTargetUi();
+}
+
+function renderFareModalAll() {
+  if (typeof queryNetworkFare !== 'function' || typeof getFareGraph !== 'function') return;
+  if (!_fareStationsPopulated) {
+    _fareStationsPopulated = true;
+    const g0 = getFareGraph();
+    const dl = $('fareStationList');
+    if (g0 && dl) dl.innerHTML = g0.stations.map(s => `<option value="${s}">`).join('');
+  }
+  refreshWalletUi();
+  const g = getFareGraph();
+  const from = $('fareFrom') ? $('fareFrom').value.trim() : '';
+  const to = $('fareTo') ? $('fareTo').value.trim() : '';
+  const resBox = $('fareResult');
+  const wal = loadFareWallet();
+  if ($('fareWalletTxt')) {
+    const left = Math.max(0, 90 - wal.spent).toFixed(1);
+    $('fareWalletTxt').textContent = wal.spent + 1e-6 >= 90
+      ? `当月累计 ¥${wal.spent.toFixed(1)}（已满90元 · 常规/市域享9折 · 已省 ¥${wal.saved.toFixed(1)}）`
+      : `当月累计 ¥${wal.spent.toFixed(1)} / ¥90.0（再乘 ¥${left} 即享9折）`;
+  }
+  renderFareSuggestions(g);
+  renderFareLinePicker(g, from, to, wal);
+  const res = queryNetworkFare(g, from, to, { useCard: _fareUseCard });
+  _fareLastRes = res && res.ok ? res : null;
+  if (resBox) {
+    if (!res || !res.ok) {
+      resBox.innerHTML = `<div style="color:#ff9f43;font-size:12px">${(res && res.reason) || '请输入或点选有效车站'}</div>`;
+    } else {
+      const discBadge = res.discounted
+        ? `<span style="font-size:11px;color:#3ddc97;margin-left:6px">9折优惠 · 原价 ¥${res.baseFare}</span>`
+        : '';
+      const legsHtml = res.legs.length
+        ? `<div class="fare-legs">${res.legs.map(lg => {
+            const ink = typeof contrastInk === 'function' ? contrastInk(lg.color) : '#08110a';
+            const sysNote = lg.system === 'maglev' ? '磁浮独立计价' : lg.system === 'suburban' ? `市域独立 ¥${lg.fare}` : `${lg.km} km`;
+            return `<div class="fare-leg"><b style="background:${lg.color};color:${ink}">${lg.badge}</b><span>${lg.from} → ${lg.to}（${lg.stops}站 · ${sysNote}）</span></div>`;
+          }).join('')}</div>`
+        : '<div class="fare-legs"><div class="fare-leg"><span>同站进出起步计费</span></div></div>';
+      resBox.innerHTML = `<div class="fare-price-row"><div><span class="fp-num">¥${res.actualFare}</span>${discBadge}</div><span class="fp-meta">${res.from} → ${res.to} · ${res.totalKm.toFixed(1)} km · 换乘 ${res.transfers} 次 · ${res.ruleTag}</span></div>${legsHtml}`;
+    }
+  }
+  const buyBtn = $('fareBuyTicketBtn');
+  const buyHint = $('fareBuyHint');
+  if (buyBtn && typeof calcSingleTicketPrice === 'function') {
+    const price = _fareLastRes ? calcSingleTicketPrice(_fareLastRes) : 0;
+    const maxDebt = typeof MAX_OVERDRAFT_LIMIT !== 'undefined' ? MAX_OVERDRAFT_LIMIT : 100;
+    const needOd = _fareLastRes && wal.balance + 1e-6 < price;
+    const overCap = needOd && (wal.balance - price < -maxDebt - 1e-6);
+    buyBtn.disabled = !_fareLastRes || price <= 0 || overCap;
+    if (!_fareLastRes) buyBtn.textContent = '请先输入或点选有效起讫站';
+    else if (overCap) buyBtn.textContent = `欠款达 ¥${maxDebt} 上限，无法赊账购票`;
+    else if (needOd) buyBtn.textContent = `免现赊账购单程票（¥${price} · 记负余额）`;
+    else buyBtn.textContent = `用余额购买此单程票（¥${price}）`;
+    if (buyHint) {
+      if (_fareLastRes && overCap) {
+        buyHint.textContent = `当前欠款 -¥${Math.abs(wal.balance).toFixed(1)}，累计上限 ¥${maxDebt} · 请先开车挣钱抵消`;
+      } else if (needOd) {
+        buyHint.textContent = `余额不足支持免现赊账出票（记负余额，上限 ¥${maxDebt}，开车挣钱自动抵消）`;
+      } else {
+        buyHint.textContent = `上车前须先购票，出站优先自动核销 · 当前余额 ¥${wal.balance.toFixed(1)}`;
+      }
+    }
+  }
+  renderFarePassGrid();
+  renderFareWalletDetail();
+}
+
+function setFareTab(tab) {
+  _fareTab = (tab === 'passes' || tab === 'wallet') ? tab : 'single';
+  const tabs = $('fareTabs');
+  if (tabs) [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.tab === _fareTab));
+  if ($('farePanelSingle')) $('farePanelSingle').classList.toggle('hidden', _fareTab !== 'single');
+  if ($('farePanelPasses')) $('farePanelPasses').classList.toggle('hidden', _fareTab !== 'passes');
+  if ($('farePanelWallet')) $('farePanelWallet').classList.toggle('hidden', _fareTab !== 'wallet');
+}
+
+function openFareModal(opts) {
+  const modal = $('fareModal');
+  if (!modal) return false;
+  const o = opts || {};
+  _fareSuggestField = null;
+  if (o.from && $('fareFrom')) $('fareFrom').value = o.from;
+  if (o.to && $('fareTo')) $('fareTo').value = o.to;
+  if (o.from && !o.to) _farePickTarget = 'to';
+  else if (o.to && !o.from) _farePickTarget = 'from';
+  const curRouteLine = (typeof G !== 'undefined' && typeof ROUTES !== 'undefined' && typeof LINES !== 'undefined' && ROUTES[G.routeIdx]) ? LINES[ROUTES[G.routeIdx].line] : null;
+  const curLineObj = (typeof line !== 'undefined' && line) || curRouteLine;
+  if (o.line) _farePickLine = o.line;
+  else if (curLineObj && curLineObj.name) _farePickLine = curLineObj.name;
+  if (o.tab) setFareTab(o.tab);
+  const nEl = $('fareGateNotice');
+  if (nEl) {
+    if (o.notice) { nEl.textContent = o.notice; nEl.classList.remove('hidden'); }
+    else { nEl.textContent = ''; nEl.classList.add('hidden'); }
+  }
+  renderFareModalAll();
+  modal.classList.remove('hidden');
+  return true;
+}
+
+function closeFareModal() {
+  const modal = $('fareModal');
+  if (!modal) return false;
+  modal.classList.add('hidden');
+  return true;
+}
+
+function handleDailyCheckIn() {
+  if (typeof claimDailyCheckIn !== 'function') return null;
+  const res = claimDailyCheckIn();
+  const fareModal = $('fareModal');
+  if (fareModal && !fareModal.classList.contains('hidden')) renderFareModalAll();
+  else refreshWalletUi();
+  if (res.ok) {
+    if (res.debtOffset > 0 && res.debtAfter > 0) {
+      toast(`签到成功 +¥${res.amount} · 已抵消欠款 ¥${res.debtOffset.toFixed(1)}（余欠 -¥${res.debtAfter.toFixed(1)} · 连签 ${res.streak} 天）`, 'good', 4200);
+    } else if (res.debtOffset > 0) {
+      toast(`签到成功 +¥${res.amount} · 已抵消全部欠款 ¥${res.debtOffset.toFixed(1)}，当前余额 ¥${res.balanceAfter.toFixed(1)}（连签 ${res.streak} 天）`, 'good', 4200);
+    } else {
+      toast(`签到成功 +¥${res.amount} · 当前余额 ¥${res.balanceAfter.toFixed(1)}（连签 ${res.streak} 天）`, 'good', 3600);
+    }
+  } else {
+    toast(`今日已签到（连签 ${res.streak} 天 · 累计 ${res.totalCheckIns} 天），明天再来领 ¥10`, 'info', 2800);
+  }
+  return res;
+}
+
+function initFareCenterUi() {
+  const fareBtn = $('fareQueryBtn');
+  const fareModal = $('fareModal');
+  if (typeof refreshWalletUi === 'function') refreshWalletUi();
+  if ($('dailyCheckInBtn')) $('dailyCheckInBtn').addEventListener('click', handleDailyCheckIn);
+  if ($('fareCheckInBtn')) $('fareCheckInBtn').addEventListener('click', handleDailyCheckIn);
+  if (!fareModal || typeof queryNetworkFare !== 'function' || typeof getFareGraph !== 'function') return;
+  if (fareBtn) fareBtn.addEventListener('click', () => openFareModal({ tab: 'single' }));
+  if ($('fareClose')) $('fareClose').addEventListener('click', closeFareModal);
+  fareModal.addEventListener('click', e => { if (e.target === fareModal) closeFareModal(); });
+  if ($('fareTabs')) $('fareTabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-tab]');
+    if (!b) return;
+    setFareTab(b.dataset.tab);
+    renderFareModalAll();
+  });
+  if ($('fareFrom')) {
+    $('fareFrom').addEventListener('focus', () => { _farePickTarget = 'from'; syncFareTargetUi(); });
+    $('fareFrom').addEventListener('input', () => { _farePickTarget = 'from'; _fareSuggestField = 'from'; renderFareModalAll(); });
+  }
+  if ($('fareTo')) {
+    $('fareTo').addEventListener('focus', () => { _farePickTarget = 'to'; syncFareTargetUi(); });
+    $('fareTo').addEventListener('input', () => { _farePickTarget = 'to'; _fareSuggestField = 'to'; renderFareModalAll(); });
+  }
+  if ($('fareFromClear')) $('fareFromClear').addEventListener('click', () => {
+    if ($('fareFrom')) { $('fareFrom').value = ''; $('fareFrom').focus(); }
+    _farePickTarget = 'from';
+    _fareSuggestField = null;
+    renderFareModalAll();
+  });
+  if ($('fareToClear')) $('fareToClear').addEventListener('click', () => {
+    if ($('fareTo')) { $('fareTo').value = ''; $('fareTo').focus(); }
+    _farePickTarget = 'to';
+    _fareSuggestField = null;
+    renderFareModalAll();
+  });
+  if ($('fareSuggest')) $('fareSuggest').addEventListener('click', e => {
+    const b = e.target.closest('button[data-station]');
+    if (!b) return;
+    pickFareStation(b.dataset.station, _fareSuggestField || _farePickTarget);
+  });
+  if ($('fareTargetGroup')) $('fareTargetGroup').addEventListener('click', e => {
+    const b = e.target.closest('button[data-target]');
+    if (b) setFarePickTarget(b.dataset.target);
+  });
+  if ($('fareLineBar')) $('fareLineBar').addEventListener('click', e => {
+    const b = e.target.closest('button[data-line]');
+    if (!b) return;
+    _farePickLine = b.dataset.line;
+    renderFareModalAll();
+  });
+  if ($('fareStationGrid')) $('fareStationGrid').addEventListener('click', e => {
+    const b = e.target.closest('button[data-station]');
+    if (b) pickFareStation(b.dataset.station, _farePickTarget);
+  });
+  if ($('fareSwap')) $('fareSwap').addEventListener('click', () => {
+    const f = $('fareFrom'), t = $('fareTo');
+    _fareSuggestField = null;
+    if (f && t) { const tmp = f.value; f.value = t.value; t.value = tmp; renderFareModalAll(); }
+  });
+  if ($('farePayGroup')) $('farePayGroup').addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    _fareUseCard = b.dataset.v !== 'ticket';
+    [...$('farePayGroup').children].forEach(x => x.classList.toggle('on', x === b));
+    renderFareModalAll();
+  });
+  if ($('fareBuyTicketBtn')) $('fareBuyTicketBtn').addEventListener('click', () => {
+    if (!_fareLastRes || typeof buySingleTicket !== 'function') { renderFareModalAll(); return; }
+    const res = buySingleTicket(_fareLastRes);
+    const nEl = $('fareGateNotice');
+    if (res.ok && nEl) { nEl.textContent = ''; nEl.classList.add('hidden'); }
+    renderFareModalAll();
+    if (res.ok) {
+      const balStr = res.wallet.balance < 0 ? `-¥${Math.abs(res.wallet.balance).toFixed(1)}` : `¥${res.wallet.balance.toFixed(1)}`;
+      if (res.overdraftUsed) {
+        toast(`已免现赊账出票：${res.ticket.from}→${res.ticket.to}（¥${res.price}）· 钱包负余额 ${balStr}（上限¥100，开车挣钱可抵消）`, 'warn', 4400);
+      } else {
+        toast(`已购单程票：${res.ticket.from}→${res.ticket.to}（¥${res.price}）· 余额 ${balStr}`, 'good', 3400);
+      }
+    } else toast(res.reason || '购买失败', 'warn', 3800);
+  });
+  if ($('farePassGrid')) $('farePassGrid').addEventListener('click', e => {
+    const b = e.target.closest('button[data-buy-pass]');
+    if (!b || typeof buyTransitPass !== 'function') return;
+    const res = buyTransitPass(b.dataset.buyPass);
+    renderFareModalAll();
+    if (res.ok) {
+      toast(`${res.extended ? '已续期' : '已开通'} ${res.pass.name}（¥${res.price}）· 余额 ¥${res.wallet.balance.toFixed(1)}`, 'good', 3600);
+    } else {
+      toast(res.reason || '余额不足，请先开车值乘挣取薪酬', 'warn', 3800);
+    }
+  });
+  if ($('fareChargeBtn')) $('fareChargeBtn').addEventListener('click', () => {
+    if (!_fareLastRes) { renderFareModalAll(); return; }
+    const wal = recordFareTrip(_fareLastRes);
+    renderFareModalAll();
+    toast(`已模拟记账 ¥${_fareLastRes.actualFare} · 当月累计 ¥${wal.spent.toFixed(1)}`, 'good', 2600);
+  });
+  if ($('fareResetBtn')) $('fareResetBtn').addEventListener('click', () => {
+    resetFareWallet(undefined, { keepEconomy: true });
+    renderFareModalAll();
+    toast('已清空当月累计乘车金额（余额与票卡已保留）', 'info', 2200);
   });
 }
 
@@ -695,23 +1543,38 @@ function bindTransferPanelUI() {
 }
 
 /* ---------------------------------------------------------------- 启动 */
+function dismissBootSplash() {
+  const splash = $('bootSplash');
+  if (!splash) return;
+  splash.classList.add('hidden');
+  if (splash.parentNode) splash.parentNode.removeChild(splash);
+}
+
 function boot() {
   const canvas = $('scene');
-  // WebGL 检测
+  // WebGL 检测；复用探针选择软件后端的抗锯齿兼容策略。
+  let capabilityContext = null;
   try {
     const test = document.createElement('canvas');
-    if (!(test.getContext('webgl2') || test.getContext('webgl'))) throw new Error('no webgl');
+    test.dataset.metroGlRole = 'capability-probe';
+    const probeAttributes = { powerPreference: 'high-performance' };
+    capabilityContext = test.getContext('webgl2', probeAttributes) || test.getContext('webgl', probeAttributes)
+      || test.getContext('webgl2') || test.getContext('webgl');
+    if (!capabilityContext) throw new Error('no webgl');
   } catch (e) {
-    document.body.innerHTML = '<div style="color:#fff;font:14px system-ui;padding:40px;line-height:2">当前浏览器未启用 WebGL，无法运行本模拟器。<br>请使用最新版 Chrome / Edge，并在设置中开启硬件加速。</div>';
+    dismissBootSplash();
+    document.body.innerHTML = '<div style="color:#fff;font:14px system-ui;padding:40px;line-height:2">当前浏览器或客户端未启用 WebGL，无法运行本模拟器。<br>请升级客户端、在设置中开启硬件加速，或稍后重试。</div>';
     return;
   }
-  initRenderer();
+  try { initRenderer(capabilityContext); }
+  finally { releaseWebGLProbe(capabilityContext); capabilityContext = null; }
   G.quality = 'high';
   G.mode = 'menu';
   line = LINES[ROUTES[0].line];
   /* 设置持久化：在 bindMenu 之前应用，按钮选中态才能对齐已存设置。
      G.quality 不能只硬编码 'high'——低画质用户重开页面会被改回去。 */
   const saved = (typeof applySettings === 'function') ? applySettings() : null;
+  if (typeof syncViewportClasses === 'function') syncViewportClasses();
   theme = THEMES[G.tod];
   initMaterials(renderer, theme);
   renderRouteCards();
@@ -729,13 +1592,29 @@ function boot() {
   }
   selectRoute(0);
   loop();
+  dismissBootSplash();
 }
 
 try { boot(); } catch (e) {
   console.error(e);
+  dismissBootSplash();
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;inset:0;background:#05080a;color:#dbe6ed;font:13px/1.9 system-ui;padding:48px;z-index:999';
-  el.innerHTML = '<b style="font-size:16px">启动失败</b><br>' + (e && e.message ? e.message : e) + '<br><br>请确认网络可访问 cdn.jsdelivr.net（Three.js 由此加载）。';
+  const title = document.createElement('b');
+  title.style.fontSize = '16px';
+  title.textContent = '启动失败';
+  const msg = document.createElement('div');
+  msg.style.marginTop = '10px';
+  msg.textContent = String(e && e.message ? e.message : e);
+  const tip = document.createElement('div');
+  tip.style.cssText = 'margin-top:12px;color:#8fa2ae';
+  tip.textContent = '请刷新页面或重新打开小程序重试。';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = '重新加载';
+  btn.style.cssText = 'margin-top:18px;padding:9px 18px;border:0;border-radius:8px;background:#8CC63F;color:#0a1206;font:700 13px system-ui;cursor:pointer';
+  btn.addEventListener('click', () => { if (typeof location !== 'undefined' && location.reload) location.reload(); });
+  el.append(title, msg, tip, btn);
   document.body.appendChild(el);
 }
 
@@ -749,15 +1628,47 @@ window.__sim = {
   get duty() { return STORE.duty; },
   get sandbox() { return STORE.sandbox; },
   get path() { return path; }, get train() { return train; }, get stationObjs() { return stationObjs; },
+  get tunnelLights() { return tunnelLights; },
+  computeTunnelLightPlan,
+  updateGame,
   get renderer() { return renderer; }, get scene() { return scene; }, get hero() { return hero; },
   get composer() { return composer; }, get bloomPass() { return bloomPass; },
   get line() { return line; }, get routeDef() { return routeDef; }, get camera() { return camera; },
   get aiTrains() { return aiTrains; },
   get audio() { return AUDIO; },
+  l16AudioStatus: () => typeof l16AudioGetStatus === 'function' ? l16AudioGetStatus(AUDIO) : null,
   get routes() { return ROUTES; },
   get lines() { return LINES; },
-  showTransferPanel, clampWalk,
+  shmetro: {
+    get data() { return SHMETRO_DATA; },
+    getStatus: shmetroCacheStatus, assemble: shmetroAssemble, release: shmetroRelease,
+    clearCache: clearShmetroCache, sharedResources: shmetroSharedResources,
+    setDynamicFace: shmetroSetDynamicFace, resolveStationAssets, resolveP2StationAssets,
+    createLibrary: () => createShmetroAssetLibrary(SHMETRO_DATA, THREE),
+    getOptions: getShmetroP2Options, setOptions: setShmetroP2Options,
+    inspect: station => inspectShmetroStation(typeof station === 'number' ? stationObjs[station] : station || stationObjs[G.targetIdx] || stationObjs[0]),
+    p3: {
+      getOptions: getShmetroP3Options, setOptions: setShmetroP3Options,
+      resolve: (input, options) => resolveP3StationAssets(input, options || getShmetroP3Options()),
+      inspect: station => inspectShmetroFacilities(typeof station === 'number' ? stationObjs[station] : station || stationObjs[G.targetIdx] || stationObjs[0])
+    },
+    p4: {
+      getOptions: getShmetroP4Options, setOptions: setShmetroP4Options,
+      fullLayout: input => shmetroP4FullLayout(input, SHMETRO_DATA),
+      topFaceSpan: shmetroP4TopFaceSpan, endVariant: shmetroP4EndVariant,
+      displayContent: shmetroP4DisplayContent, sourceRmgSpec: SHMETRO_P4_SOURCE_RMG_SPEC,
+      resolve: (input, options) => resolveP4StationAssets(input, options || getShmetroP4Options()),
+      setLocked: (station, locked, reason) => setShmetroP4DoorLock(typeof station === 'number' ? stationObjs[station] : station || stationObjs[G.targetIdx] || stationObjs[0], locked, reason),
+      inspect: station => inspectShmetroP4Doors(typeof station === 'number' ? stationObjs[station] : station || stationObjs[G.targetIdx] || stationObjs[0])
+    }
+  },
+  showTransferPanel, clampWalk, walkNearestTvm, walkLevelAt, walkPlatformSpawnLocal,
   walkInteractE, alightPassengerTrain, enterTrainCar, takeOverTrain, findOpenTrainsAtStation,
+  concourse: {
+    evaluateConcourseZone: (...args) => typeof evaluateConcourseZone === 'function' ? evaluateConcourseZone(...args) : null,
+    evaluateGateCrossing: (...args) => typeof evaluateGateCrossing === 'function' ? evaluateGateCrossing(...args) : null,
+    stepRampMovement: (...args) => typeof stepRampMovement === 'function' ? stepRampMovement(...args) : null
+  },
   get signals() { return signals; },
   get IX() { return IX; },
   get interlockTable() { return IX.table || null; },
@@ -801,8 +1712,23 @@ window.__sim = {
     train.update(G.s, G.v, 0); updateCamera(0, true); updateHUD(true); return { s: G.s, v: G.v, state: G.stopState, target: G.targetIdx, doors: G.doorT };
   },
   setLever(v) { setManualLever(v); },
-  setTouchMode, maybeShowOnboard, onboardNext, onboardFinish,
+  setTouchMode, maybeShowOnboard, onboardNext, onboardFinish, togglePause, toast,
+  get isMobileGpu() { return typeof IS_MOBILE_GPU !== 'undefined' ? !!IS_MOBILE_GPU : false; },
+  get startupRecovery() { return STARTUP_RECOVERY.snapshot(); },
+  usePostComposer: () => typeof usePostComposer === 'function' ? usePostComposer() : false,
+  get touchWalkStick() { return touchWalkStick; },
+  requestLandscapeToggle: () => typeof requestLandscapeToggle === 'function' ? requestLandscapeToggle() : Promise.resolve(false),
   openDoors, closeDoors, finishService, clearFault, releaseEB, triggerEB, toggleATO, syncCabDisplay,
+  setTimeScale, cycleTimeScale,
+  fare: (typeof calcMetroFare === 'function')
+    ? {
+        DEFAULT_START_BALANCE, MAX_OVERDRAFT_LIMIT, DAILY_CHECKIN_REWARD, PASS_CATALOG, calcMetroFare, calcSuburbanFare, calcMaglevFare, applyMonthlyDiscount,
+        getFareGraph, resolveFareStation, searchFareStations, queryNetworkFare, calcRouteFullFare, fareDayKey, loadFareWallet, saveFareWallet, recordFareTrip,
+        resetFareWallet, mergeImportedFareWallet, calcDriverEarnings, creditDriverPay, getDailyCheckInStatus, claimDailyCheckIn, calcSingleTicketPrice,
+        buySingleTicket, buyTransitPass, getActivePasses, lineMinBoardingFare, canBoardTrainWithTicket,
+        findMatchingTicket, settlePassengerTrip, formatFareSummary, openFareModal, closeFareModal, refreshWalletUi
+      }
+    : null,
   setControlMode, authorizeReverseSpot, toggleSignalMode,
   triggerFaultCase, stepFaultAction, handleCabControlClick, handleTcmsCanvasClick, setTcmsTab,
   toggleDoorBypassCover, toggleDoorBypass, togglePantograph, closeHscb, callDispatcherRadio, confirmCabDispatch,
@@ -818,8 +1744,9 @@ window.__sim = {
     return { mode: G.mode, s: G.s, tb: G.turnback };
   },
   getKeys() { return { ...keys }; },
-  /* 存档与设置：暴露给自动化测试，也方便在控制台里手动导出 */
-  exportSave, importSave, loadCareer, careerByLine,
+  /* 存档与设置：暴露给自动化测试与小程序宿主云/本地同步桥 */
+  exportSave, importSave, buildCompactSavePayload, applyExternalSaveSnapshot,
+  openSaveCodeModal, closeSaveCodeModal, loadCareer, careerByLine,
   loadSettings, saveSettings, applySettings,
   get gamepad() { return G.gamepad; },
   get fps() { return G.fps || 0; },
@@ -832,10 +1759,11 @@ window.__sim = {
   get playerService() { return G.activeService || (path && path.playerService) || null; },
   /* 运营日（P2）：调试与回归入口 */
   get session() { return G.session; },
+  sessionStorageKey: SESSION_KEY,
   sessionStart, sessionSave, sessionResume, sessionResumePrompt, sessionTick,
   sessionNextLeg, sessionFinishEarly, sessionCommitLeg, sessionShowFinal,
   sessionReadSave, sessionClearSave, buildSessionPlan, scoreSession,
-  buildService, beginDriving,
+  ensureRouteData: ensureRouteDataLoaded, buildService, beginDriving,
   get renderScale() { return G.renderScale == null ? 1 : G.renderScale; },
   get autoDRS() { return G.autoDRS !== false; },
   pollGamepad(dt) { if (window.__pollGamepad) window.__pollGamepad(dt); },

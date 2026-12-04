@@ -112,6 +112,10 @@ const { PAGE_URL, CHROME, launchArgs } = require('./testenv');
         'Riding player stock to terminal commits leg and opens intermission',
         { mode: G.mode, phase: G.session.phase, logLen: G.session.log.length });
 
+      const cfTerminal = { err: G.stopErr, atpViol: G.atpViol, ebCount: G.ebCount };
+      expect(cfTerminal.atpViol === 0 && cfTerminal.ebCount === 0,
+        'Maglev ATO reaches terminal without relying on ATP intervention', cfTerminal);
+
       // 测试站台点击主动「结束运营日」
       await S.sessionNextLeg();
       key('KeyF');
@@ -120,7 +124,7 @@ const { PAGE_URL, CHROME, launchArgs } = require('./testenv');
       expect(G.mode === 'results' && G.session.phase === 'done' && !document.getElementById('results').classList.contains('hidden'),
         'Clicking wbEndSession cleanly settles and opens results modal');
       S.sessionClearSave();
-      return { ok: true, cfStops: S.path.stations.length };
+      return { ok: true, cfStops: S.path.stations.length, cfTerminal };
     });
     console.error('STEP1_OK', JSON.stringify(step1));
 
@@ -145,6 +149,7 @@ const { PAGE_URL, CHROME, launchArgs } = require('./testenv');
       };
 
       // 2) 加载 1 号线（3 屏司机台 + 隧道 + 站台）测：三屏非黑、动态客流、门控警示、满座防穿模、乘梯模拟时钟、ATO封顶
+      if (S.fare && S.fare.resetFareWallet) S.fare.resetFareWallet();
       G.playMode = 'single';
       G.session = null;
       const l1Idx = S.routes.findIndex(r => r.id === 'full1');
@@ -216,10 +221,20 @@ const { PAGE_URL, CHROME, launchArgs } = require('./testenv');
         // 模拟满座车厢禁止强行穿模就座
         const carObj = ai.train.cars[G.walk.inTrain.carIdx];
         const savedSpots = carObj.seatSpots.slice();
+        const savedPassengerCount = { ...carObj.passengerCount };
+        const savedOperationalPassengerCount = carObj.operationalPassengerCount && { ...carObj.operationalPassengerCount };
         carObj.seatSpots = [];
+        // Exercise both occupancy sources explicitly: visible sample meshes can
+        // intentionally be absent on the original RTM shell, while physical
+        // logical passenger loads still retain their seated count.
+        carObj.passengerCount.seated = 0;
+        if (carObj.operationalPassengerCount) carObj.operationalPassengerCount.seated = Math.max(1, carObj.operationalPassengerCount.seated);
+        else carObj.passengerCount.seated = 1;
         expect(!S.walkInteractE() && !G.walk.inTrain.seated,
-          'Full car refuses seat clip fallback when seatSpots is empty and seated > 0');
+          'Full car refuses seat clip fallback from logical occupancy when seatSpots is empty');
         carObj.seatSpots = savedSpots;
+        carObj.passengerCount = savedPassengerCount;
+        if (savedOperationalPassengerCount) carObj.operationalPassengerCount = savedOperationalPassengerCount;
 
         // 接管该 AI 车，检查接管瞬间三屏 CabDisplay 立即刷新不黑屏
         expect(S.takeOverTrain(ai), 'Take over AI train');

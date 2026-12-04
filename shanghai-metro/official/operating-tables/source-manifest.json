@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "receivedOn": "2026-11-30",
+  "source": "用户提供的21张线路运营表；图内未注明统一生效日期，不宣称为实时运营公告。",
+  "speedSource": "用户明确给出的最高时速；磁浮运营表另列日常运营300 km/h。",
+  "items": [
+    {
+      "lineNo": "1",
+      "file": "raw/1-flt.png",
+      "sha256": "20a1f624b31989928467a275948fa1f009ce98ad167abaa8a14e80874d1c6ee7",
+      "bytes": 191695,
+      "vmax": 80,
+      "name": "1号线"
+    },
+    {
+      "lineNo": "2",
+      "file": "raw/2-flt.png",
+      "sha256": "351c98e6789f87af49b8ac8ee5a9958882ac6fe2c4d126354e47e2684b123b55",
+      "bytes": 585170,
+      "vmax": 80,
+      "name": "2号线"
+    },
+    {
+      "lineNo": "3",
+      "file": "raw/3-flt.png",
+      "sha256": "b28f811132c9063c78955603745f8eb2e021a5980d64e9f1464239fb94e06812",
+      "bytes": 319282,
+      "vmax": 80,
+      "name": "3号线"
+    },
+    {
+      "lineNo": "4",
+      "file": "raw/4-flt.png",
+      "sha256": "022e980b9c5a109404743ddf66a389fd6f91fe2fdb1226f3ed4b53869c05d920",
+      "bytes": 185643,
+      "vmax": 80,
+      "name": "4号线"
+    },
+    {
+      "lineNo": "5",
+      "file": "raw/5-flt.png",
+      "sha256": "7d140b516c20d83397995dd67b338d12359a10bb0a1bfe23130b376f0d5dd415",
+      "bytes": 368270,
+      "vmax": 80,
+      "name": "5号线"
+    },
+    {
+      "lineNo": "6",
+      "file": "raw/6-flt.png",
+      "sha256": "6a639e59ad9b390d2f63e4e22f713161415fb4e511937f49a7883624eb40b094",
+      "bytes": 419762,
+      "vmax": 80,
+      "name": "6号线"
+    },
+    {
+      "lineNo": "7",
+      "file": "raw/7-flt.png",
+      "sha256": "39bef1e10994c3dd7811bbd2e5f576bd111039a9a54d527a1c63c16a74c28657",
+      "bytes": 741807,
+      "vmax": 80,
+      "name": "7号线"
+    },
+    {
+      "lineNo": "8",
+      "file": "raw/8-flt.png",
+      "sha256": "3c154e0e96c3d413f157f0b16012641e808ef9311d72e12bb15af53c48bcb379",
+      "bytes": 195986,
+      "vmax": 80,
+      "name": "8号线"
+    },
+    {
+      "lineNo": "9",
+      "file": "raw/9-flt.png",
+      "sha256": "f955bb92d1c3fd86bc6278bd7ac5288c97bf11e2476367726c4e0c3f43ebdf10",
+      "bytes": 693789,
+      "vmax": 80,
+      "name": "9号线"
+    },
+    {
+      "lineNo": "10",
+      "file": "raw/10-flt.png",
+      "sha256": "e5cb08d612575dda583e9fb43dcb5121e7163eda68c8df60b237106767c29c0f",
+      "bytes": 1058975,
+      "vmax": 80,
+      "name": "10号线"
+    },
+    {
+      "lineNo": "11",
+      "file": "raw/11-flt.png",
+      "sha256": "23f905ca57b3009cf38d5203ea3d3100b9626a0c0e587170e39130f67561d429",
+      "bytes": 776182,
+      "vmax": 100,
+      "name": "11号线"
+    },
+    {
+      "lineNo": "12",
+      "file": "raw/12-flt.png",
+      "sha256": "9e86747a610c761e07c508c3e098d031a0de472b5d42cf5b6b866078a7cb8c42",
+      "bytes": 569101,
+      "vmax": 80,
+      "name": "12号线"
+    },
+    {
+      "lineNo": "13",
+      "file": "raw/13-flt.png",
+      "sha256": "7dab9ddf94b8d5e2fbc00a4288db154c1d0422360ad0dc3eff71ed526ac16ebf",
+      "bytes": 539064,
+      "vmax": 80,
+      "name": "13号线"
+    },
+    {
+      "lineNo": "14",
+      "file": "raw/14-flt.png",
+      "sha256": "0a0864e21697b28def086e1ea64bb595da7997caaed11276c96ce586948666a5",
+      "bytes": 421283,
+      "vmax": 80,
+      "name": "14号线"
+    },
+    {
+      "lineNo": "15",
+      "file": "raw/15-flt.png",
+      "sha256": "7571cfe8b98ff7a3503473efd6f12934ea45b623cdba42e0437a94cb809366b7",
+      "bytes": 368454,
+      "vmax": 80,
+      "name": "15号线"
+    },
+    {
+      "lineNo": "16",
+      "file": "raw/16-flt.png",
+      "sha256": "ec08fe66e2364534ee244a6100a9f52fc464dc381fcdb920e1ab23211d8a7fef",
+      "bytes": 381328,
+      "vmax": 120,
+      "name": "16号线"
+    },
+    {
+      "lineNo": "17",
+      "file": "raw/17-flt.png",
+      "sha256": "8a58b44f9bbb918c52e8a9f621286597f5c1c6d33e0be32356de1abfd5ebe505",
+      "bytes": 216214,
+      "vmax": 100,
+      "name": "17号线"
+    },
+    {
+      "lineNo": "18",
+      "file": "raw/18-flt.png",
+      "sha256": "85f0ed931be99e22bd8910a3985ee109211ecbdbc0a0874602bd5062ae3fe4b9",
+      "bytes": 392809,
+      "vmax": 80,
+      "name": "18号线"
+    },
+    {
+      "lineNo": "41",
+      "file": "raw/pjxian.jpg",
+      "sha256": "be3b46b7176e9dbdab55392319bd1f03f0cb4fff19771b0b19523408a68a34f1",
+      "bytes": 160133,
+      "vmax": 80,
+      "name": "浦江线"
+    },
+    {
+      "lineNo": "51",
+      "file": "raw/51-flt.png",
+      "sha256": "459d63e733376333738df5079d7ef4a6e299760e86db49de9975778ae089f995",
+      "bytes": 132143,
+      "vmax": 160,
+      "name": "机场联络线"
+    },
+    {
+      "lineNo": "CF",
+      "file": "raw/cf-flt.png",
+      "sha256": "6f82ac6653637201870b2bd14dc437eabb9774dfb5ef5887301882d4000852e9",
+      "bytes": 175880,
+      "vmax": 431,
+      "name": "磁浮线"
+    }
+  ]
+}

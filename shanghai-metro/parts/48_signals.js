@@ -4,10 +4,14 @@
    —— 后备固定闭塞下全线点亮三显示红/黄/绿，按计轴区段占用/出清自动演进
    ===================================================================== */
 const SIG_SPACING = 330;
-const SIG_CHUNK = 16;
+const SIG_CHUNK = 6;
 const SIG_RED = 0, SIG_YELLOW = 1, SIG_GREEN = 2;
-const SIG_LAMP_Y = [0.42, 0, -0.42];        // 上（绿/CBTC蓝） / 中（黄） / 下（红）
+const SIG_LAMP_Y = [0.33, 0, -0.33];        // 上（绿/CBTC蓝） / 中（黄） / 下（红）
 const SIG_LAMP_OF = { 0: 2, 1: 1, 2: 0 };   // 状态 → 灯位
+const SIG_BOX_W = 0.38;
+const SIG_BOX_H = 1.12;
+const SIG_BOX_D = 0.22;
+const SIG_BOX_Y = 2.42;
 
 let signals = [];            // { s, dir, state, dispKey, pos, up, fwd, lampIm, ci }
 let sigLampMeshes = null;    // 所有分段信号灯 InstancedMesh（每段单批 + instanceColor）
@@ -17,13 +21,67 @@ let _sigColorCache = null;
 function sigColors() {
   if (_sigColorCache || typeof THREE === 'undefined') return _sigColorCache;
   _sigColorCache = {
-    off: new THREE.Color(0x181c20),
+    off: new THREE.Color(0x1b2025),
     green: new THREE.Color(0.06, 1.55, 0.42),
     yellow: new THREE.Color(1.75, 0.92, 0.06),
     red: new THREE.Color(1.95, 0.06, 0.05),
-    cbtc: new THREE.Color(0.10, 0.58, 1.48)
+    cbtc: new THREE.Color(0.08, 0.62, 1.65)
   };
   return _sigColorCache;
+}
+
+/* 计算单架信号机的横向安装位置与支架方式（圆洞贴壁横臂 / 箱涵或明线立柱 / 侧式站台避让内侧立柱） */
+function signalPlacementFor(route, s, dir) {
+  const ctx = typeof tunnelContextAt === 'function'
+    ? tunnelContextAt(route, s)
+    : {
+        kind: 'atgrade',
+        spec: { boreR: 3.55, boreCy: 2.48, boxHalfW: 9.65, floorY: -0.298, sigOffTunnel: 3.05, sigOffOpen: 2.08 }
+      };
+  const sp = ctx.spec;
+  const side = dir > 0 ? -1 : 1; // 行车方向右侧为 side * f.right
+  if (ctx.kind === 'station_outer') {
+    // 侧式/双岛站台外侧有屏蔽门与站台板，改置于双线中央侧立柱（距本线中心 2.38 m，不侵入站台与限界）
+    const innerOff = 2.38;
+    return {
+      kind: ctx.kind,
+      mount: 'pole',
+      lat: side * (TRACK_LAT - innerOff),
+      boxY: SIG_BOX_Y,
+      poleBaseY: sp.floorY,
+      bracketLen: 0,
+      bracketMidLat: 0
+    };
+  }
+  const inTunnel = ctx.kind === 'bore' || ctx.kind === 'box';
+  const off = (inTunnel || ctx.kind === 'station_island') ? sp.sigOffTunnel : sp.sigOffOpen;
+  const lat = side * (TRACK_LAT + off);
+  if (ctx.kind === 'bore') {
+    const dy = SIG_BOX_Y - sp.boreCy;
+    const wallX = Math.sqrt(Math.max(0.01, sp.boreR * sp.boreR - dy * dy));
+    const innerAttach = off + SIG_BOX_W * 0.5 - 0.02;
+    const outerAttach = wallX + 0.10;
+    const bracketLen = Math.max(0.22, outerAttach - innerAttach);
+    const bracketMidLat = side * (TRACK_LAT + (innerAttach + outerAttach) * 0.5);
+    return {
+      kind: ctx.kind,
+      mount: 'wall_bracket',
+      lat,
+      boxY: SIG_BOX_Y,
+      poleBaseY: sp.floorY,
+      bracketLen,
+      bracketMidLat
+    };
+  }
+  return {
+    kind: ctx.kind,
+    mount: 'pole',
+    lat,
+    boxY: SIG_BOX_Y,
+    poleBaseY: ctx.kind === 'elevated' ? -0.34 : sp.floorY,
+    bracketLen: 0,
+    bracketMidLat: 0
+  };
 }
 
 function buildSignals(route, group) {
@@ -36,10 +94,11 @@ function buildSignals(route, group) {
   const n = list.length;
   if (!n) return;
 
-  const poleGeo = new THREE.CylinderGeometry(0.075, 0.095, 2.55, 6);
-  const boxGeo = new THREE.BoxGeometry(0.52, 1.42, 0.24);
-  const lampGeo = new THREE.SphereGeometry(0.155, 6, 4);
-  const boxMat = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.82, metalness: 0.28 });
+  // 单位立方体支架：圆洞内横向伸臂固定于盾构右侧管片壁，箱涵/站台/明线内垂直立柱稳固落地（单批 InstancedMesh 零额外 Draw Call）
+  const poleGeo = new THREE.BoxGeometry(1, 1, 1);
+  const boxGeo = new THREE.BoxGeometry(SIG_BOX_W, SIG_BOX_H, SIG_BOX_D);
+  const lampGeo = new THREE.SphereGeometry(0.115, 8, 6);
+  const boxMat = new THREE.MeshStandardMaterial({ color: 0x20262c, roughness: 0.72, metalness: 0.34 });
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const cols = sigColors();
 
@@ -60,27 +119,39 @@ function buildSignals(route, group) {
 
     slice.forEach((item, k) => {
       const f = route.frameAt(item.s);
-      const lat = item.dir > 0 ? -(TRACK_LAT + 1.55) : (TRACK_LAT + 1.55);
-      const base = f.pos.clone().addScaledVector(f.right, lat);
+      const pl = signalPlacementFor(route, item.s, item.dir);
+      const base = f.pos.clone().addScaledVector(f.right, pl.lat);
       const fwd = item.dir > 0 ? f.tan.clone().negate() : f.tan.clone();   // 朝向来车
-      q.setFromRotationMatrix(m.makeBasis(f.right, f.up, fwd));
+      const rightBasis = item.dir > 0 ? f.right.clone().negate() : f.right.clone();
+      q.setFromRotationMatrix(m.makeBasis(rightBasis, f.up, fwd));
 
-      // 立柱
-      d.position.copy(base).addScaledVector(f.up, 1.27);
-      d.quaternion.copy(q); d.scale.set(1, 1, 1);
+      // 支架：盾构圆洞为短紧凑水平壁挂悬臂（直锚右侧管片壁，绝不斜插地面暗缝），其余为垂直立柱
+      if (pl.mount === 'wall_bracket') {
+        d.position.copy(f.pos).addScaledVector(f.right, pl.bracketMidLat).addScaledVector(f.up, pl.boxY);
+        d.quaternion.setFromRotationMatrix(m.makeBasis(f.right, f.up, f.tan));
+        d.scale.set(pl.bracketLen, 0.12, 0.14);
+      } else {
+        const mastTop = pl.boxY - SIG_BOX_H * 0.5 + 0.08;
+        const mastH = Math.max(1.2, mastTop - pl.poleBaseY);
+        d.position.copy(base).addScaledVector(f.up, pl.poleBaseY + mastH * 0.5);
+        d.quaternion.copy(q);
+        d.scale.set(0.11, mastH, 0.11);
+      }
       d.updateMatrix();
       poles.setMatrixAt(k, d.matrix);
 
-      // 灯箱
-      d.position.copy(base).addScaledVector(f.up, 2.62);
+      // 紧凑型三显示 LED 灯箱
+      d.position.copy(base).addScaledVector(f.up, pl.boxY);
+      d.quaternion.copy(q);
+      d.scale.set(1, 1, 1);
       d.updateMatrix();
       boxes.setMatrixAt(k, d.matrix);
 
       // 三位固定实体灯罩，靠 instanceColor 切换熄灭深灰与点亮 HDR
       for (let c = 0; c < 3; c++) {
         d.position.copy(base)
-          .addScaledVector(f.up, 2.62 + SIG_LAMP_Y[c])
-          .addScaledVector(fwd, 0.17);
+          .addScaledVector(f.up, pl.boxY + SIG_LAMP_Y[c])
+          .addScaledVector(fwd, SIG_BOX_D * 0.5 - 0.025);
         d.scale.set(1, 1, 1);
         d.updateMatrix();
         const instIdx = k * 3 + c;
@@ -91,6 +162,7 @@ function buildSignals(route, group) {
       signals.push({
         s: item.s, dir: item.dir, state: -1, dispKey: '',
         pos: base.clone(), up: f.up.clone(), fwd: fwd.clone(), q: q.clone(),
+        mount: pl.mount, lat: pl.lat,
         lampIm, ci: k
       });
     });

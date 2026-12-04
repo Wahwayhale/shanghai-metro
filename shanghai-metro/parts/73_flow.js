@@ -5,8 +5,10 @@
 /* ---------------------------------------------------------------- 开始 / 重置 */
 function resetService() {
   if (typeof AUDIO !== 'undefined' && AUDIO.stopPA) AUDIO.stopPA();
+  if (typeof AUDIO !== 'undefined' && typeof l16AudioStop === 'function') l16AudioStop(AUDIO);
   const st = path.stations;
   if (path.stockStarted) {
+    if (train.line && train.line.model === 'L16') { l16DisposeDisplays(train); l16DisposeDestination(train); }
     train.group.removeFromParent();
     disposeSceneResources(train.group, sharedRenderRoots());
     for (const ai of aiTrains) ai.dispose(ai.train.group.parent);
@@ -21,13 +23,17 @@ function resetService() {
   G.depFromS = G.s;
   G.v = 0; G.lever = 0; G.notch = 0; G.eb = false;
   G.drive = null; G._driveResponse = null; G._drivePrevA = 0; G._driveComfort = null;
-  G.doorsOpen = true; G.doorT = 1;
+  G.doorsOpen = true; G.doorT = 1; G._doorOpenClock = path.startSec - 30;
   G.clock = path.startSec - 30;
+  G.timeScale = 1;
+  G.fareTrip = null;
+  if (typeof setTimeScale === 'function') setTimeScale(1, true);
   if (typeof refreshTrainPassengerLoads === 'function') refreshTrainPassengerLoads(false);
   G.targetIdx = 0;
   G.stopState = 'dwell';
   G.stopErr = 0; G.stopScore = 0;
   G.results = []; G.penalties = 0; G.atpViol = 0; G.ebCount = 0;
+  G.dutyPaid = false; G.lastDutyPay = null;
   G.energy = 0; G.energyTraction = 0; G.regen = 0; G.regenOn = false;
   G.atoTime = 0; G.driveTime = 0;
   G.runSeed = (G.singleSeed != null)
@@ -93,6 +99,7 @@ function beginDriving() {
   $('hud').classList.add('on');
   G.mode = 'driving';
   G.paused = false;
+  if (typeof AUDIO !== 'undefined' && typeof AUDIO.pausePA === 'function') AUDIO.pausePA(false);
   clock.getDelta();
   resetService();
   if (G.playMode === 'sandbox') {
@@ -106,6 +113,13 @@ function beginDriving() {
 }
 /* ---------------- 站内步行 / 自由进出车厢 / 就座与乘车 / AI 接管 ---------------- */
 /* 落点位于所乘方向的一侧，换乘可指定站台纵向落点。 */
+function walkPlatformSpawnLocal(st, so, dir, zLand) {
+  const outer = st && (st.topology === 'side' || st.topology === 'double_island');
+  const outerX = (so && so.outerCx) || 9.32;
+  const islandX = Math.min(3.0, ((so && so.platHalfW) || PLAT_HALF) - 0.75);
+  return { x: -(outer ? outerX : islandX) * dir, y: 2.76, z: zLand ?? 60 * dir };
+}
+
 function enterWalk(idx, zLand) {
   if (typeof AUDIO !== 'undefined' && AUDIO.stopPA) AUDIO.stopPA();
   if (G.onboardOpen) {
@@ -114,14 +128,11 @@ function enterWalk(idx, zLand) {
   }
   const st = path.stations[idx], f = st.frame, dir = playerDirection();
   const so = stationObjFor(idx);
-  const outer = st && (st.topology === 'side' || st.topology === 'double_island');
-  const outerX = (so && so.outerCx) || 9.32;
-  const islandX = Math.min(3.0, ((so && so.platHalfW) || PLAT_HALF) - 0.75);
-  const walkX = outer ? -outerX * dir : -islandX * dir;
+  const spawn = walkPlatformSpawnLocal(st, so, dir, zLand);
   G.walk = {
     active: true, station: idx, direction: dir,
-    pos: f.pos.clone().addScaledVector(f.right, walkX).addScaledVector(f.up, 2.76)
-      .addScaledVector(f.tan, zLand ?? 60 * dir),
+    pos: f.pos.clone().addScaledVector(f.right, spawn.x).addScaledVector(f.up, spawn.y)
+      .addScaledVector(f.tan, spawn.z),
     yaw: Math.atan2(-f.tan.x * dir, -f.tan.z * dir), pitch: 0,
     tip: false, tpHidden: false, awayTimer: 0,
     inTrain: null, level: 'platform', ride: null, prompt: null, nearDoor: null
@@ -227,9 +238,35 @@ function stepWalkBoard(w, dt) {
   it.lx = lerp(it.enterFromLx, it.enterToLx, e);
 }
 
-/* 进入指定列车的某节车厢 */
-function enterTrainCar(trainObj, carIdx = 0, lzOpt = 0, lxOpt = null) {
+let _lastTicketWarnAt = 0;
+
+/* 进入指定列车的某节车厢（须检票或持卡，没钱可在 ¥100 上限内免除记负） */
+function enterTrainCar(trainObj, carIdx = 0, lzOpt = 0, lxOpt = null, opts = null) {
   if (!G.walk || !G.walk.active || !trainObj || !trainObj.cars || !trainObj.cars.length) return false;
+  const enterSt = (typeof path !== 'undefined' && path && path.stations) ? path.stations[G.walk.station] : null;
+  const enterZh = enterSt ? enterSt.zh : '';
+  if (typeof canBoardTrainWithTicket === 'function' && typeof loadFareWallet === 'function') {
+    const gate = canBoardTrainWithTicket(loadFareWallet(), enterZh, line, { inTrip: !!G.fareTrip });
+    if (!gate.allowed) {
+      const fromWalk = !!(opts && opts.fromWalk);
+      const nowMs = Date.now();
+      if (!fromWalk || nowMs - _lastTicketWarnAt > 2400) {
+        _lastTicketWarnAt = nowMs;
+        toast(gate.message || '进入车厢前必须先买票！', 'warn', 4400);
+      }
+      if (!fromWalk && typeof openFareModal === 'function') {
+        const sts = (typeof path !== 'undefined' && path && path.stations) ? path.stations : [];
+        const alt = sts[Math.min(sts.length - 1, Math.max(0, G.walk.station + 1))] || sts[0];
+        const suggestedTo = (alt && alt.zh && alt.zh !== enterZh) ? alt.zh : undefined;
+        openFareModal({ from: enterZh, to: suggestedTo, tab: 'single', notice: gate.message });
+      }
+      return false;
+    }
+    if (gate.waived) {
+      toast(gate.message, 'warn', 5600);
+    }
+    G.walk._boardGate = gate;
+  }
   if (typeof AUDIO !== 'undefined' && AUDIO.stopPA) AUDIO.stopPA();
   const idx = clamp(carIdx | 0, 0, trainObj.cars.length - 1);
   if (typeof trainObj.ensureFullInterior === 'function') {
@@ -269,16 +306,39 @@ function enterTrainCar(trainObj, carIdx = 0, lzOpt = 0, lxOpt = null) {
     G.walk.yaw = Math.atan2(-inward.x, -inward.z);
     G.walk.pitch = -0.02;
   }
-  const eyeY = 1.15 + 1.66;
+  const eyeY = trainDeckY(trainObj, idx) + 1.66;
   G.walk.pos.copy(car.group.localToWorld(new THREE.Vector3(lx, eyeY, lz)));
   hideTransferPanel();
   updateCamera(0, true);
   if (typeof updateStationCulling === 'function') updateStationCulling();
   updatePisDisplays();
+  if (!G.fareTrip && typeof path !== 'undefined' && path && path.stations) {
+    const bg = G.walk ? G.walk._boardGate : null;
+    if (enterSt && enterSt.zh) {
+      G.fareTrip = {
+        originZh: enterSt.zh,
+        originLine: line ? line.name : '',
+        originBadge: line ? line.badge : '',
+        usedLines: line ? [line.name] : [],
+        waived: !!(bg && bg.waived),
+        ticketUid: bg && bg.ticket ? bg.ticket.uid : null,
+        passId: bg && bg.pass ? bg.pass.id : null,
+        startedClock: G.clock
+      };
+    }
+  } else if (G.fareTrip && line && Array.isArray(G.fareTrip.usedLines) && !G.fareTrip.usedLines.includes(line.name)) {
+    G.fareTrip.usedLines.push(line.name);
+  }
   updateHUD(true);
   const label = ai ? `${ai.carNo} 次列车` : '本务列车';
   toast(`已进入${label} ${idx + 1} 号车厢 · 按 E 就座/站立，可穿过贯通道前往其它车厢`, 'good', 3600);
   return true;
+}
+
+/* 车厢内步行/就座的基准高度：通用车壳地板 1.15；RTM 原车壳取转换器实测的该节地板 deck。 */
+function trainDeckY(tr, carIdx) {
+  const set = tr && tr.doorSets && tr.doorSets[carIdx] && tr.doorSets[carIdx].rtm;
+  return set && Number.isFinite(set.deck) ? set.deck : 1.15;
 }
 
 /* 在车厢内切换就座 / 站立，或在站台上按键快速进入最近车厢 */
@@ -294,7 +354,7 @@ function walkInteractE() {
     if (it.seated) {
       it.seated = false;
       it.lx = (it.seatSide || -1) * 0.36;
-      const p = car.group.localToWorld(new THREE.Vector3(it.lx, 1.15 + 1.66, it.lz));
+      const p = car.group.localToWorld(new THREE.Vector3(it.lx, trainDeckY(tr, it.carIdx) + 1.66, it.lz));
       w.pos.copy(p);
       toast(`已在 ${it.carIdx + 1} 号车厢站起 · 可在车厢及贯通道内自由走动`, 'info', 2600);
       return true;
@@ -308,7 +368,9 @@ function walkInteractE() {
         }
       }
       if (!bestSpot) {
-        if (car && car.passengerCount && car.passengerCount.seated > 0) {
+        const occupiedSeats = (car && car.passengerCount && car.passengerCount.seated > 0)
+          || (car && car.operationalPassengerCount && car.operationalPassengerCount.seated > 0);
+        if (occupiedSeats) {
           toast(`${it.carIdx + 1} 号车厢已无空座 · 可穿过贯通道前往相邻车厢或站立乘车`, 'warn', 3200);
           return false;
         }
@@ -318,20 +380,23 @@ function walkInteractE() {
       it.enterT = 0;
       it.seated = true;
       it.seatSide = bestSpot.side;
+      /* RTM 座位带实测躯干位置与座垫顶面；通用车壳座位没有这两个字段，保持原公式。 */
+      it.seatBodyX = Number.isFinite(bestSpot.bodyX) ? bestSpot.bodyX : null;
+      it.seatTop = Number.isFinite(bestSpot.top) ? bestSpot.top : null;
       it.lx = bestSpot.x;
       it.lz = bestSpot.z;
       // 朝向车厢过道对面（与同排坐姿乘客一致）
       const across = new THREE.Vector3(-bestSpot.side, 0, 0).applyQuaternion(car.group.quaternion);
       w.yaw = Math.atan2(-across.x, -across.z);
       w.pitch = -0.03;
-      const p = car.group.localToWorld(new THREE.Vector3(it.lx, 1.15 + 1.16, it.lz));
+      const p = car.group.localToWorld(new THREE.Vector3(it.lx, (it.seatTop != null ? it.seatTop : trainDeckY(tr, it.carIdx) + 0.4875) + 0.6725, it.lz));
       w.pos.copy(p);
       toast(`已在 ${it.carIdx + 1} 号车厢就座 · 按 E 可站起，列车开行时可乘车观景`, 'good', 3400);
       return true;
     }
   }
-  // 在站厅层没有车门可进：乘梯交互失败即结束
-  if (w.level === 'concourse') return false;
+  // 在站厅或梯道上没有车门可进：乘梯交互失败即结束
+  if (w.level === 'concourse' || w.level === 'ramp') return false;
   // 在站台上按 E：直接步入当前停站开门列车的最近车厢
   const selected = passengerOpenTrain();
   if (!selected) {
@@ -403,6 +468,19 @@ function walkNearestConcourseFacility(nav, local, radius) {
   return best;
 }
 
+function walkNearestTvm(nav, local, radius, level) {
+  const tvms = (nav && Array.isArray(nav.tvms)) ? nav.tvms : [];
+  const floorY = local.y - 1.7;
+  let best = null, bd = radius;
+  for (const t of tvms) {
+    if (level && t.level && t.level !== level) continue;
+    if (t.y != null && Math.abs(t.y - floorY) > 2.4) continue;
+    const d = Math.hypot(local.x - t.x, local.z - t.z);
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+}
+
 function walkNearestDoor(doors, local, radius) {
   let best = null, bd = radius;
   for (const d of doors) {
@@ -445,6 +523,31 @@ function liftCarTick(w, r, k, e) {
   if (lift.doorR) lift.doorR.position.x = 0.42 + 0.44 * open;
 }
 
+function walkRampTick(w, dt) {
+  if (!w || w.level !== 'ramp' || !w.rampId || typeof stepRampMovement !== 'function') return;
+  const st = path && path.stations ? path.stations[w.station] : null;
+  const so = stationObjFor(w.station);
+  const ramps = so && so.nav && Array.isArray(so.nav.ramps) ? so.nav.ramps : null;
+  if (!st || !st.frame || !ramps) { w.level = 'platform'; w.rampId = null; return; }
+  const ramp = ramps.find(r => r.id === w.rampId);
+  if (!ramp) { w.level = 'platform'; w.rampId = null; return; }
+  const f = st.frame;
+  const local = walkLocalOf(w);
+  if (!local) return;
+  const res = stepRampMovement(local, ramp, dt, { dx: 0, dz: 0 });
+  if (res.exited) {
+    w.level = res.level;
+    w.rampId = null;
+    w.concourseZone = res.level === 'concourse' && so.concourseLayout && typeof evaluateConcourseZone === 'function'
+      ? evaluateConcourseZone(so.concourseLayout, res.x, res.z)
+      : null;
+  }
+  w.pos.copy(f.pos)
+    .addScaledVector(f.right, res.x)
+    .addScaledVector(f.up, res.y)
+    .addScaledVector(f.tan, res.z);
+}
+
 /* from/to 均为站台局部坐标的地面点（y 为楼层高度，不含视高） */
 function walkRideTick(w, dt) {
   const r = w.ride;
@@ -462,6 +565,9 @@ function walkRideTick(w, dt) {
   if (k >= 1) {
     const so = stationObjFor(w.station);
     w.level = walkLevelAt(so && so.nav, r.to);
+    w.concourseZone = (w.level === 'concourse' && so && so.concourseLayout && typeof evaluateConcourseZone === 'function')
+      ? evaluateConcourseZone(so.concourseLayout, r.to.x, r.to.z)
+      : null;
     w.ride = null;
   }
 }
@@ -477,14 +583,32 @@ function clampConcourseWalk(w, local, nav) {
   }
   local.x = clamp(local.x, area.xMin, area.xMax);
   local.z = clamp(local.z, area.zMin, area.zMax);
+  const r = 0.3;
+  for (const b of (nav.solids || [])) {
+    if (b.y != null && Math.abs(b.y - area.y) > 1.2) continue;
+    const isGate = b.tag === 'shmetro-p3-gate';
+    const rx = isGate ? 0.14 : r;
+    const rz = isGate ? 0.22 : r;
+    const x0 = b.x0 - rx, x1 = b.x1 + rx, z0 = b.z0 - rz, z1 = b.z1 + rz;
+    if (local.x <= x0 || local.x >= x1 || local.z <= z0 || local.z >= z1) continue;
+    const pl = x0 >= area.xMin ? (local.x - x0) : 1e9;
+    const pr = x1 <= area.xMax ? (x1 - local.x) : 1e9;
+    const pn = z0 >= area.zMin ? (local.z - z0) : 1e9;
+    const pf = z1 <= area.zMax ? (z1 - local.z) : 1e9;
+    const m = Math.min(pl, pr, pn, pf);
+    if (m >= 1e9) continue;
+    if (m === pl) local.x = x0; else if (m === pr) local.x = x1; else if (m === pn) local.z = z0; else local.z = z1;
+  }
+  local.x = clamp(local.x, area.xMin, area.xMax);
+  local.z = clamp(local.z, area.zMin, area.zMax);
   local.y = area.y + 1.7;
 }
 
-/* 在乘梯入口 1.6 m 内按 E：上到站厅，或在站厅层回到站台 */
+/* 在乘梯入口 1.6 m 内按 E：上到站厅或返回站台；在站厅自助售票机 3.2 m 内按 E：打开购票中心 */
 function walkFacilityInteract(w) {
   const so = stationObjFor(w.station);
   const nav = so && so.nav;
-  if (!nav || !walkFacilities(nav).length) return false;
+  if (!nav) return false;
   const local = walkLocalOf(w);
   if (!local) return false;
   const onConcourse = w.level === 'concourse';
@@ -495,13 +619,58 @@ function walkFacilityInteract(w) {
     const d = Math.hypot(local.x - t.x, local.z - t.z);
     if (d < 1.6 && d < bd) { bd = d; best = fc; }
   }
-  if (!best) return false;
-  const floorY = nav.platformY != null ? nav.platformY : 1.06;
-  const dest = onConcourse
-    ? { x: best.x, y: floorY, z: best.z }
-    : { x: best.to.x, y: best.to.y, z: best.to.z };
-  startWalkRide(w, { x: local.x, y: local.y - 1.7, z: local.z }, dest, best.kind);
-  return true;
+  if (best) {
+    const floorY = nav.platformY != null ? nav.platformY : 1.06;
+    const dest = onConcourse
+      ? { x: best.x, y: floorY, z: best.z }
+      : { x: best.to.x, y: best.to.y, z: best.to.z };
+    startWalkRide(w, { x: local.x, y: local.y - 1.7, z: local.z }, dest, best.kind);
+    return true;
+  }
+  const tvm = walkNearestTvm(nav, local, onConcourse ? 3.2 : 2.8, onConcourse ? 'concourse' : 'platform');
+  if (tvm && typeof openFareModal === 'function') {
+    const stZh = path && path.stations && path.stations[w.station] ? path.stations[w.station].zh : '';
+    openFareModal({ from: stZh, tab: 'single' });
+    return true;
+  }
+  if (onConcourse) {
+    for (const sc of (nav.serviceCenters || [])) {
+      if (Math.hypot(local.x - sc.x, local.z - sc.z) < 2.6 && typeof openFareModal === 'function') {
+        const stZh = path && path.stations && path.stations[w.station] ? path.stations[w.station].zh : '';
+        openFareModal({ from: stZh, tab: 'pass' });
+        return true;
+      }
+    }
+    for (const ct of (nav.concourseTransfers || [])) {
+      if (Math.hypot(local.x - ct.x, local.z - ct.z) < 2.8) {
+        showTransferPanel();
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function tryEnterConcourseRamp(w, local, nav) {
+  if (!nav || !Array.isArray(nav.ramps) || typeof G !== 'undefined' && G.paused) return false;
+  const curLevel = w.level === 'concourse' ? 'concourse' : 'platform';
+  const curFloorY = local.y - 1.7;
+  for (const r of nav.ramps) {
+    if (local.x < r.x0 - 0.10 || local.x > r.x1 + 0.10) continue;
+    const span = r.zTop - r.zBottom;
+    const t = Math.abs(span) > 1e-4 ? (local.z - r.zBottom) / span : -1;
+    if (r.bottomLevel === curLevel && Math.abs(curFloorY - r.yBottom) < 1.35 && t >= 0.0 && t <= 0.16) {
+      w.level = 'ramp';
+      w.rampId = r.id;
+      return true;
+    }
+    if (r.topLevel === curLevel && Math.abs(curFloorY - r.yTop) < 1.35 && t >= 0.84 && t <= 1.0) {
+      w.level = 'ramp';
+      w.rampId = r.id;
+      return true;
+    }
+  }
+  return false;
 }
 
 function clampWalk() {
@@ -554,8 +723,8 @@ function clampWalk() {
     const doorResetZ = halfLen - 0.22;
 
     if (it.seated) {
-      it.lx = (it.seatSide || -1) * Math.max(0.80, trSpec.carW * 0.5 - 0.48);
-      const eyeY = 1.15 + 1.16;
+      it.lx = (it.seatSide || -1) * (it.seatBodyX != null ? it.seatBodyX - 0.16 : Math.max(0.80, trSpec.carW * 0.5 - 0.48));
+      const eyeY = (it.seatTop != null ? it.seatTop : trainDeckY(tr, it.carIdx) + 0.4875) + 0.6725;
       w.pos.copy(car.group.localToWorld(new THREE.Vector3(it.lx, eyeY, it.lz)));
       return;
     }
@@ -598,7 +767,7 @@ function clampWalk() {
       it.lx = clamp(it.lx, -halfWalkX, halfWalkX);
     }
 
-    const eyeY = 1.15 + 1.66;
+    const eyeY = trainDeckY(tr, it.carIdx) + 1.66;
     w.pos.copy(car.group.localToWorld(new THREE.Vector3(it.lx, eyeY, it.lz)));
     return;
   }
@@ -612,11 +781,144 @@ function clampWalk() {
   const trPass = (so && so.trPass) || null;
   const doors = (trPass && trPass.doors) || [];
 
-  // 2a. 站厅层：限制在 nav.areas 矩形内，按 E 乘梯回站台
+  // 2a-0. 斜坡/自动扶梯/楼梯连续行走状态
+  if (w.level === 'ramp' && nav && Array.isArray(nav.ramps) && typeof stepRampMovement === 'function') {
+    const ramp = nav.ramps.find(r => r.id === w.rampId);
+    if (!ramp) {
+      w.level = walkLevelAt(nav, { x: local.x, y: local.y - 1.7, z: local.z });
+      w.rampId = null;
+    } else {
+      const res = stepRampMovement(local, ramp, 0, { dx: 0, dz: 0 });
+      if (res.exited) {
+        w.level = res.level;
+        w.rampId = null;
+        w.concourseZone = res.level === 'concourse' && so && so.concourseLayout && typeof evaluateConcourseZone === 'function'
+          ? evaluateConcourseZone(so.concourseLayout, res.x, res.z)
+          : null;
+      }
+      w.prompt = { key: ramp.kind === 'stairs' ? 'W/S' : 'AUTO', text: ramp.kind === 'stairs' ? '沿楼梯上下行' : '正在乘坐自动扶梯' };
+      w.pos.copy(f.pos)
+        .addScaledVector(f.right, res.x)
+        .addScaledVector(f.up, res.y)
+        .addScaledVector(f.tan, res.z);
+      return;
+    }
+  }
+
+  // 2a. 站厅层：限制在 nav.areas 矩形内，支持付费区/非付费区闸机检票闭环、客服中心与换乘门洞
   if (w.level === 'concourse' && nav && nav.areas && nav.areas.length) {
     clampConcourseWalk(w, local, nav);
+    if (!G.paused && tryEnterConcourseRamp(w, local, nav)) {
+      const ramp = nav.ramps.find(r => r.id === w.rampId);
+      if (ramp && typeof stepRampMovement === 'function') {
+        const res = stepRampMovement(local, ramp, 0, { dx: 0, dz: 0 });
+        w.pos.copy(f.pos)
+          .addScaledVector(f.right, res.x)
+          .addScaledVector(f.up, res.y)
+          .addScaledVector(f.tan, res.z);
+        return;
+      }
+    }
+    if (!G.paused && so && so.concourseLayout && typeof evaluateConcourseZone === 'function' && typeof evaluateGateCrossing === 'function') {
+      const curZone = evaluateConcourseZone(so.concourseLayout, local.x, local.z);
+      if (w.concourseZone == null) {
+        w.concourseZone = curZone;
+      } else if (curZone !== w.concourseZone) {
+        const res = evaluateGateCrossing({
+          prevZone: w.concourseZone,
+          nextZone: curZone,
+          x: local.x,
+          z: local.z,
+          gateLines: nav.gateLines,
+          stationZh: st.zh || '',
+          line,
+          fareTrip: G.fareTrip,
+          wallet: typeof loadFareWallet === 'function' ? loadFareWallet() : null,
+          canBoardFn: typeof canBoardTrainWithTicket === 'function' ? canBoardTrainWithTicket : null
+        });
+        if (res.action === 'enter_deny') {
+          local.z = res.pushZ;
+          w.concourseZone = 'unpaid';
+          if (so.concourseGates && res.gateLine) so.concourseGates.trigger(res.gateLine.id, 'deny', local.x);
+          if ((G.clock || 0) - (w._lastGateToast || -9) > 2.5) {
+            w._lastGateToast = G.clock || 0;
+            toast((res.gate && res.gate.message) || '进站前请先在自助售票机购票！', 'warn', 3200);
+            if (typeof AUDIO !== 'undefined' && AUDIO.gateBeep) AUDIO.gateBeep(false);
+          }
+        } else if (res.action === 'enter_ok') {
+          w.concourseZone = 'paid';
+          const gInfo = res.gate || {};
+          G.fareTrip = {
+            originZh: st.zh || '',
+            originLine: line ? line.name : '',
+            originBadge: line ? line.badge : '',
+            usedLines: line ? [line.name] : [],
+            waived: !!gInfo.waived,
+            ticketUid: gInfo.ticket ? gInfo.ticket.uid : null,
+            passId: gInfo.pass ? gInfo.pass.id : null,
+            startedClock: G.clock,
+            fromGate: true
+          };
+          if (so.concourseGates && res.gateLine) so.concourseGates.trigger(res.gateLine.id, 'ok', local.x);
+          if (typeof AUDIO !== 'undefined' && AUDIO.gateBeep) AUDIO.gateBeep(true);
+          toast(`刷${gInfo.payLabel || '卡'}进站 · ${st.zh || ''} · 请下行乘车`, 'good', 2600);
+        } else if (res.action === 'exit_settle') {
+          w.concourseZone = 'unpaid';
+          if (so.concourseGates && res.gateLine) so.concourseGates.trigger(res.gateLine.id, 'ok', local.x);
+          if (typeof AUDIO !== 'undefined' && AUDIO.gateBeep) AUDIO.gateBeep(true);
+          settleAndAnnounceFareTrip(st.zh || '');
+        } else if (res.action === 'exit_same_station') {
+          w.concourseZone = 'unpaid';
+          G.fareTrip = null;
+          if (so.concourseGates && res.gateLine) so.concourseGates.trigger(res.gateLine.id, 'ok', local.x);
+          if (typeof AUDIO !== 'undefined' && AUDIO.gateBeep) AUDIO.gateBeep(true);
+          toast(`同站检票出站 · ${st.zh || ''} · 本次 ¥0`, 'info', 2600);
+        } else if (res.action === 'exit_free') {
+          w.concourseZone = 'unpaid';
+          if (so.concourseGates && res.gateLine) so.concourseGates.trigger(res.gateLine.id, 'ok', local.x);
+          if (typeof AUDIO !== 'undefined' && AUDIO.gateBeep) AUDIO.gateBeep(true);
+        } else {
+          w.concourseZone = curZone;
+        }
+      }
+      if (so.concourseGates && typeof so.concourseGates.approach === 'function' && Array.isArray(nav.gateLines)) {
+        for (const gl of nav.gateLines) {
+          if (Math.abs(local.z - gl.z) < 1.45 && local.x >= gl.x0 - 0.25 && local.x <= gl.x1 + 0.25) {
+            let allowApproach = w.concourseZone === 'paid';
+            if (!allowApproach) {
+              const nowPerf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+              if (!w._gateApproachCache || (nowPerf - w._gateApproachCache.at) >= 250 || w._gateApproachCache.stZh !== (st.zh || '')) {
+                const wal = typeof loadFareWallet === 'function' ? loadFareWallet() : null;
+                const gChk = typeof canBoardTrainWithTicket === 'function'
+                  ? canBoardTrainWithTicket(wal, st.zh || '', line, { inTrip: !!G.fareTrip })
+                  : { allowed: true };
+                w._gateApproachCache = { at: nowPerf, stZh: st.zh || '', allowed: !!(gChk && gChk.allowed) };
+              }
+              allowApproach = w._gateApproachCache.allowed;
+            }
+            if (allowApproach) so.concourseGates.approach(gl.id, local.x);
+            break;
+          }
+        }
+      }
+    }
     const fc = walkNearestConcourseFacility(nav, local, 1.6);
-    if (fc) w.prompt = { key: 'E', text: `${walkFacilityVerb(fc.kind)}返回站台` };
+    if (fc) {
+      w.prompt = { key: 'E', text: `${walkFacilityVerb(fc.kind)}返回站台` };
+    } else {
+      const ct = (nav.concourseTransfers || []).find(t => Math.hypot(local.x - t.x, local.z - t.z) < 2.8);
+      if (ct) {
+        w.prompt = { key: 'E', text: ct.label || '换乘其它线路' };
+      } else {
+        const sc = (nav.serviceCenters || []).find(s => Math.hypot(local.x - s.x, local.z - s.z) < 2.6);
+        if (sc) {
+          w.prompt = { key: 'E', text: sc.label || '客服中心办理票务' };
+        } else {
+          const tvm = walkNearestTvm(nav, local, 3.2, 'concourse');
+          if (tvm) w.prompt = { key: 'E', text: `使用${tvm.label || '自助售票机'}购票 / 买月票` };
+        }
+      }
+    }
     w.pos.copy(f.pos)
       .addScaledVector(f.right, local.x)
       .addScaledVector(f.up, local.y)
@@ -643,8 +945,8 @@ function clampWalk() {
         const nearDoor = dList.find(dz => Math.abs(cLoc.z - dz) < 1.15);
         if (nearDoor !== undefined) {
           if (Math.abs(local.x - trLat) < 1.56) {
-            enterTrainCar(tr, ci, nearDoor, (tr.doorSide || 1) * 0.72);
-            return;
+            if (enterTrainCar(tr, ci, nearDoor, (tr.doorSide || 1) * 0.72, { fromWalk: true })) return;
+            break;
           }
           local.z = lerp(local.z, local.z + (nearDoor - cLoc.z) * 0.35, 0.5);
           local.y = 1.06 + 1.7;
@@ -718,6 +1020,17 @@ function clampWalk() {
     crowdResolvePoint(local, walkCfg, platSide, canEnterTr, false, 0.24);
   }
   local.y = (nav && nav.platformY != null ? nav.platformY : 1.06) + 1.7;
+  if (!G.paused && tryEnterConcourseRamp(w, local, nav)) {
+    const ramp = nav.ramps.find(r => r.id === w.rampId);
+    if (ramp && typeof stepRampMovement === 'function') {
+      const res = stepRampMovement(local, ramp, 0, { dx: 0, dz: 0 });
+      w.pos.copy(f.pos)
+        .addScaledVector(f.right, res.x)
+        .addScaledVector(f.up, res.y)
+        .addScaledVector(f.tan, res.z);
+      return;
+    }
+  }
 
   // 2b. prompt：换乘门 > 乘梯入口 > 空；走进线路门洞即自动换乘
   const nearDoor = walkNearestDoor(doors, local, 2.5);
@@ -726,7 +1039,12 @@ function clampWalk() {
     w.prompt = { key: 'E', text: `进入 ${nearDoor.line} 换乘通道` };
   } else {
     const fc = walkNearestFacility(nav, local, 1.6);
-    if (fc) w.prompt = { key: 'E', text: `${walkFacilityVerb(fc.kind)}至${fc.label || '站厅'}` };
+    if (fc) {
+      w.prompt = { key: 'E', text: `${walkFacilityVerb(fc.kind)}至${fc.label || '站厅'}` };
+    } else {
+      const tvm = walkNearestTvm(nav, local, 2.8, 'platform');
+      if (tvm) w.prompt = { key: 'E', text: `使用${tvm.label || '自助售票机'}购票 / 买月票` };
+    }
   }
 
   const doorHit = walkDoorHit(doors, local);
@@ -745,6 +1063,46 @@ function clampWalk() {
     .addScaledVector(f.right, local.x)
     .addScaledVector(f.up, local.y)
     .addScaledVector(f.tan, local.z);
+}
+
+function settleAndAnnounceFareTrip(landedZh) {
+  if (G.fareTrip && G.fareTrip.originZh && landedZh && landedZh !== G.fareTrip.originZh
+    && typeof queryNetworkFare === 'function' && typeof getFareGraph === 'function') {
+    const fareRes = queryNetworkFare(getFareGraph(), G.fareTrip.originZh, landedZh, {
+      avoidMaglev: !(G.fareTrip.usedLines || []).some(n => /磁浮/.test(n))
+    });
+    if (fareRes && fareRes.ok && typeof settlePassengerTrip === 'function') {
+      const resPay = settlePassengerTrip(fareRes, { ticketUid: G.fareTrip.ticketUid });
+      const wal = resPay.wallet;
+      const balStr = wal.balance < 0 ? `-¥${Math.abs(wal.balance).toFixed(1)}` : `¥${wal.balance.toFixed(1)}`;
+      if (resPay.payMethod === 'pass') {
+        toast(`持${resPay.payLabel}出站 · ${fareRes.from}→${fareRes.to} · 本次 ¥0（省 ¥${fareRes.baseFare}）`, 'good', 4800);
+      } else if (resPay.payMethod === 'ticket') {
+        const diffNote = resPay.overRideDiff > 0
+          ? ` + 超程补差 ¥${resPay.overRideDiff} · 余额 ${balStr}`
+          : ` · 本次 ¥0 · 余额 ${balStr}`;
+        toast(`核销单程票出站 · ${fareRes.from}→${fareRes.to}${diffNote}`, resPay.overdraftUsed ? 'warn' : 'good', 4800);
+      } else if (resPay.payMethod === 'count_pass') {
+        const rem = resPay.passUsed && resPay.passUsed.remainingRides != null ? `（余 ${resPay.passUsed.remainingRides} 次）` : '';
+        const cashNote = resPay.paidCash > 0 ? ` + 补差 ¥${resPay.paidCash}` : ' · 本次 ¥0';
+        toast(`刷${resPay.payLabel}出站${rem} · ${fareRes.from}→${fareRes.to}${cashNote}`, 'good', 4800);
+      } else if (resPay.payMethod === 'mixed') {
+        toast(`联程出站 · ${fareRes.from}→${fareRes.to} · ${resPay.payLabel} 实付 ¥${resPay.paidCash} · 余额 ${balStr}`, 'good', 4800);
+      } else {
+        const discTxt = resPay.discounted ? `（满90元9折·原¥${fareRes.baseFare}）` : '';
+        const debtNote = resPay.overdraftUsed
+          ? ` · 免现记负（余额 ${balStr}，累计上限 ¥${typeof MAX_OVERDRAFT_LIMIT !== 'undefined' ? MAX_OVERDRAFT_LIMIT : 100}，开车挣钱可抵消）`
+          : ` · 余额 ${balStr}`;
+        toast(`刷卡出站 · ${fareRes.from}→${fareRes.to} · 车费 ¥${resPay.paidCash}${discTxt}${debtNote}`, resPay.overdraftUsed ? 'warn' : 'good', 5400);
+      }
+      if (typeof refreshWalletUi === 'function') refreshWalletUi();
+    } else if (fareRes && fareRes.ok && typeof recordFareTrip === 'function') {
+      const wal = recordFareTrip(fareRes);
+      toast(`刷卡出站 · ${fareRes.from}→${fareRes.to} · 实付 ¥${fareRes.actualFare}（当月累计 ¥${wal.spent}）`, 'good', 4800);
+    }
+    G.fareTrip = null;
+    updateHUD(true);
+  }
 }
 
 function alightPassengerTrain(atDoor = false) {
@@ -776,6 +1134,14 @@ function alightPassengerTrain(atDoor = false) {
   updatePisDisplays();
   updateCamera(0, true);
   if (typeof updateStationCulling === 'function') updateStationCulling();
+  const landedZh = path.stations[landedStation]?.zh;
+  if (G.fareTrip && G.fareTrip.fromGate) {
+    if (landedZh && landedZh !== G.fareTrip.originZh) {
+      toast(`已抵达 ${landedZh} 站台 · 请上站厅刷卡出站或付费区内换乘`, 'info', 3400);
+    }
+  } else {
+    settleAndAnnounceFareTrip(landedZh);
+  }
   updateHUD(true);
   return true;
 }
@@ -826,7 +1192,7 @@ function estimateOriginReleaseWait(ai) {
   const clearSt = path.stations[clearIdx];
   if (!clearSt) return 0;
   const clearTargetS = clearSt.stopS - (ai.dir < 0 ? (ai.len || 138.55) : 0);
-  let maxWait = 0;
+  let maxWait = Math.max(0, (path.aiNextDeparture?.[ai.dir] || 0) - G.clock);
 
   for (const other of aiTrains) {
     if (other === ai || other.dead || other.dir !== ai.dir || other.state === 'turnback' || other.state === 'originQueue') continue;
@@ -997,6 +1363,9 @@ function takeOverTrain(target) {
     previous.releasePlayerControl();
     aiTrains.splice(aiTrains.indexOf(ai), 1, outgoing);
     const selected = ai.train;
+    /* L078：离屏 AI 的车体与车门镜像按 _visualDirty 延迟同步；接管后它立即成为玩家本务，
+       必须在移交瞬间按可见补刷路径强制同步一次，保证原位移交与司机室相机落点正确。 */
+    ai.syncVisual(true);
     ai.dead = true;
     selected.ai = null;
     selected.dir = ai.dir;
@@ -1092,7 +1461,7 @@ function estimateAiArrLead(ai, st, targetIdx) {
     });
     if (probe && probe.clip && probe.clip.dur) estDur = probe.clip.dur;
   }
-  return clamp(estDur * 7.5 + 32, 130, 260);
+  return paArrivalLeadDistance(ai.v, estDur);
 }
 
 function updateRiddenAiPa() {
@@ -1164,13 +1533,9 @@ function updateRiddenAiPa() {
     pa.announced['next:' + key] = true;
     playAiStationPa(ai, 'next', st, targetIdx);
   }
-  if (ai.idx === targetIdx && !pa.announced['arr:' + key] && ai.v > 0.5) {
-    let arrLead = pa.announced['arrLead:' + key];
-    if (!arrLead) {
-      arrLead = estimateAiArrLead(ai, st, targetIdx);
-      pa.announced['arrLead:' + key] = arrLead;
-    }
-    if (dist < arrLead && dist > 12) {
+  if (ai.idx === targetIdx && !pa.announced['arr:' + key] && ai.v > 0.5 && dist > 0 && dist <= 100) {
+    const arrLead = estimateAiArrLead(ai, st, targetIdx);
+    if (dist <= arrLead) {
       pa.announced['arr:' + key] = true;
       playAiStationPa(ai, 'arr', st, targetIdx);
     }
@@ -1325,6 +1690,7 @@ async function performTransfer(lineName, opts) {
     G.clock = st.schArr;
     G.doorAt = {}; G.announced = {};
     G.results = []; G.penalties = 0; G.atpViol = 0; G.ebCount = 0;
+    G.dutyPaid = false; G.lastDutyPay = null;
     G.energy = 0; G.energyTraction = 0; G.regen = 0; G.regenOn = false; G.speedLog = [];
     G.slipping = false; G._slipWarned = false;
     G.couplerPeak = { tension: 0, compression: 0 };
@@ -1337,6 +1703,9 @@ async function performTransfer(lineName, opts) {
     G.atpBrake = false; G.atpWarn = false; G.atpSbi = false; G.atpEbi = false; G.atpSbiLatch = false;
     G.doorEnable = true; G.respotNeeded = false; G.reverseAuth = false; G.stopStatus = 'dwell';
     G.walk = null; G.turnback = null;
+    if (G.fareTrip && line && Array.isArray(G.fareTrip.usedLines) && !G.fareTrip.usedLines.includes(line.name)) {
+      G.fareTrip.usedLines.push(line.name);
+    }
     train.carLag.fill(0); train._lastV = 0;
     train.update(G.s, 0, 0);
     train.setDoorT(1);
@@ -1468,6 +1837,52 @@ function isLastServed(idx) {
   return nextServedIdx(idx) >= path.stations.length;
 }
 /* ---------------------------------------------------------------- 结算 */
+function renderDutyPayBox(earning, wallet, opts) {
+  const box = $('resPay');
+  if (!box) return;
+  const o = opts || {};
+  const bal = wallet && Number.isFinite(wallet.balance) ? wallet.balance : 0;
+  const isDebt = bal < 0;
+  const balTxt = isDebt ? `欠款 -¥${Math.abs(bal).toFixed(1)}` : `钱包余额 ¥${bal.toFixed(1)}`;
+  const balCls = isDebt ? 'res-pay-bal debt' : 'res-pay-bal';
+  const offset = o.debtOffset != null ? o.debtOffset : (earning && earning.debtOffset ? earning.debtOffset : 0);
+  const offsetTxt = offset > 0
+    ? (isDebt ? ` · 已抵消欠款 ¥${offset.toFixed(1)}（尚欠 ¥${Math.abs(bal).toFixed(1)}）` : ` · 已抵消全部欠款 ¥${offset.toFixed(1)}`)
+    : '';
+  if (o.isSandbox) {
+    box.className = 'res-pay muted';
+    box.style.display = '';
+    box.innerHTML = `<div class="res-pay-main"><b>沙盒练习 · 薪酬 +¥0.0</b><span>切换单趟值乘 / 运营日 / 执照考试即可赚取工资购买单程票或月票</span></div>`
+      + `<div class="res-pay-right"><span class="${balCls}">${balTxt}</span><button type="button" class="res-pay-btn" id="resOpenFareBtn">购票 / 月票</button></div>`;
+  } else if (o.sessionTotal != null) {
+    const legNote = o.legPay > 0 ? `本段 +¥${o.legPay.toFixed(1)} · ` : '';
+    box.className = 'res-pay';
+    box.style.display = '';
+    box.innerHTML = `<div class="res-pay-main"><b>${o.title || '驾驶薪酬'} +¥${Number(o.sessionTotal).toFixed(1)}</b><span>${legNote}已自动存入交通钱包${offsetTxt || '，可当乘客购买单程票、月票或电子计次卡'}</span></div>`
+      + `<div class="res-pay-right"><span class="${balCls}">${balTxt}</span><button type="button" class="res-pay-btn" id="resOpenFareBtn">购票 / 月票</button></div>`;
+  } else if (earning && earning.eligible) {
+    const b = earning.breakdown || {};
+    const parts = [`底薪¥${b.basePay || 0}`, `停站¥${b.stopPay || 0}`, `里程¥${b.kmPay || 0}`];
+    if (b.gradeBonus > 0) parts.push(`评级+¥${b.gradeBonus}`);
+    if (b.manualBonus > 0) parts.push(`手驾补贴+¥${b.manualBonus}`);
+    if (b.examBonus > 0) parts.push(`考试+¥${b.examBonus}`);
+    if (b.deduct > 0) parts.push(`扣款-¥${b.deduct}`);
+    box.className = 'res-pay';
+    box.style.display = '';
+    box.innerHTML = `<div class="res-pay-main"><b>本趟驾驶薪酬 +¥${earning.total.toFixed(1)}</b><span>${parts.join(' · ')}${offsetTxt}</span></div>`
+      + `<div class="res-pay-right"><span class="${balCls}">${balTxt}</span><button type="button" class="res-pay-btn" id="resOpenFareBtn">购票 / 月票</button></div>`;
+  } else {
+    box.className = 'res-pay muted';
+    box.style.display = '';
+    box.innerHTML = `<div class="res-pay-main"><b>驾驶薪酬 +¥0.0</b><span>${(earning && earning.reason) || '完成停站即可领取驾驶薪酬'}</span></div>`
+      + `<div class="res-pay-right"><span class="${balCls}">${balTxt}</span><button type="button" class="res-pay-btn" id="resOpenFareBtn">购票 / 月票</button></div>`;
+  }
+  const btn = $('resOpenFareBtn');
+  if (btn) btn.addEventListener('click', () => {
+    if (typeof openFareModal === 'function') openFareModal({ tab: 'passes' });
+  });
+}
+
 function finishService() {
   if (G.mode === 'results') return;
   G.mode = 'results';
@@ -1563,7 +1978,7 @@ function finishService() {
 
   /* ---- 运营日（P2）：提交本段成绩，进入段间交接或最终结算 ---- */
   if (isSession) {
-    sessionCommitLeg();
+    sessionCommitLeg(score, grade);
     const sess = G.session;
     const more = sess && sess.legIndex < sess.legCount - 1;
     $('resAgain').classList.add('hidden');
@@ -1583,6 +1998,40 @@ function finishService() {
   if (G.playMode !== 'sandbox' && typeof routeDef !== 'undefined' && routeDef) {
     saveCareer(routeDef.id + (G.reverse ? ':rev' : ''), score, grade);
   }
+  if (!G.dutyPaid && typeof calcDriverEarnings === 'function') {
+    const servedCount = spottedStops.length;
+    const earning = calcDriverEarnings({
+      stops: servedCount,
+      missedStops: missedN,
+      km: distKmRun,
+      score,
+      grade,
+      atoShare,
+      playMode: G.playMode,
+      dutyTrack: track,
+      penalties: totalDeduct,
+      unfixedFaults,
+      examPassed: !!(G.exam && examOK)
+    });
+    let payRec = earning;
+    if (earning.eligible && earning.total > 0 && typeof creditDriverPay === 'function') {
+      const cr = creditDriverPay(earning, {
+        label: `${line ? line.name : '地铁'} 值乘薪酬`,
+        detail: `${servedCount}站 · ${distKmRun.toFixed(1)}km · ${grade}级`
+      });
+      payRec = Object.assign({}, earning, { debtOffset: cr.debtOffset || 0, debtAfter: cr.debtAfter || 0 });
+    }
+    G.dutyPaid = true;
+    G.lastDutyPay = payRec;
+  }
+  if (typeof renderDutyPayBox === 'function') {
+    renderDutyPayBox(
+      G.lastDutyPay,
+      typeof loadFareWallet === 'function' ? loadFareWallet() : null,
+      { isSandbox: G.playMode === 'sandbox' }
+    );
+  }
+  if (typeof refreshWalletUi === 'function') refreshWalletUi();
   const rvBtn = $('resReverse');
   if (rvBtn) rvBtn.style.display = (routeDef && (routeDef.loop || routeDef.stopPlan)) ? 'none' : '';
   $('resSession') && ($('resSession').style.display = 'none');

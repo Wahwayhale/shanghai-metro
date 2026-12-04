@@ -231,6 +231,38 @@ ok('ttMinRun 与 ttEstimateRun 同口径',
   ok('全天运行图生成 < 300 ms', ms < 300, ms + 'ms');
 })();
 
+/* ========== 16 号线大站车时刻表与龙阳路→新场 18 分钟校准 ========== */
+{
+  const fs = require('fs');
+  const vm = require('vm');
+  const root = path.join(__dirname, '..', '..');
+  const THREE = require(path.join(root, 'node_modules', 'three', 'build', 'three.cjs'));
+  const ctx = { console, THREE, Math, Number, Array, Object, Map, Set, Uint8Array, Float32Array, Float64Array };
+  vm.createContext(ctx);
+  for (const f of ['10_data.js', '12_network.js', '15_official.js', '62_services.js']) {
+    const code = fs.readFileSync(path.join(root, 'parts', f), 'utf8').replace(/^\s*import\s+[^;\n]+;?\s*$/mg, '');
+    vm.runInContext(code, ctx);
+  }
+  vm.runInContext('this.LINES=LINES;this.ROUTES=ROUTES;this.buildEffectiveRouteDef=buildEffectiveRouteDef;', ctx);
+  const f16 = ctx.ROUTES.find(r => r.id === 'full16');
+  const l16 = ctx.LINES[f16.line];
+  const exp = ctx.buildEffectiveRouteDef(f16, l16, 'express', false, ctx.LINES);
+  ok('16 号线大站车首班发车时刻为 07:00:00', exp.def.start === '07:00:00', exp.def.start);
+  const expSt = exp.def.stations.map((s, i) => ({
+    stopS: i * 3000,
+    served: exp.def.stopPlan.includes(i)
+  }));
+  const expSvc = ttComputeService(expSt, {
+    startSec: ttParseClock(exp.def.start),
+    dwell: 26,
+    vmax: 120,
+    runTimes: exp.def.officialRunTimes
+  });
+  const xcStop = expSvc.stops.find(sp => sp.idx === 6);
+  const durMin = xcStop ? (xcStop.arr - expSvc.startSec) / 60 : 0;
+  ok('16 号线大站车 龙阳路→新场 时刻控制在 15–18.5 分钟内', durMin >= 15 && durMin <= 18.5, durMin);
+}
+
 const out = { passed: fail === 0, pass, fail, failed };
 console.log(JSON.stringify(out, null, 1));
 process.exit(out.passed ? 0 : 1);

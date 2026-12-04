@@ -124,36 +124,30 @@ function getCrowdShared() {
   if (CROWD_SHARED) return CROWD_SHARED;
   const torsoPts = [
     new THREE.Vector2(0.001, -0.39),
-    new THREE.Vector2(0.145, -0.37),
     new THREE.Vector2(0.155, -0.32),
-    new THREE.Vector2(0.145, -0.16),
     new THREE.Vector2(0.132, 0.00),
-    new THREE.Vector2(0.162, 0.15),
-    new THREE.Vector2(0.184, 0.24),
-    new THREE.Vector2(0.136, 0.305),
+    new THREE.Vector2(0.180, 0.22),
     new THREE.Vector2(0.062, 0.335),
     new THREE.Vector2(0.055, 0.425),
     new THREE.Vector2(0.001, 0.43)
   ];
-  const bodyGeo = new THREE.LatheGeometry(torsoPts, 10);
+  const bodyGeo = new THREE.LatheGeometry(torsoPts, 8);
   bodyGeo.scale(1.14, 1.0, 0.72);
   bodyGeo.computeVertexNormals();
   const legPts = [
     new THREE.Vector2(0.001, -0.68),
-    new THREE.Vector2(0.072, -0.68),
-    new THREE.Vector2(0.062, -0.62),
+    new THREE.Vector2(0.072, -0.66),
     new THREE.Vector2(0.048, -0.56),
-    new THREE.Vector2(0.056, -0.34),
-    new THREE.Vector2(0.072, -0.02),
-    new THREE.Vector2(0.066, 0.035),
+    new THREE.Vector2(0.058, -0.32),
+    new THREE.Vector2(0.070, 0.02),
     new THREE.Vector2(0.001, 0.05)
   ];
-  const legGeo = new THREE.LatheGeometry(legPts, 8);
+  const legGeo = new THREE.LatheGeometry(legPts, 6);
   legGeo.scale(0.92, 1.0, 1.18);
   legGeo.computeVertexNormals();
-  const armGeo = new THREE.CapsuleGeometry(0.043, 0.36, 3, 6); armGeo.translate(0, -0.22, 0);
-  const headGeo = new THREE.SphereGeometry(0.116, 10, 8); headGeo.scale(0.94, 1.06, 0.95);
-  const hairGeo = new THREE.SphereGeometry(0.121, 10, 6, 0, TAU, 0, PI * 0.56); hairGeo.scale(0.95, 1.06, 0.96);
+  const armGeo = new THREE.CapsuleGeometry(0.043, 0.36, 2, 5); armGeo.translate(0, -0.22, 0);
+  const headGeo = new THREE.SphereGeometry(0.116, 7, 5); headGeo.scale(0.94, 1.06, 0.95);
+  const hairGeo = new THREE.SphereGeometry(0.121, 7, 4, 0, TAU, 0, PI * 0.56); hairGeo.scale(0.95, 1.06, 0.96);
   CROWD_SHARED = {
     geo: {
       body: bodyGeo,
@@ -182,6 +176,7 @@ class StationCrowd {
     this.sidePsdX = opts.sidePsdX || 7.38;
     this.outerCx = opts.outerCx || 9.32;
     this.trPass = opts.trPass || null;
+    this.nav = opts.nav || null;
     this.obstacles = Array.isArray(opts.obstacles) ? opts.obstacles : [];
     this.zMid = (this.trPass && this.trPass.zM) || (this.zPlat + (this.topology === 'island' ? 21 : 14));
     this.zEnd = (this.trPass && this.trPass.zB) || (this.zPlat + (this.topology === 'island' ? 33 : 24));
@@ -189,7 +184,11 @@ class StationCrowd {
     this.doors = doorsZ.slice().sort((a, b) => a - b);
     this.hasTransfer = !!(st && st.tr && st.tr.length && (!this.trPass || (this.trPass.doors && this.trPass.doors.length)));
     this.trCount = this.hasTransfer ? (this.topology === 'island' ? 14 : 8) : 0;
-    this.N = 54 + this.trCount;
+    this.concCount = (this.nav && this.nav.concourseKind === 'hall')
+      ? 10
+      : (this.nav && this.nav.concourseKind === 'bridge' && Array.isArray(this.nav.ramps) && this.nav.ramps.length) ? 4 : 0;
+    this.N = 54 + this.trCount + this.concCount;
+    this._simT = 0;
     this.waitingCount = (typeof G !== 'undefined' && G.tod === 'night') ? 13 : (typeof G !== 'undefined' && G.tod === 'day') ? 30 : 24;
     this.rng = mulberry32(9001 + st.index * 137);
     this.exchanged = false;
@@ -303,17 +302,79 @@ class StationCrowd {
     this.exchangeTotal = 0;
     this.exchangeBoard = [];
     this.doorT = 0;
+    this._simT = 0;
     const rng = this.rng;
     const cfg = this._navCfg();
     this.people = [];
     const placed = [];
-    const baseN = this.N - this.trCount;
+    const baseN = this.N - this.trCount - this.concCount;
+    const trEndN = baseN + this.trCount;
     const waitMin = Math.max(-(this.zPlat - 6), this.zPlat - this.trainLen - 2);
     const waitMax = this.zPlat - 4;
     const isOuter = this.topology === 'side' || this.topology === 'double_island';
     const outerTrX = (this.trPass && this.trPass.xOff != null) ? this.trPass.xOff : -this.outerCx;
+    const concNav = this.nav;
+    const concFloorY = (concNav && concNav.areas && concNav.areas[0]) ? (concNav.areas[0].y + 0.08) : (this.pt + 4.35);
+    const concRamps = (concNav && Array.isArray(concNav.ramps)) ? concNav.ramps : [];
+    const escRamps = concRamps.filter(r => r.kind !== 'stairs');
+    const rampPool = escRamps.length ? escRamps : concRamps;
     for (let i = 0; i < this.N; i++) {
-      if (i >= baseN) {
+      if (i >= trEndN) {
+        const k = i - trEndN;
+        if (rampPool.length && k < Math.min(6, this.concCount)) {
+          const ramp = rampPool[k % rampPool.length];
+          const tInit = ((k * 0.27) + 0.15) % 0.85;
+          const xRight = ramp.x1 - 0.24 - (k % 2) * 0.06;
+          const dirTravel = ramp.autoDir < 0 ? -1 : 1;
+          const zSpan = ramp.zTop - ramp.zBottom;
+          const ySpan = ramp.yTop - ramp.yBottom;
+          const faceZ = dirTravel * zSpan >= 0 ? 0 : PI;
+          this.people.push({
+            x: xRight,
+            y: ramp.yBottom + ySpan * tInit,
+            z: ramp.zBottom + zSpan * tInit,
+            ramp,
+            rampT: tInit,
+            dirTravel,
+            state: 'conc_ramp',
+            rot: faceZ,
+            phase: rng() * TAU,
+            speed: ramp.kind === 'stairs' ? 0.55 : (ramp.speed || 0.62),
+            h: 0.90 + rng() * 0.10,
+            scale: 1,
+            fade: 0,
+            moving: ramp.kind === 'stairs'
+          });
+        } else {
+          // 站厅闸机宽通道（x = -3.63）及西侧商业廊道往返客流
+          const wk = k - Math.min(6, this.concCount);
+          const westCorridor = concNav && concNav.paidZone && concNav.paidZone.westCorridor && (wk % 2 === 1);
+          const xStart = westCorridor ? -8.45 : -3.63;
+          const zA = westCorridor ? -28 : (wk < 2 ? -51.5 : 39.5);
+          const zB = westCorridor ? 28 : (wk < 2 ? -39.5 : 51.5);
+          const zInit = zA + (zB - zA) * ((wk * 0.35 + 0.2) % 0.8);
+          this.people.push({
+            x: xStart,
+            y: concFloorY,
+            z: zInit,
+            tx: xStart,
+            tz: (wk % 2 === 0) ? zB : zA,
+            wpA: { x: xStart, z: zA },
+            wpB: { x: xStart, z: zB },
+            wpDir: wk % 2 === 0 ? 1 : -1,
+            state: 'conc_walk',
+            rot: wk % 2 === 0 ? 0 : PI,
+            phase: rng() * TAU,
+            speed: 1.15 + (wk % 3) * 0.12,
+            h: 0.90 + rng() * 0.11,
+            scale: 1,
+            fade: 0,
+            moving: true
+          });
+        }
+        continue;
+      }
+      if (i >= baseN && i < trEndN) {
         // 换乘通道双向真实客流：岛式在中央走廊，侧式/双岛严格限定于 -X 侧站台与外侧换乘廊，绝不踏入正线轨道
         const k = i - baseN;
         const toHall = (k % 2) === 0;
@@ -410,6 +471,8 @@ class StationCrowd {
     this.doorT = doorT || 0;
     if (activeSide === -1 || activeSide === 1) this.activeSide = activeSide;
     if (doorT > 0.72 && !this.exchanged) this.startExchange(this.activeSide);
+    if (this.exchanged && this.doorT > 0.45) this.exchangeAge = (this.exchangeAge || 0) + dt;
+    else if (!this.exchanged || this.doorT < 0.12) this.exchangeAge = 0;
     if (this.boardDelay > 0) {
       this.boardDelay -= dt;
       if (this.boardDelay <= 0) this.startBoarding();
@@ -419,13 +482,14 @@ class StationCrowd {
     if (doorT < 0.12) {
       for (const p of this.people) {
         if (p.state === 'board') {
-          p.state = 'wait'; p.speed = 0;
+          p.state = 'wait'; p.speed = 0; p._stateT = 0; p._stuckT = 0;
           crowdResolvePoint(p, cfg, p.platSide || -1, false, false, 0.28);
         }
       }
     }
     const N = this.N;
-    const t = performance.now() * 0.001;
+    this._simT = (this._simT || 0) + dt;
+    const t = this._simT;
     const d = this.dummy, q = this._q, q2 = this._q2, v = this._v;
     this._idleTick = (this._idleTick + 1) & 3;
     const idlePhase = this._idleTick;
@@ -439,8 +503,42 @@ class StationCrowd {
       if (!force && p.state === 'wait' && !p.moving && ((i + idlePhase) & 3) !== 0) continue;
       dirty = true;
 
-      // 换乘通道客流：严格沿本侧通道双车道折返，不穿护栏/不跨轨行区
-      if (p.state === 'tr_to_hall') {
+      // 换乘通道客流与站厅/扶梯右立客流：均受模拟时钟 dt 驱动
+      if (p.state === 'conc_ramp' && p.ramp) {
+        const rm = p.ramp;
+        const zSpan = rm.zTop - rm.zBottom;
+        const stepT = ((p.speed * Math.cos(0.5)) / Math.max(1, Math.abs(zSpan))) * dt;
+        p.rampT = (p.rampT + p.dirTravel * stepT) % 1;
+        if (p.rampT < 0) p.rampT += 1;
+        p.x = rm.x1 - 0.24;
+        p.y = rm.yBottom + (rm.yTop - rm.yBottom) * p.rampT;
+        p.z = rm.zBottom + zSpan * p.rampT;
+        if (rm.kind === 'stairs') {
+          p.phase += dt * 7.2;
+          p.moving = true;
+        } else {
+          p.moving = false;
+        }
+      } else if (p.state === 'conc_walk') {
+        const dx = p.tx - p.x, dz = p.tz - p.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.45) {
+          p.wpDir *= -1;
+          const next = p.wpDir > 0 ? p.wpB : p.wpA;
+          p.tx = next.x; p.tz = next.z;
+        } else {
+          const sp = Math.min(dist, p.speed * dt);
+          p.x += (dx / dist) * sp;
+          p.z += (dz / dist) * sp;
+          const targetRot = Math.atan2(dx, dz);
+          let dr = targetRot - p.rot;
+          while (dr > PI) dr -= TAU;
+          while (dr < -PI) dr += TAU;
+          p.rot += dr * Math.min(1, dt * 7);
+          p.phase += dt * 7.8;
+        }
+        p.moving = true;
+      } else if (p.state === 'tr_to_hall') {
         const targetX = p.z < this.zMid ? (p.laneOut != null ? p.laneOut : (isOuter ? -this.outerCx + 0.45 : 1.25)) : (p.portalX != null ? p.portalX : (isOuter ? -this.outerCx : 1.5));
         const targetZ = p.z < this.zMid ? (this.zMid + 1.0) : p.tz;
         const dx = targetX - p.x, dz = targetZ - p.z;
@@ -487,16 +585,69 @@ class StationCrowd {
           p.moving = true;
         }
       } else if (p.state === 'board' || p.state === 'alight' || p.state === 'leave') {
-        // 站台上下车行走（实时避让立柱/电梯/扶梯/长椅，并严守站台边缘安全线）
-        const dx = p.tx - p.x, dz = p.tz - p.z;
-        const dist = Math.hypot(dx, dz);
-        const allowDoorEdge = (p.state === 'board' && this.doorT > 0.52 && Math.abs(p.z - p.tz) < 0.95)
-          || (p.state === 'alight' && dist > 1.2);
-        if (dist > 0.28) {
-          const sp = p.speed * dt;
-          p.x += dx / dist * Math.min(sp, dist);
-          p.z += dz / dist * Math.min(sp, dist);
-          crowdResolvePoint(p, cfg, p.platSide || -1, false, allowDoorEdge, 0.28);
+        // 站台上下车行走：两段式避障 + 滞留切向绕行 + 超时保底收口，杜绝在柱椅前死锁拖延
+        p._stateT = (p._stateT || 0) + dt;
+        const sgn = p.platSide || -1;
+        const needLaneFirst = p.state === 'board' && Math.abs(p.z - p.tz) > 0.85;
+        const goalX = needLaneFirst
+          ? (isOuter ? sgn * (this.sidePsdX + 0.95) : sgn * Math.max(0.85, this.platHalfW - 0.95))
+          : p.tx;
+        const dx = goalX - p.x, dz = p.tz - p.z;
+        const distGoal = Math.hypot(dx, dz);
+        const distFinal = Math.hypot(p.tx - p.x, p.tz - p.z);
+        const allowDoorEdge = (p.state === 'board' && this.doorT > 0.45 && Math.abs(p.z - p.tz) < 0.95)
+          || (p.state === 'alight' && distFinal > 1.0);
+        const age = this.exchangeAge || 0;
+        const finishAlight = () => {
+          p._stateT = 0; p._stuckT = 0; p.moving = false;
+          const canTransferFromHere = this.hasTransfer && (!isOuter || (p.platSide < 0 && this.trPass && this.trPass.outerPlat));
+          if (canTransferFromHere && (i % 2 === 0)) {
+            p.state = 'tr_to_hall';
+            if (isOuter) {
+              const outerTrX = (this.trPass && this.trPass.xOff != null) ? this.trPass.xOff : -this.outerCx;
+              p.laneOut = outerTrX + 0.86;
+              p.laneBack = outerTrX - 0.86;
+              p.portalX = outerTrX + 0.30;
+              p.platTargetX = outerTrX - 0.86;
+            } else {
+              const lm = Math.min(this.platHalfW - 0.85, 0.85 + (i % 4) * 0.36);
+              p.laneOut = lm;
+              p.laneBack = -lm;
+              p.portalX = (i % 3 === 0 ? -1 : 1) * Math.min(1.75, ((this.trPass && this.trPass.hallHalfW) || 3.6) - 0.65);
+              p.platTargetX = -lm;
+            }
+            p.tz = this.zEnd - 2.6 - (i % 3) * 0.8;
+            p.moving = true;
+          } else {
+            p.state = 'leave';
+            p.tx = isOuter ? (sgn * (this.outerCx - 0.82)) : (sgn * 0.95);
+            p.tz = p.z >= 0 ? 40.2 : -40.2;
+          }
+        };
+
+        if (p.state === 'board' && (distFinal <= 0.32 || p._stuckT > 1.5 || p._stateT > 8.0 || age > 10.5)) {
+          p.moving = false; p.state = 'gone'; p.fade = 0.28; p._stuckT = 0;
+        } else if (p.state === 'alight' && (distFinal <= 0.34 || p._stuckT > 1.5 || p._stateT > 6.0 || age > 9.0)) {
+          finishAlight();
+        } else if (p.state === 'leave' && (distFinal <= 0.34 || p._stuckT > 1.5 || p._stateT > 9.0)) {
+          p.moving = false; p.state = 'gone'; p.fade = 0.30; p._stuckT = 0;
+        } else if (distGoal > 0.05) {
+          const prevX = p.x, prevZ = p.z;
+          const sp = Math.max(1.2, p.speed || 1.6) * dt;
+          p.x += dx / distGoal * Math.min(sp, distGoal);
+          p.z += dz / distGoal * Math.min(sp, distGoal);
+          crowdResolvePoint(p, cfg, sgn, false, allowDoorEdge, 0.28);
+          const moved = Math.hypot(p.x - prevX, p.z - prevZ);
+          if (moved < sp * 0.25 && distFinal > 0.35) {
+            p._stuckT = (p._stuckT || 0) + dt;
+            const sideSign = (i % 2 === 0) ? 1 : -1;
+            const perp = sp * 0.95 * sideSign;
+            p.x += (-dz / distGoal) * perp;
+            p.z += (dx / distGoal) * perp;
+            crowdResolvePoint(p, cfg, sgn, false, allowDoorEdge, 0.28);
+          } else {
+            p._stuckT = Math.max(0, (p._stuckT || 0) - dt * 0.5);
+          }
           const targetRot = Math.atan2(dx, dz);
           let dr = targetRot - p.rot;
           while (dr > PI) dr -= TAU;
@@ -504,37 +655,6 @@ class StationCrowd {
           p.rot += dr * Math.min(1, dt * 7);
           p.phase += dt * 8.4;
           p.moving = true;
-        } else {
-          p.moving = false;
-          if (p.state === 'board') { p.state = 'gone'; p.fade = 0.32; }
-          else if (p.state === 'alight') {
-            const canTransferFromHere = this.hasTransfer && (!isOuter || (p.platSide < 0 && this.trPass && this.trPass.outerPlat));
-            if (canTransferFromHere && (i % 2 === 0)) {
-              p.state = 'tr_to_hall';
-              if (isOuter) {
-                const outerTrX = (this.trPass && this.trPass.xOff != null) ? this.trPass.xOff : -this.outerCx;
-                p.laneOut = outerTrX + 0.86;
-                p.laneBack = outerTrX - 0.86;
-                p.portalX = outerTrX + 0.30;
-                p.platTargetX = outerTrX - 0.86;
-              } else {
-                const lm = Math.min(this.platHalfW - 0.85, 0.85 + (i % 4) * 0.36);
-                p.laneOut = lm;
-                p.laneBack = -lm;
-                p.portalX = (i % 3 === 0 ? -1 : 1) * Math.min(1.75, ((this.trPass && this.trPass.hallHalfW) || 3.6) - 0.65);
-                p.platTargetX = -lm;
-              }
-              p.tz = this.zEnd - 2.6 - (i % 3) * 0.8;
-              p.moving = true;
-            } else {
-              // 走向楼扶梯敞口入口（z = ±40.2），侧式站台优先沿净空侧道前进避开中线柱椅
-              p.state = 'leave';
-              const sgn = p.platSide || -1;
-              p.tx = isOuter ? (sgn * (this.outerCx - 0.82)) : (sgn * 0.95);
-              p.tz = p.z >= 0 ? 40.2 : -40.2;
-            }
-          }
-          else if (p.state === 'leave') { p.state = 'gone'; p.fade = 0.35; }
         }
       } else {
         p.moving = false;
@@ -548,7 +668,7 @@ class StationCrowd {
 
       const h = p.h * p.scale;
       const bob = p.moving ? Math.abs(Math.sin(p.phase)) * 0.025 : Math.sin(t * 1.3 + p.phase) * 0.005;
-      const yb = this.pt + bob;
+      const yb = (p.y != null ? p.y : this.pt) + bob;
       q.setFromAxisAngle(CROWD_UP, p.rot);
       const legA = p.moving ? Math.sin(p.phase) * 0.45 : 0;
       const armA = p.moving ? -Math.sin(p.phase) * 0.36 : 0.04;
@@ -592,6 +712,14 @@ class StationCrowd {
       }
     }
 
+    if (this.exchanged && (this.exchangeAge || 0) > 10.5 && Array.isArray(this.exchangeBoard)) {
+      for (const p of this.exchangeBoard) {
+        if (p.state === 'wait' || p.state === 'board') {
+          p.state = 'gone'; p.fade = 0.28; p.moving = false;
+        }
+      }
+    }
+
     if (dirty) {
       [this.body, this.head, this.hair, this.legL, this.legR, this.armL, this.armR].forEach(m => {
         m.instanceMatrix.needsUpdate = true;
@@ -612,7 +740,9 @@ class StationCrowd {
       p.platSide = sgn;
       p.tx = boardTx;
       p.tz = this.nearestDoor(p.z);
-      p.speed = 1.35 + rng() * 0.35;
+      p.speed = 1.80 + rng() * 0.45;
+      p._stateT = 0;
+      p._stuckT = 0;
     }
     this.boardQueue = [];
   }
@@ -628,24 +758,28 @@ class StationCrowd {
 
   startExchange(sideArg) {
     this.exchanged = true;
+    this.exchangeAge = 0;
     const rng = this.rng;
     const sgn = (sideArg === 1 || sideArg === -1) ? sideArg : (this.activeSide === 1 ? 1 : -1);
     this.activeSide = sgn;
     const isOuter = this.topology === 'side' || this.topology === 'double_island';
     const cfg = this._navCfg();
-    // 仅组织开门同侧的候车乘客登车，杜绝乘客横穿站台设施或撞向未开门的对侧屏蔽门
-    const sameSideWait = this.people.filter(p => p.state === 'wait' && (p.platSide || -1) === sgn);
-    this.boardQueue = sameSideWait
-      .sort((a, b) => Math.abs(this.nearestDoor(a.z) - a.z) - Math.abs(this.nearestDoor(b.z) - b.z))
-      .slice(0, 12);
-    this.boardDelay = 2.2;
+    // 优先组织距车门较近的同侧候车乘客登车，杜绝远处/斜跨障碍乘客拖慢乘降节奏
+    const sameSideWait = this.people
+      .filter(p => p.state === 'wait' && (p.platSide || -1) === sgn)
+      .sort((a, b) => Math.abs(this.nearestDoor(a.z) - a.z) - Math.abs(this.nearestDoor(b.z) - b.z));
+    const nearWait = sameSideWait.filter(p => Math.abs(this.nearestDoor(p.z) - p.z) <= 18);
+    this.boardQueue = (nearWait.length >= 4 ? nearWait : sameSideWait).slice(0, 10);
+    this.boardDelay = 0.9;
     const spare = this.people.filter(p => p.state === 'spare');
-    const nAlight = Math.min(10, spare.length);
+    const nAlight = Math.min(8, spare.length);
     for (let k = 0; k < nAlight; k++) {
       const p = spare[k];
       const door = this.doors[Math.floor(rng() * this.doors.length)];
       p.state = 'alight';
       p.platSide = sgn;
+      p._stateT = 0;
+      p._stuckT = 0;
       if (isOuter) {
         p.x = sgn * (this.sidePsdX + 0.22);
         p.rot = sgn < 0 ? -PI / 2 : PI / 2;
@@ -657,9 +791,13 @@ class StationCrowd {
       }
       p.z = door;
       p.scale = 1;
-      p.tz = Math.max(-(this.zPlat - 4), Math.min(this.zPlat - 4, door + (rng() - 0.5) * 8));
-      p.speed = 1.35 + rng() * 0.45;
+      p.tz = Math.max(-(this.zPlat - 4), Math.min(this.zPlat - 4, door + (rng() - 0.5) * 4.5));
+      p.speed = 1.75 + rng() * 0.45;
       crowdResolvePoint(p, cfg, sgn, false, true, 0.26);
+      // 校验下车终点同样位于可行走无障区，彻底消除目标落在柱椅内导致永不达标的死锁
+      const tgt = crowdResolvePoint({ x: p.tx, z: p.tz }, cfg, sgn, false, false, 0.30);
+      p.tx = tgt.x;
+      p.tz = tgt.z;
     }
     this.exchangeTotal = this.boardQueue.length + nAlight;
     /* 上车队列会在 startBoarding() 里清空，这里留一份快照供 exchangeStatus() 统计剩余人数 */

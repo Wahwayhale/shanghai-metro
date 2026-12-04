@@ -1303,7 +1303,7 @@
     "延安西路": {
       "lat": 31.211462,
       "lon": 121.412415,
-      "en": "West Yan'an Road",
+      "en": "YanAn XiLu",
       "byLine": {
         "3": {
           "elevType": "elevated",
@@ -1939,7 +1939,7 @@
     "东安路": {
       "lat": 31.192723,
       "lon": 121.45031,
-      "en": "Dong'an Road",
+      "en": "DongAn Road",
       "byLine": {
         "4": {
           "elevType": "underground_deep",
@@ -4746,13 +4746,13 @@
         "11": {
           "elevType": "at_grade",
           "y": -2.8,
-          "topology": "island",
-          "halfPsd": false
+          "topology": "side",
+          "halfPsd": true
         }
       },
       "y": -2.8,
       "elevType": "at_grade",
-      "topology": "island"
+      "topology": "side"
     },
     "嘉定北": {
       "lat": 31.393505,
@@ -5228,14 +5228,14 @@
       "en": "Disney Resort",
       "byLine": {
         "11": {
-          "elevType": "at_grade",
-          "y": -2.8,
+          "elevType": "underground_shallow",
+          "y": -13,
           "topology": "island",
           "halfPsd": false
         }
       },
-      "y": -2.8,
-      "elevType": "at_grade",
+      "y": -13,
+      "elevType": "underground_shallow",
       "topology": "island"
     },
     "七莘路": {

@@ -35,7 +35,7 @@ class AiTrain {
       : !!(this.serviceKind !== '大站车' && path && path.sidingRanges && path.sidingRanges.length);
     this.train = opts.train || new Train(line, path, {
       cars: this.cars, player: false, lateral: this.lateral, dir: this.dir, dest: this.dest, liteInterior: true,
-      usesPassingLoop: this.usesPassingLoop
+      usesPassingLoop: this.usesPassingLoop, serviceKind: this.serviceKind
     });
     this.train.usesPassingLoop = this.usesPassingLoop;
     this.train.ai = this;
@@ -118,7 +118,12 @@ class AiTrain {
       this.state = 'run';
     }
     const leader = this.leader();
-    this._C.departureAllowed = (this.doorPhase !== 'locked' || !this._psd || this._psd.psd.t <= 0.001)
+    const originOperation = this.entryGap != null && this.path.aiOperations && this.path.aiOperations[this.dir];
+    const originWindow = originOperation ? operatingWindowAt(G.clock, originOperation) : null;
+    const inOperation = !originWindow || (G.clock >= originWindow.first && G.clock <= originWindow.last);
+    if (originWindow && G.clock > originWindow.last && G.walk?.inTrain?.aiRef !== this) { this.retire = true; return; }
+    this._C.departureAllowed = inOperation && (!originOperation || G.clock >= (this.path.aiNextDeparture[this.dir] || 0))
+      && (this.doorPhase !== 'locked' || !this._psd || this._psd.psd.t <= 0.001)
       && (this.entryGap == null || this.state !== 'dwell' || aiEntryReady(this.dir, this));
     if (this.managed && this.state === 'turnback' && this.dwellT + dt > this._C.turnbackTime
       && G.walk?.inTrain?.aiRef !== this) {
@@ -136,6 +141,7 @@ class AiTrain {
     this._audioAcc = dt > 1e-4 ? (this.v - prevV) / dt : 0;
     this._events = r.events;
     if (r.events.includes('station:depart')) {
+      if (this.entryGap != null && originOperation) this.path.aiNextDeparture[this.dir] = originOperation.departures ? operatingNextStart(G.clock + 1, originOperation) : G.clock + Math.max(60, operatingHeadwayAt(G.clock, originOperation) || 300);
       // 若 AI 在始发站因 entryGap 排队等待出清，实际发车时刻晚于排表，须按实发时刻平移本趟运行图
       if (this.entryGap != null && this.service && this.service.stops && this.service.stops.length) {
         const dep0 = this.service.stops[0].dep;
@@ -163,8 +169,13 @@ class AiTrain {
     if (render) this.syncVisual();
   }
 
-  syncVisual() {
+  syncVisual(force = false) {
     if (!this.dead && this.train) {
+      if (!force && this.train.group && !this.train.group.visible) {
+        this._visualDirty = true;
+        return;
+      }
+      this._visualDirty = false;
       this.train.lateral = this.lateral;
       this.train.dir = this.dir;
       this.train.setDoorT(this.doorT);
@@ -192,6 +203,7 @@ class AiTrain {
 
   dispose(root) {
     this.dead = true;
+    if (this.train.line && this.train.line.model === 'L16') { l16DisposeDisplays(this.train); l16DisposeDestination(this.train); }
     root?.remove(this.train.group);
     disposeSceneResources(this.train.group, sharedRenderRoots());
   }
@@ -284,12 +296,26 @@ function spawnAiTrains(route, stockLine, root) {
   route.aiNextNo = 100;
   route.aiDispatchSecond = null;
   route.aiServiceBases = new Map();
+  route.aiNextDeparture = { 1: 0, '-1': 0 };
+  route.aiOperations = {};
+  if (typeof operatingOptionsFor === 'function' && typeof OPERATION_TIMES !== 'undefined') {
+    const source = route.def.stations || stockLine.stations;
+    for (const dir of [1, -1]) route.aiOperations[dir] = operatingOptionsFor(
+      Object.assign({}, route.def, { stations: dir > 0 ? source : source.slice().reverse() }), stockLine, OPERATION_TIMES, route.def.operationWeekday == null ? 1 : route.def.operationWeekday);
+  }
   const stations = route.stations;
   const clockSec = route.startSec;
+  for (const dir of [1, -1]) {
+    const operation = route.aiOperations[dir];
+    if (operation) route.aiNextDeparture[dir] = operatingNextStart(clockSec, operation);
+  }
   const sp = typeof lineConsistSpec === 'function' ? lineConsistSpec(stockLine) : null;
   const len = sp ? sp.len : (6 * CAR_LEN + 5 * CAR_GAP);
   const range = ttAiStationGapRangeAt(clockSec);
   for (const dir of [1, -1]) {
+    const operation = route.aiOperations[dir];
+    const window = operation ? operatingWindowAt(clockSec, operation) : null;
+    if (window && (clockSec < window.first || clockSec > window.last)) continue;
     let order = ttAiStationGapAt(clockSec, 0), slot = 0;
     while (order < stations.length - 1) {
       const idx = dir > 0 ? order : stations.length - 1 - order;
@@ -346,6 +372,13 @@ function aiBerthClear(route, dir, len, except, entry = false, ignorePlayer = fal
 }
 
 function dispatchAiAtOrigin(dir) {
+  const operation = path.aiOperations && path.aiOperations[dir];
+  if (operation) {
+    const window = operatingWindowAt(G.clock, operation);
+    // Reserve one real waiting service before its slot; the update gate controls departure.
+    if (G.clock < window.first - AI_DEFAULTS.AI_TERMINAL_DWELL || G.clock > window.last
+      || (path.aiNextDeparture[dir] || 0) > window.last) return null;
+  }
   const stations = path.stations;
   if (stations.length < 2 || aiTrains.some(ai => !ai.dead && ai.dir === dir && ai.entryGap != null)) return null;
   const idx = aiOriginIndex(path, dir);
@@ -365,11 +398,13 @@ function dispatchAiAtOrigin(dir) {
     dir, s, idx, carNo, managed: true, entryGap: ttAiStationGapAt(G.clock, path.aiNextNo),
     dwellNeed: AI_DEFAULTS.AI_TERMINAL_DWELL, state: held ? 'originQueue' : 'dwell',
     doorPhase: held ? null : 'opening',
-    service: aiServiceFor(path, dir, len, idx, G.clock, carNo, true)
+    service: aiServiceFor(path, dir, len, idx, operation
+      ? Math.max(G.clock, (path.aiNextDeparture[dir] || 0) - AI_DEFAULTS.AI_TERMINAL_DWELL) : G.clock, carNo, true)
   });
   (worldGroup || scene).add(ai.train.group);
   ai.syncVisual();
   aiTrains.push(ai);
+  // Advance the slot only on station:depart, so this reservation cannot move its own gate.
   return ai;
 }
 

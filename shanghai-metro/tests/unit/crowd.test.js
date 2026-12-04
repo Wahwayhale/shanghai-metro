@@ -104,6 +104,35 @@ function ok(name, cond, detail) {
     !crowdPointHitsObstacle(pTotem.x, pTotem.z, maglevCfg.obstacles, 0.26) && Math.abs(pTotem.x) <= 3.25, pTotem);
 }
 
+/* ========== 3. 门前存在实体障碍时 12s 内完成上下车（绝不死锁或永留剩余人数） ========== */
+{
+  const THREE = require(path.join(__dirname, '..', '..', 'node_modules', 'three', 'build', 'three.cjs'));
+  global.THREE = THREE;
+  if (global.PI == null) global.PI = Math.PI;
+  if (global.TAU == null) global.TAU = Math.PI * 2;
+  if (!global.performance) global.performance = { now: () => 0 };
+  if (!global.mulberry32) {
+    global.mulberry32 = a => () => { let t = a += 0x6D2B79F5; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const crowdPath = require.resolve(path.join(__dirname, '..', '..', 'parts', '44_crowd.js'));
+  delete require.cache[crowdPath];
+  const { StationCrowd } = require(crowdPath);
+  const obstacles = [
+    { kind: 'circle', cx: -2.2, cz: 0, r: 0.9, tag: 'lift' },
+    { kind: 'box', x0: -2.8, x1: -1.4, z0: 8, z1: 12, tag: 'bench' },
+    { kind: 'box', x0: -2.8, x1: -1.4, z0: -12, z1: -8, tag: 'bench' }
+  ];
+  const doorsZ = [-36, -24, -12, 0, 12, 24, 36];
+  const sc = new StationCrowd(new THREE.Group(), { index: 1, topology: 'island', tr: [] }, true, 1.06, doorsZ, {
+    topology: 'island', platHalf: 70, platHalfW: 4.0, obstacles
+  });
+  sc.startExchange(-1);
+  for (let i = 0; i < 240; i++) sc.update(0.05, 1.0, false, -1);
+  const st = sc.exchangeStatus();
+  ok('门前有障碍物时 12 秒内所有乘客完成乘降（remaining=0, done=true）',
+    st.active === true && st.remaining === 0 && st.done === true, st);
+}
+
 const out = { passed: fail === 0, pass, fail, failed };
 console.log(JSON.stringify(out, null, 1));
 process.exit(out.passed ? 0 : 1);

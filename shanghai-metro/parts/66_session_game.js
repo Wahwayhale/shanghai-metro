@@ -188,7 +188,7 @@ function sessionDistanceKm() {
   return Math.abs(b - a) / 1000;
 }
 
-function sessionCommitLeg() {
+function sessionCommitLeg(legScore, legGrade) {
   const s = G.session;
   if (!s || s.phase !== 'driving') return null;
   const localDir = (typeof playerDirection === 'function') ? playerDirection() : 1;
@@ -210,6 +210,31 @@ function sessionCommitLeg() {
     ? Math.min(1, Math.max(0, (G.atoTime || 0) / G.driveTime))
     : (G.ato ? 1 : 0);
   const unfixed = G.fault ? 1 : 0;
+  const penTotal = (G.penalties || 0) + unfixed * 8;
+  const servedStops = stops.filter(r => r.err !== 99).length;
+  const fallbackGrade = missedStops === 0 && punc >= 88 ? 'A' : (punc >= 72 ? 'B' : 'C');
+  const earning = (typeof calcDriverEarnings === 'function')
+    ? calcDriverEarnings({
+        stops: servedStops,
+        missedStops,
+        km: distKm,
+        score: Number.isFinite(legScore) ? legScore : Math.round(punc),
+        grade: legGrade || fallbackGrade,
+        atoShare: atoRatio,
+        playMode: 'day',
+        dutyTrack: G.dutyTrackExplicit || 'standard_duty',
+        penalties: penTotal,
+        unfixedFaults: unfixed
+      })
+    : null;
+  let legDebtOffset = 0;
+  if (earning && earning.eligible && earning.total > 0 && typeof creditDriverPay === 'function') {
+    const cr = creditDriverPay(earning, {
+      label: `${(typeof line !== 'undefined' && line ? line.name : '地铁')} 运营日第${s.legIndex + 1}段`,
+      detail: `${servedStops}站 · ${distKm.toFixed(1)}km · ${legGrade || fallbackGrade}级`
+    });
+    legDebtOffset = cr.debtOffset || 0;
+  }
   const rec = {
     leg: s.legIndex + 1,
     dir: netDir,
@@ -224,12 +249,15 @@ function sessionCommitLeg() {
     energyTraction: Math.round((G.energyTraction || 0) * 10) / 10,
     regen: Math.round((G.regen || 0) * 10) / 10,
     distanceKm: Math.round(distKm * 10) / 10,
-    penalties: (G.penalties || 0) + unfixed * 8,
+    penalties: penTotal,
     atoRatio: Math.round(atoRatio * 100) / 100,
     faults: s.legFaults,
     faultsFixed: s.legFaultsFixed,
     crowds: s.legCrowds,
-    crowdsServed: s.legCrowdsServed
+    crowdsServed: s.legCrowdsServed,
+    pay: (earning && earning.eligible) ? earning.total : 0,
+    debtOffset: legDebtOffset,
+    payBreakdown: (earning && earning.breakdown) || null
   };
   s.log.push(rec);
   s.phase = 'intermission';
@@ -303,6 +331,18 @@ function sessionShowIntermission(legScore, legGrade) {
   rv.classList.remove('hidden');
   rv.textContent = next ? `开始下一段（第 ${s.legIndex + 2} 段）` : '开始下一段';
   $('resMenu').textContent = '结束运营日并结算';
+  const legPay = s.log.length ? (s.log[s.log.length - 1].pay || 0) : 0;
+  const legOffset = s.log.length ? (s.log[s.log.length - 1].debtOffset || 0) : 0;
+  const totalPay = s.log.reduce((a, r) => a + (r.pay || 0), 0);
+  if (typeof renderDutyPayBox === 'function') {
+    renderDutyPayBox(null, typeof loadFareWallet === 'function' ? loadFareWallet() : null, {
+      title: '运营日累计薪酬',
+      legPay,
+      debtOffset: legOffset,
+      sessionTotal: totalPay
+    });
+  }
+  if (typeof refreshWalletUi === 'function') refreshWalletUi();
   sessionUpdateHud();
 }
 
@@ -326,6 +366,16 @@ function sessionShowFinal(early) {
   $('resPenalty').innerHTML = (pen > 0 ? '-' + pen : '0') + '<small>分</small>';
   $('resSession').style.display = '';
   $('resSession').innerHTML = sessionResultHtml(score, true);
+  const totalPay = s.log.reduce((a, r) => a + (r.pay || 0), 0);
+  const totalOffset = s.log.reduce((a, r) => a + (r.debtOffset || 0), 0);
+  if (typeof renderDutyPayBox === 'function') {
+    renderDutyPayBox(null, typeof loadFareWallet === 'function' ? loadFareWallet() : null, {
+      title: '运营日驾驶薪酬总计',
+      debtOffset: totalOffset,
+      sessionTotal: totalPay
+    });
+  }
+  if (typeof refreshWalletUi === 'function') refreshWalletUi();
   $('resAgain').classList.add('hidden');
   $('resReverse').classList.add('hidden');
   $('resMenu').textContent = '返回线路选择';
@@ -422,6 +472,11 @@ function sessionSnapshot() {
         lateral: Number(train.lateral), serviceKind: G.serviceKind || routeDef.seg || '大交路',
         destZh: G.destZh || '', service
       };
+      // Optional six-car physical-load snapshot; old v2 saves omit it and rebuild from the legacy policy.
+      if (train.line && train.line.model === 'L16' && train.cars.length === 6
+        && train.cars.every(car => Number.isSafeInteger(car.operationalPaxCount) && car.operationalPaxCount >= 0)) {
+        stock.paxLoadCounts = train.cars.map(car => car.operationalPaxCount);
+      }
       if (['stop', 'dwell'].includes(G.stopState) && path.stations[G.targetIdx]) {
         const berthOffset = G.s - playerStopPos(path.stations[G.targetIdx]);
         if (Number.isFinite(berthOffset) && Math.abs(berthOffset) <= 8) stock.berthOffset = berthOffset;
@@ -437,18 +492,33 @@ function sessionSave(withSnap) {
   s.snap = withSnap ? sessionSnapshot() : null;
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify(sessionToSave(s)));
+    if (typeof notifyHostSaveDirty === 'function') notifyHostSaveDirty('session');
   } catch (e) {
     console.warn('[session] 存档写入失败', e);
   }
 }
 
 function sessionClearSave() {
-  try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* 忽略 */ }
+  try {
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem('sm_session_v1');
+    if (typeof notifyHostSaveDirty === 'function') notifyHostSaveDirty('session_clear');
+  } catch (e) { /* 忽略 */ }
 }
 
 function sessionReadSave() {
   let txt = null;
-  try { txt = localStorage.getItem(SESSION_KEY); } catch (e) { return null; }
+  try {
+    txt = localStorage.getItem(SESSION_KEY);
+    if (!txt) {
+      const legacy = localStorage.getItem('sm_session_v1');
+      if (legacy && sessionFromSave(legacy).ok) {
+        txt = legacy;
+        localStorage.setItem(SESSION_KEY, legacy);
+        localStorage.removeItem('sm_session_v1');
+      }
+    }
+  } catch (e) { if (!txt) return null; }
   if (!txt) return null;
   const r = sessionFromSave(txt);
   return r.ok ? r.data : null;
@@ -553,6 +623,10 @@ function sessionRestoreStock(stock) {
   });
   const terminal = path.stations[stock.service.served[stock.service.served.length - 1]];
   train.setDestination(path.stations.find(st => st.zh === stock.destZh) || terminal);
+  if (train.line && train.line.model === 'L16' && Array.isArray(stock.paxLoadCounts)
+    && stock.paxLoadCounts.length === train.cars.length) {
+    for (let i = 0; i < train.cars.length; i++) train.cars[i].operationalPaxCount = stock.paxLoadCounts[i];
+  }
 
   // 重新布置的车队让出同号车辆及本务所在股道的安全净空。
   const separation = (a, aLen, aDir, b, bLen, bDir) => {
@@ -663,6 +737,11 @@ function sessionResumePrompt() {
   btn.disabled = false;
   btn.onclick = async () => {
     btn.disabled = true;
+    if (typeof AUDIO !== 'undefined') {
+      AUDIO.init();
+      if (typeof AUDIO.unlockPA === 'function') AUDIO.unlockPA();
+      AUDIO.voiceOn = G.voice === 'on';
+    }
     const ok = await sessionResume();
     if (!ok) btn.disabled = false;
   };

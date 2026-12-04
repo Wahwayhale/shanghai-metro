@@ -150,8 +150,8 @@ function splitTraction(o) {
 
   if (o.eb) brake = 1;
   else if (o.atpBrake) { brake = 1; traction = 0; }
-  else if (o.lever > 0.005) traction = o.lever;
-  else if (o.lever < -0.005) brake = -o.lever;
+  else if (o.lever > 0.005) traction = Math.min(1, o.lever);
+  else if (o.lever < -0.005) brake = Math.min(1, -o.lever);
 
   if (o.hscbTripped && traction > 0) traction = 0;
 

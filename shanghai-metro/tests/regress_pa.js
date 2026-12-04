@@ -122,30 +122,37 @@ const FILE_URL = 'file:///' + path.resolve(ROOT, '上海地铁模拟驾驶.html'
   assert(revRun.onArr.kind === 'arr' && revRun.onArr.clipOk === true && revRun.onArr.file.includes('金科路_到站'), '反向到达中间站应触发真实 MP3: ' + JSON.stringify(revRun.onArr));
   assert(revRun.onArr.needTermSuffix === false);
 
-  /* 校验 2 号线 国家会展中心（原徐泾东）真实 MP3 加载 */
-  const l2AliasRes = await page.evaluate(async () => {
-    const a = window.__sim.audio;
-    a.stopPA();
-    const m = a.playStationPA('next', { zh: '国家会展中心' }, { lineBadge: '2', destZh: '浦东1号2号航站楼', isTerm: false });
-    const el = a._paAudio;
-    let err = null;
-    if (el) {
-      if (el.readyState < 1) {
-        await new Promise(res => {
-          const done = () => res();
-          el.addEventListener('loadedmetadata', done, { once: true });
-          el.addEventListener('error', done, { once: true });
-          setTimeout(done, 4000);
-        });
+  /* 校验 2 号线 国家会展中心 与 蟠祥路·国家会计学院 独立真实 MP3 加载 */
+  const l2WestRes = await page.evaluate(async () => {
+    const probeClip = async (stZh, opts) => {
+      const a = window.__sim.audio;
+      a.stopPA();
+      const m = a.playStationPA('next', { zh: stZh }, opts);
+      const el = a._paAudio;
+      let err = null;
+      if (el) {
+        if (el.readyState < 1) {
+          await new Promise(res => {
+            const done = () => res();
+            el.addEventListener('loadedmetadata', done, { once: true });
+            el.addEventListener('error', done, { once: true });
+            setTimeout(done, 4000);
+          });
+        }
+        err = el.error ? el.error.code : null;
       }
-      err = el.error ? el.error.code : null;
-    }
-    const dur = el ? el.duration : 0;
-    a.stopPA();
-    return { m, hasAudio: !!el, err, dur };
+      const dur = el ? el.duration : 0;
+      a.stopPA();
+      return { m, hasAudio: !!el, err, dur };
+    };
+    const necc = await probeClip('国家会展中心', { lineBadge: '2', destZh: '浦东1号2号航站楼', isTerm: false });
+    const snai = await probeClip('蟠祥路·国家会计学院', { lineBadge: '2', destZh: '蟠祥路·国家会计学院', isTerm: true });
+    return { necc, snai };
   });
-  assert(l2AliasRes.m && l2AliasRes.m.clipOk && l2AliasRes.m.file === '02号线/001_徐泾东_下一站.mp3', '2号线 国家会展中心 应命中 001_徐泾东_下一站.mp3: ' + JSON.stringify(l2AliasRes));
-  assert(l2AliasRes.hasAudio && !l2AliasRes.err && l2AliasRes.dur > 0, '2号线 国家会展中心 MP3 应成功加载: ' + JSON.stringify(l2AliasRes));
+  assert(l2WestRes.necc.m && l2WestRes.necc.m.clipOk && l2WestRes.necc.m.file === '02号线/064_国家会展中心_下一站.mp3', '2号线 国家会展中心 应命中 064_国家会展中心_下一站.mp3: ' + JSON.stringify(l2WestRes.necc));
+  assert(l2WestRes.necc.hasAudio && !l2WestRes.necc.err && l2WestRes.necc.dur > 0, '2号线 国家会展中心 MP3 应成功加载: ' + JSON.stringify(l2WestRes.necc));
+  assert(l2WestRes.snai.m && l2WestRes.snai.m.clipOk && l2WestRes.snai.m.file === '02号线/062_蟠祥路·国家会计学院_下一站.mp3', '2号线 蟠祥路·国家会计学院 应命中 062_蟠祥路·国家会计学院_下一站.mp3: ' + JSON.stringify(l2WestRes.snai));
+  assert(l2WestRes.snai.hasAudio && !l2WestRes.snai.err && l2WestRes.snai.dur > 0, '2号线 蟠祥路·国家会计学院 MP3 应成功加载: ' + JSON.stringify(l2WestRes.snai));
 
   /* 验证音频元件真正加载且持续播放中，暂停键同步暂停/恢复 MP3，不截断 */
   await page.evaluate(() => {
@@ -276,14 +283,67 @@ const FILE_URL = 'file:///' + path.resolve(ROOT, '上海地铁模拟驾驶.html'
   assert(l3Res.hasAudio && !l3Res.audioErr && l3Res.audioDur > 0, '3号线石龙路 MP3 应正常加载: ' + JSON.stringify(l3Res));
   assert(l3Res.ttsCalls === 0, '全流程不应调用任何语音合成 speechSynthesis.speak: ttsCalls=' + l3Res.ttsCalls);
 
+  /* 场景 D：15号线景洪路双向 PA（往顾村公园拼接前导跳过紫竹高新区 + 往紫竹高新区直播 060 + 到站 061） */
+  const l15Jinghong = await page.evaluate(async () => {
+    const S = window.__sim;
+    const waitMeta = () => new Promise(res => {
+      const el = S.audio._paAudio;
+      if (!el) return res({ hasAudio: false, err: null, dur: 0, src: '', muted: false });
+      const snap = () => ({ hasAudio: true, err: el.error ? el.error.code : null, dur: el.duration, src: el.currentSrc || el.src, muted: el.muted });
+      if (el.readyState >= 1 || el.error) return res(snap());
+      const done = () => res(snap());
+      el.addEventListener('loadedmetadata', done, { once: true });
+      el.addEventListener('error', done, { once: true });
+      setTimeout(done, 4000);
+    });
+    S.audio.stopPA();
+    const st = { zh: '景洪路', en: 'Jinghong Road' };
+    const toGc = S.audio.playStationPA('next', st, { lineBadge: '15', destZh: '顾村公园', isTerm: false });
+    const toGcEl = await waitMeta();
+    S.audio.stopPA();
+    const toZz = S.audio.playStationPA('next', st, { lineBadge: '15', destZh: '紫竹高新区', isTerm: false });
+    const toZzEl = await waitMeta();
+    S.audio.stopPA();
+    const arrGc = S.audio.playStationPA('arr', st, { lineBadge: '15', destZh: '顾村公园', isTerm: false });
+    const arrGcEl = await waitMeta();
+    S.audio.stopPA();
+    return { toGc, toGcEl, toZz, toZzEl, arrGc, arrGcEl };
+  });
+  assert(
+    l15Jinghong.toGc && l15Jinghong.toGc.file === '15号线/060_景洪路_下一站.mp3' &&
+    l15Jinghong.toGc.prefixFile === '15号线/001_顾村公园_下一站.mp3' &&
+    l15Jinghong.toGc.startAt > 6 && l15Jinghong.toGc.reason === 'dir-intro-splice' &&
+    l15Jinghong.toGcEl.hasAudio && !l15Jinghong.toGcEl.err && l15Jinghong.toGcEl.dur > 40,
+    '15号线 往顾村公园 景洪路 next 应拼接 001 顾村公园前导并加载: ' + JSON.stringify(l15Jinghong.toGc) + ' / ' + JSON.stringify(l15Jinghong.toGcEl)
+  );
+  assert(
+    l15Jinghong.toZz && l15Jinghong.toZz.file === '15号线/060_景洪路_下一站.mp3' &&
+    l15Jinghong.toZz.prefixFile === '' && l15Jinghong.toZz.startAt === 0 &&
+    l15Jinghong.toZzEl.hasAudio && !l15Jinghong.toZzEl.err && l15Jinghong.toZzEl.dur > 20,
+    '15号线 往紫竹高新区 景洪路 next 应直接加载 060_景洪路_下一站.mp3: ' + JSON.stringify(l15Jinghong.toZz) + ' / ' + JSON.stringify(l15Jinghong.toZzEl)
+  );
+  assert(
+    l15Jinghong.arrGc && l15Jinghong.arrGc.file === '15号线/061_景洪路_到站.mp3' &&
+    l15Jinghong.arrGcEl.hasAudio && !l15Jinghong.arrGcEl.err && l15Jinghong.arrGcEl.dur > 18,
+    '15号线 景洪路 到站应加载 061_景洪路_到站.mp3: ' + JSON.stringify(l15Jinghong.arrGc) + ' / ' + JSON.stringify(l15Jinghong.arrGcEl)
+  );
+
   assert(errs.length === 0, '不应有任何 pageerror 或 console.error: ' + JSON.stringify(errs));
 
   console.log(JSON.stringify({
     passed: true,
     briefShort,
     revRun,
-    l2AliasFile: l2AliasRes.m.file,
+    l2WestNeccFile: l2WestRes.necc.m.file,
+    l2WestSnaiFile: l2WestRes.snai.m.file,
     l3File: l3Res.lastPa.file,
+    l15Jinghong: {
+      toGcFile: l15Jinghong.toGc.file,
+      toGcPrefix: l15Jinghong.toGc.prefixFile,
+      toGcStartAt: l15Jinghong.toGc.startAt,
+      toZzFile: l15Jinghong.toZz.file,
+      arrFile: l15Jinghong.arrGc.file
+    },
     ttsCalls: l3Res.ttsCalls,
     audioDur: audioCheck.beforePause.dur,
     queueCheck: { qLen: queueCheck.qLen, file: queueCheck.first.file },

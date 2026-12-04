@@ -5,24 +5,43 @@
 /* ---------------------------------------------------------------- 相机 */
 const qFlip = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, PI, 0));
 
+function portraitFovBoost() {
+  if (!camera || !Number.isFinite(camera.aspect) || camera.aspect >= 1) return 0;
+  return clamp((1 - camera.aspect) * 34, 0, 20);
+}
+
 function updateCamera(dt, snap = false) {
   if (!train) return;
+  const syncL11Cab = (inCab) => {
+    if (!train.line || (train.line.model !== 'L11' && train.line.model !== 'L16')) return;
+    if (train.cab && train.cab.group) train.cab.group.visible = !!inCab;
+    if (train.l11ExtInt) train.l11ExtInt.visible = !inCab;
+  };
+  const pBoost = portraitFovBoost();
   if (G.walk && G.walk.active) {
+    syncL11Cab(false);
     G._camFollowAnchor = null;
     G._camLastMode = -1;
     camera.position.copy(G.walk.pos);
     camera.quaternion.setFromEuler(new THREE.Euler(G.walk.pitch, G.walk.yaw, 0, 'YXZ'));
-    camera.fov = 60;
-    camera.updateProjectionMatrix();
+    const nextFov = 60 + pBoost;
+    if (snap || Math.abs(camera.fov - nextFov) > 1e-6) {
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
     return;
   }
   if (G.freeCam) {
+    syncL11Cab(false);
     G._camFollowAnchor = null;
     G._camLastMode = -1;
     camera.position.copy(G.freeCam.pos);
     camera.lookAt(G.freeCam.look);
-    camera.fov = G.freeCam.fov || 55;
-    camera.updateProjectionMatrix();
+    const nextFov = G.freeCam.fov || 55;
+    if (snap || Math.abs(camera.fov - nextFov) > 1e-6) {
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
     if (train.noseGlass) train.noseGlass.visible = true;
     if (train.noseCabMasks) for (const m of train.noseCabMasks) m.visible = true;
     if (train.noseWipers) for (const w of train.noseWipers) w.visible = true;
@@ -31,6 +50,7 @@ function updateCamera(dt, snap = false) {
   const car = train.cars[0];
   const dir = playerDirection();
   if (G.camMode === 0) {
+    syncL11Cab(true);
     const eyeLocal = train.eyePos.clone();
     if (snap || G._bumpDir !== dir || G._bumpNextS == null || (G._bumpNextS - G.s) * dir > 260 || (G._bumpPrevS != null && (G.s - G._bumpPrevS) * dir < -1)) {
       G._bumpT = -1;
@@ -65,11 +85,13 @@ function updateCamera(dt, snap = false) {
     const look = new THREE.Quaternion().setFromEuler(new THREE.Euler(G.pitch, G.yaw, 0, 'YXZ'));
     camera.quaternion.copy(car.group.quaternion).multiply(qFlip).multiply(look);
     const speedRatio = clamp(G.v / Math.max(1, path.vmax * KMH), 0, 1);
-    const targetFov = 62 + speedRatio * 2.2;
+    const targetFov = 62 + speedRatio * 2.2 + pBoost;
     if (snap || !Number.isFinite(G._cabFov)) G._cabFov = targetFov;
     else G._cabFov += (targetFov - G._cabFov) * (1 - Math.exp(-5 * Math.max(0.001, dt)));
-    camera.fov = G._cabFov;
-    camera.updateProjectionMatrix();
+    if (snap || Math.abs(camera.fov - G._cabFov) > 1e-6) {
+      camera.fov = G._cabFov;
+      camera.updateProjectionMatrix();
+    }
     if (train.noseGlass) train.noseGlass.visible = false;
     if (train.noseCabMasks) for (const m of train.noseCabMasks) m.visible = false;
     if (train.noseWipers) for (const w of train.noseWipers) w.visible = false;
@@ -77,6 +99,7 @@ function updateCamera(dt, snap = false) {
     G._camFollowAnchor = null;
     G._camLastMode = 0;
   } else {
+    syncL11Cab(false);
     const k = snap ? 1 : 1 - Math.exp(-7 * Math.max(0.001, dt));
     if (train.noseGlass) train.noseGlass.visible = true;
     if (train.noseCabMasks) for (const m of train.noseCabMasks) m.visible = true;
@@ -129,26 +152,166 @@ function updateCamera(dt, snap = false) {
     if (followTrain && canCarry) camera.position.add(nose.pos).sub(G._camFollowAnchor);
     camera.position.lerp(targetPos, k);
     camera.lookAt(nose.pos.clone().add(new THREE.Vector3(0, lookY, 0)));
-    camera.fov = fov;
+    const nextFov = fov + pBoost * 0.75;
     G._camFollowAnchor = followTrain ? nose.pos.clone() : null;
     G._camLastMode = G.camMode;
-    camera.updateProjectionMatrix();
+    if (snap || Math.abs(camera.fov - nextFov) > 1e-6) {
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
   }
 }
-/* ---------------- 触屏手柄（P4-1） ---------------- */
+/* ---------------- 触屏手柄（P4-1）与手机横竖屏适配 ---------------- */
+let _orientHintDismissed = false;
+let _lastTouchCtxKey = '';
+
+function resumeTouchAudio() {
+  if (typeof AUDIO !== 'undefined' && AUDIO.ctx && AUDIO.ctx.state === 'suspended') {
+    AUDIO.ctx.resume().catch(() => {});
+  }
+}
+
+function isLandscapeViewport() {
+  const hostState = typeof window !== 'undefined' && window.__METRO_HOST_DISPLAY__ && typeof window.__METRO_HOST_DISPLAY__.getState === 'function'
+    ? window.__METRO_HOST_DISPLAY__.getState()
+    : null;
+  if (hostState && hostState.confirmed && hostState.orientation) {
+    return hostState.orientation === 'landscape';
+  }
+  return window.innerWidth >= window.innerHeight;
+}
+
+function syncAppViewportMetrics() {
+  const root = document.documentElement;
+  if (!root || !root.style) return;
+  const innerW = Math.max(0, Number(window.innerWidth) || root.clientWidth || 0);
+  const innerH = Math.max(0, Number(window.innerHeight) || root.clientHeight || 0);
+  const vv = window.visualViewport;
+  const vvH = (vv && Number.isFinite(vv.height) && vv.height > 0) ? Number(vv.height) : 0;
+  const vvW = (vv && Number.isFinite(vv.width) && vv.width > 0) ? Number(vv.width) : 0;
+  const hw = window.__METRO_HOST_WINDOW__;
+  const hwW = (hw && Number.isFinite(hw.width) && hw.width > 0) ? Number(hw.width) : 0;
+  const hwH = (hw && Number.isFinite(hw.height) && hw.height > 0) ? Number(hw.height) : 0;
+  const effW = (vvW > 0 && innerW > 0) ? Math.min(innerW, vvW) : (innerW || vvW || hwW || 390);
+  const hostSameOrient = hwW > 0 && hwH > 0 && (innerW === 0 || innerH === 0 || (hwW >= hwH) === (innerW >= innerH));
+  const hCandidates = [innerH, vvH, hostSameOrient ? hwH : 0].filter((v) => v > 0);
+  if (hCandidates.length) {
+    root.style.setProperty('--app-h', `${Math.round(Math.min(...hCandidates))}px`);
+  }
+  const refH = hCandidates.length ? Math.min(...hCandidates) : (innerH || 390);
+  const shortSide = Math.max(240, Math.min(effW || 390, refH || 390));
+  const mobScale = Math.max(0.86, Math.min(1.12, +(shortSide / 390).toFixed(3)));
+  root.style.setProperty('--mob-scale', String(mobScale));
+}
+
+function syncViewportClasses() {
+  syncAppViewportMetrics();
+  const portrait = window.innerHeight > window.innerWidth;
+  document.body.classList.toggle('is-portrait', portrait);
+  document.body.classList.toggle('is-landscape', !portrait);
+  document.body.classList.toggle('in-driving', G.mode === 'driving' || G.mode === 'paused');
+  const showHint = !!(G.touchMode && portrait && !_orientHintDismissed);
+  const hint = $('orientHint');
+  if (hint) hint.classList.toggle('show', showHint);
+  document.body.classList.toggle('orient-hint-on', showHint);
+  const land = isLandscapeViewport();
+  const tOrient = $('tOrient');
+  if (tOrient) {
+    tOrient.textContent = land ? '竖屏' : '横屏';
+    tOrient.classList.toggle('on', land);
+  }
+  const mOrient = $('menuOrientBtn');
+  if (mOrient) mOrient.textContent = land ? '退出横屏' : '切换横屏';
+}
+
+async function requestLandscapeToggle(forceLandscape) {
+  resumeTouchAudio();
+  const wantLandscape = typeof forceLandscape === 'boolean' ? forceLandscape : !isLandscapeViewport();
+  const host = typeof window !== 'undefined' ? window.__METRO_HOST_DISPLAY__ : null;
+  if (host && typeof host.setLandscape === 'function') {
+    try {
+      const res = await host.setLandscape(wantLandscape);
+      syncViewportClasses();
+      if (res && res.supported === false) {
+        toast('当前客户端不支持自动旋转，请开启手机自动旋转并横持设备', 'info', 3400);
+        return false;
+      }
+      if (res && res.ok) {
+        if (wantLandscape) _orientHintDismissed = false;
+        return true;
+      }
+      if (res && res.reason && res.reason !== 'ORIENTATION_SUPERSEDED') {
+        toast('横屏切换未生效，可旋转手机自动横屏', 'info', 3000);
+      }
+      return false;
+    } catch (e) {
+      toast('横屏切换失败，请旋转手机自动横屏', 'info', 3000);
+      return false;
+    }
+  }
+  try {
+    if (wantLandscape) {
+      const root = document.documentElement;
+      if (!document.fullscreenElement) {
+        const reqFs = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (reqFs) {
+          try { await reqFs.call(root); } catch (e) { /* iOS Safari 等环境忽略 */ }
+        }
+      }
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        await screen.orientation.lock('landscape');
+        syncViewportClasses();
+        toast('已切换横屏显示', 'good', 2000);
+        return true;
+      }
+    } else {
+      if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+        try { screen.orientation.unlock(); } catch (e) {}
+      }
+      if (document.fullscreenElement && document.exitFullscreen) {
+        try { await document.exitFullscreen(); } catch (e) {}
+      }
+      syncViewportClasses();
+      return true;
+    }
+  } catch (e) { /* 浏览器阻止自动锁屏时提示用户手动横持 */ }
+  syncViewportClasses();
+  if (wantLandscape && window.innerHeight > window.innerWidth) {
+    toast('当前浏览器不支持自动锁横屏，请开启手机自动旋转并横持设备', 'info', 3600);
+  }
+  return false;
+}
+
 function setTouchMode(on) {
   G.touchMode = !!on;
   document.body.classList.toggle('touch-mode', G.touchMode);
+  syncViewportClasses();
   if (G.touchMode && typeof updateTouchUI === 'function') updateTouchUI();
 }
 
 function updateTouchUI() {
   if (!G.touchMode) return;
+  syncViewportClasses();
+  const walkPad = $('touchWalkPad');
+  if (walkPad) {
+    const seated = !!(G.walk && G.walk.active && G.walk.inTrain && G.walk.inTrain.seated);
+    walkPad.classList.toggle('hidden', seated);
+    if (seated && (touchWalkStick.x || touchWalkStick.y)) {
+      touchWalkStick.x = 0; touchWalkStick.y = 0;
+      const wk = $('touchWalkKnob');
+      if (wk) wk.style.transform = '';
+    }
+  }
+  const tAts = $('tAts');
+  if (tAts && typeof ATS !== 'undefined') tAts.classList.toggle('on', !!ATS.on);
+  if (G.walk && G.walk.active) return;
+
   const knob = $('tKnob'), fill = $('tFill'), txt = $('tLeverTxt');
   if (!knob || !fill) return;
-  const pct = (clamp(G.lever, -1, 1) + 1) / 2;
+  const lv = clamp(Number.isFinite(G.lever) ? G.lever : 0, -1, 1);
+  const pct = (lv + 1) / 2;
   knob.style.left = (pct * 100).toFixed(1) + '%';
-  if (G.lever >= 0) {
+  if (lv >= 0) {
     fill.style.left = '50%';
     fill.style.width = ((pct - 0.5) * 100).toFixed(1) + '%';
     fill.style.background = 'rgba(140,198,63,.55)';
@@ -157,17 +320,65 @@ function updateTouchUI() {
     fill.style.width = ((0.5 - pct) * 100).toFixed(1) + '%';
     fill.style.background = 'rgba(255,107,90,.55)';
   }
-  if (txt) txt.textContent = G.eb ? '紧急制动' : G.lever > 0.005 ? `牵引 ${Math.round(G.lever * 100)}%`
-    : G.lever < -0.005 ? `制动 ${Math.round(-G.lever * 100)}%` : '0%';
+  if (txt) txt.textContent = G.eb ? '紧急制动' : lv > 0.005 ? `牵引 ${Math.round(lv * 100)}%`
+    : lv < -0.005 ? `制动 ${Math.round(-lv * 100)}%` : '0%';
+  const tn = $('tNotch');
+  if (tn) {
+    const liveNotch = (G.ato || G.notchMode === 'smooth')
+      ? (typeof nearestNotch === 'function' ? nearestNotch(lv) : (G.drive ? G.drive.notch : 0))
+      : (Number.isFinite(G.notch) ? Math.round(G.notch) : 0);
+    tn.textContent = (typeof notchLabel === 'function')
+      ? notchLabel(liveNotch, G.eb)
+      : (G.eb ? 'EB' : liveNotch > 0 ? 'P' + liveNotch : liveNotch < 0 ? 'B' + (-liveNotch) : 'N');
+  }
+  const tc = $('tCbtc');
+  if (tc) {
+    const badge = G.cbtcBadge || (G.sigMode === 'fixed' ? (G.ato ? 'AM-I' : 'SM-I') : (G.ato ? 'AM-C' : 'SM-C'));
+    tc.textContent = badge;
+    tc.className = 'touch-cbtc-tag' + ((badge === 'NRM' || badge === 'OFF') ? ' nrm' : (badge.endsWith('-I') || badge === 'RM') ? ' warn' : '');
+  }
   const d = $('tDoor');
-  if (d) d.textContent = G.doorsOpen ? '关门' : '开门';
+  if (d) {
+    d.textContent = G.doorsOpen ? '关门' : '开门';
+    d.classList.toggle('open', !!G.doorsOpen);
+  }
   const a = $('tAto');
   if (a) a.classList.toggle('on', !!G.ato);
   const e = $('tEb');
-  if (e) e.classList.toggle('on', !!G.eb);
+  if (e) {
+    e.classList.toggle('on', !!G.eb);
+    e.textContent = (G.eb && G.v < 0.1) ? '缓解' : '紧急';
+  }
   const s = $('tSpeed'), l = $('tLimit');
   if (s) s.textContent = Math.round(G.v * 3.6);
-  if (l) l.textContent = Math.round(G.limit || 80);
+  if (l) l.textContent = Math.round(G.vPermitted != null ? G.vPermitted : (G.limit || 80));
+
+  /* 情境操作胶囊：按需显示故障处置/退行授权/指差确认/控车模式/回正视角 */
+  const ctxBox = $('touchCtx');
+  if (ctxBox) {
+    const items = [];
+    if (G.fault) items.push(['fault', 'warn', '处置故障']);
+    if (G.stopStatus === 'overshoot_auth' && !G.reverseAuth && Math.abs(G.v) <= 0.15 && !G.doorsOpen) {
+      items.push(['reverse', 'warn', '授权退行 (B)']);
+    } else if (G.reverseAuth) {
+      items.push(['reverse-active', 'ok', '退行中 ≤5km/h']);
+    } else if (G.respotNeeded) {
+      items.push(['respot-tip', 'warn', '欠标·轻推+前移']);
+    }
+    if (G.cabCheckConfirmed === false) items.push(['confirm', 'ok', '指差确认']);
+    if (G.controlMode && G.controlMode !== 'SM') items.push(['mode', '', `模式 ${G.controlMode}`]);
+    if (G.camMode === 0 && (Math.abs(G.yaw) > 0.18 || Math.abs(G.pitch + 0.02) > 0.18)) {
+      items.push(['recenter', '', '回正视角']);
+    }
+    const key = items.map(x => x.join(':')).join('|');
+    if (key !== _lastTouchCtxKey) {
+      _lastTouchCtxKey = key;
+      ctxBox.innerHTML = items.map(([act, cls, label]) =>
+        `<button type="button" data-tctx="${act}"${cls ? ` class="${cls}"` : ''}>${label}</button>`
+      ).join('');
+      ctxBox.classList.toggle('has-items', items.length > 0);
+    }
+  }
 }
 
 function bindTouch() {
@@ -175,6 +386,7 @@ function bindTouch() {
   if (!box) return;
   const track = $('tTrack');
   let dragging = false;
+  let trackPointerId = null;
   const setFromX = clientX => {
     if (G.mode !== 'driving' || G.paused || (G.walk && G.walk.active)) return;
     const r = track.getBoundingClientRect();
@@ -186,24 +398,31 @@ function bindTouch() {
   if (track) {
     track.addEventListener('pointerdown', e => {
       if (G.mode !== 'driving' || G.paused || (G.walk && G.walk.active)) return;
+      resumeTouchAudio();
       dragging = true;
+      trackPointerId = e.pointerId;
       try { track.setPointerCapture(e.pointerId); } catch (err) { /* 部分浏览器不支持 */ }
       setFromX(e.clientX);
       e.preventDefault();
     });
     track.addEventListener('pointermove', e => {
-      if (!dragging) return;
+      if (!dragging || (trackPointerId != null && e.pointerId !== trackPointerId)) return;
       setFromX(e.clientX);
       e.preventDefault();
     });
-    const end = () => { dragging = false; };
+    const end = e => {
+      if (e && trackPointerId != null && e.pointerId !== trackPointerId) return;
+      dragging = false;
+      trackPointerId = null;
+    };
     track.addEventListener('pointerup', end);
     track.addEventListener('pointercancel', end);
-    track.addEventListener('lostpointercapture', end);
+    track.addEventListener('lostpointercapture', () => { dragging = false; trackPointerId = null; });
   }
   box.addEventListener('click', e => {
     const b = e.target.closest('button[data-touch]');
     if (!b) return;
+    resumeTouchAudio();
     if (G.mode !== 'driving' || G.paused || (G.walk && G.walk.active)) return;
     const k = b.dataset.touch;
     if (k === 'door') { if (G.ato) toggleATO(false); if (G.doorsOpen) closeDoors(); else openDoors(); }
@@ -211,20 +430,169 @@ function bindTouch() {
     else if (k === 'horn') AUDIO.horn();
     else if (k === 'eb') { if (G.eb) releaseEB(); else triggerEB('触屏紧急制动'); }
     else if (k === 'zero') setManualLever(0);
+    else if (k === 'notch-up') stepManualNotch(1);
+    else if (k === 'notch-down') stepManualNotch(-1);
     updateTouchUI();
     e.preventDefault();
   });
-  /* 自动识别：粗指针 / 触摸屏 / 窄屏。?touch=1 可强制开启（调试用） */
-  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  const hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
-  const forced = /(?:\?|&)touch=1/.test(location.search);
-  setTouchMode(forced || coarse || (hasTouch && window.innerWidth < 1100));
+
+  /* 顶部快捷工具栏：视角 / 下车 / ATS / 横屏 / 暂停 */
+  const tools = $('touchTools');
+  if (tools) {
+    tools.addEventListener('click', e => {
+      const b = e.target.closest('button[data-ttool]');
+      if (!b) return;
+      resumeTouchAudio();
+      const act = b.dataset.ttool;
+      if (act === 'pause') {
+        if (G.mode === 'driving') togglePause(true);
+        else if (G.mode === 'paused') togglePause(false);
+      } else if (act === 'orient') {
+        requestLandscapeToggle();
+      } else if (act === 'ats') {
+        if (typeof ATS !== 'undefined') ATS.toggle();
+      } else if (act === 'cam') {
+        if (G.mode === 'driving' && !(G.walk && G.walk.active)) {
+          G.camMode = (G.camMode + 1) % 4;
+          toast(['司机室视角', '追车视角', '自由环绕', '站台视角'][G.camMode], 'info', 1600);
+          updateCamera(0, true);
+        }
+      } else if (act === 'walk') {
+        if (G.mode === 'driving') toggleWalk();
+      }
+      updateTouchUI();
+      e.preventDefault();
+    });
+  }
+
+  /* 情境操作胶囊 */
+  const ctxBox = $('touchCtx');
+  if (ctxBox) {
+    ctxBox.addEventListener('click', e => {
+      const b = e.target.closest('button[data-tctx]');
+      if (!b || G.mode !== 'driving' || G.paused) return;
+      resumeTouchAudio();
+      const act = b.dataset.tctx;
+      if (act === 'fault') clearFault(true);
+      else if (act === 'reverse') authorizeReverseSpot();
+      else if (act === 'reverse-active') toast('退行授权生效中 · 点【+】或右拖滑条慢速倒回标内，停稳即可开门', 'info', 3400);
+      else if (act === 'respot-tip') toast('当前为欠标 · 无需退行，轻点【+】推一小格牵引前移对标即可', 'info', 3200);
+      else if (act === 'confirm') confirmCabDispatch();
+      else if (act === 'recenter') { G.yaw = 0; G.pitch = -0.02; }
+      else if (act === 'mode') {
+        const order = ['SM', 'RM', 'NRM'];
+        const cur = order.indexOf(G.controlMode);
+        setControlMode(order[(cur + 1) % order.length]);
+      }
+      updateTouchUI();
+      e.preventDefault();
+    });
+  }
+
+  /* 步行模式虚拟摇杆 */
+  const walkPad = $('touchWalkPad');
+  const walkKnob = $('touchWalkKnob');
+  if (walkPad && walkKnob) {
+    let stickPid = null;
+    const setStick = (clientX, clientY) => {
+      const r = walkPad.getBoundingClientRect();
+      if (r.width <= 0) return;
+      const knobW = walkKnob.offsetWidth || 38;
+      const maxR = Math.max(18, (r.width - knobW) * 0.52);
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      walkKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      touchWalkStick.x = clamp(dx / maxR, -1, 1);
+      touchWalkStick.y = clamp(-dy / maxR, -1, 1);
+    };
+    const resetStick = () => {
+      stickPid = null;
+      walkPad.classList.remove('active');
+      walkKnob.style.transform = '';
+      touchWalkStick.x = 0;
+      touchWalkStick.y = 0;
+    };
+    walkPad.addEventListener('pointerdown', e => {
+      if (G.mode !== 'driving' || G.paused || !(G.walk && G.walk.active)) return;
+      resumeTouchAudio();
+      stickPid = e.pointerId;
+      walkPad.classList.add('active');
+      try { walkPad.setPointerCapture(e.pointerId); } catch (err) {}
+      setStick(e.clientX, e.clientY);
+      e.preventDefault();
+    });
+    walkPad.addEventListener('pointermove', e => {
+      if (stickPid == null || e.pointerId !== stickPid) return;
+      setStick(e.clientX, e.clientY);
+      e.preventDefault();
+    });
+    walkPad.addEventListener('pointerup', e => { if (e.pointerId === stickPid) resetStick(); });
+    walkPad.addEventListener('pointercancel', e => { if (e.pointerId === stickPid) resetStick(); });
+    walkPad.addEventListener('lostpointercapture', resetStick);
+    window.addEventListener('blur', resetStick);
+  }
+
+  /* 触屏点击设施交互提示栏（替代按 E） */
+  const hudAct = $('hudAction');
+  if (hudAct) {
+    hudAct.addEventListener('click', e => {
+      if (!G.touchMode || G.mode !== 'driving' || G.paused || !(G.walk && G.walk.active)) return;
+      resumeTouchAudio();
+      walkInteractE();
+      e.preventDefault();
+    });
+  }
+
+  /* 主菜单横屏按钮与竖屏横屏提示条 */
+  const menuOrientBtn = $('menuOrientBtn');
+  if (menuOrientBtn) menuOrientBtn.addEventListener('click', () => requestLandscapeToggle());
+  const promptBtn = $('orientPromptBtn');
+  if (promptBtn) promptBtn.addEventListener('click', () => requestLandscapeToggle(true));
+  const promptClose = $('orientPromptClose');
+  if (promptClose) promptClose.addEventListener('click', () => { _orientHintDismissed = true; syncViewportClasses(); });
+
+  window.addEventListener('metro:displaychange', () => {
+    syncViewportClasses();
+    if (typeof onResize === 'function') onResize();
+  });
+  if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+    window.visualViewport.addEventListener('resize', () => {
+      syncViewportClasses();
+      if (typeof onResize === 'function') onResize();
+    });
+  }
+
+  /* 自动识别：粗指针 / 移动系统 / 手机尺寸触摸屏（避免把带触屏的 Windows 笔记本误判为手机）。?touch=1 / ?touch=0 可显式覆写 */
+  const forcedOn = /(?:\?|&)touch=1/.test(location.search);
+  const forcedOff = /(?:\?|&)touch=0/.test(location.search);
+  const isMobileEnv = typeof detectMobileGpu === 'function'
+    ? detectMobileGpu()
+    : !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  setTouchMode(!forcedOff && (forcedOn || isMobileEnv));
 }
 
 function bindInput() {
   bindTouch();
   window.addEventListener('keydown', e => {
     if (e.repeat) return;
+    if (e.code === 'Escape') {
+      const sm = $('saveCodeModal');
+      if (sm && !sm.classList.contains('hidden')) {
+        if (typeof closeSaveCodeModal === 'function') closeSaveCodeModal();
+        else sm.classList.add('hidden');
+        return;
+      }
+      const fm = $('fareModal');
+      if (fm && !fm.classList.contains('hidden')) {
+        if (typeof closeFareModal === 'function') closeFareModal();
+        else fm.classList.add('hidden');
+        return;
+      }
+    }
     keys[e.code] = true;
     if (G.mode === 'driving') {
       if (G.walk && G.walk.active) {
@@ -234,6 +602,7 @@ function bindInput() {
         if (e.code === 'KeyE') { walkInteractE(); return; }
         /* G：接管任意列车（打开面板，列车进站后可直接接管） */
         if (e.code === 'KeyG') { toggleTakeoverPanel(); return; }
+        if (e.code === 'KeyT' && G.walk.inTrain && typeof cycleTimeScale === 'function') { cycleTimeScale(); return; }
         if (e.code === 'Escape') {
           const tp = $('takeoverPanel');
           if (tp && !tp.classList.contains('hidden')) { hideTakeoverPanel(); return; }
@@ -250,6 +619,7 @@ function bindInput() {
       }
       if (e.code === 'KeyP') { if (G.ato) toggleATO(false); closeDoors(); }
       if (e.code === 'KeyA') toggleATO();
+      if (e.code === 'KeyT' && typeof cycleTimeScale === 'function') cycleTimeScale();
       if (e.code === 'KeyY') confirmCabDispatch();
       if (e.code === 'KeyH') AUDIO.horn();
       if (e.code === 'KeyL') clearFault(true);
@@ -363,6 +733,9 @@ function bindInput() {
   const canvas = $('scene');
   let cabRay = null, cabPointer = null;
   let pointerStartX = 0, pointerStartY = 0, dragTravel = 0;
+  const activePointers = new Map();
+  let primaryPointerId = null;
+  let pinchDist = 0;
 
   const pickCabControl = (clientX, clientY) => {
     if (G.mode !== 'driving' || G.camMode !== 0 || (G.walk && G.walk.active) || !train || !train.cabControls || !train.cabControls.length) {
@@ -380,34 +753,67 @@ function bindInput() {
     return hits.length ? hits[0] : null;
   };
 
+  const clearCanvasPointers = () => {
+    activePointers.clear();
+    primaryPointerId = null;
+    pinchDist = 0;
+    G.dragging = false;
+  };
+
   canvas.addEventListener('pointerdown', e => {
-    G.dragging = true;
-    G.lastX = e.clientX; G.lastY = e.clientY;
-    pointerStartX = e.clientX; pointerStartY = e.clientY;
-    dragTravel = 0;
+    resumeTouchAudio();
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      primaryPointerId = e.pointerId;
+      G.dragging = true;
+      G.lastX = e.clientX; G.lastY = e.clientY;
+      pointerStartX = e.clientX; pointerStartY = e.clientY;
+      dragTravel = 0;
+      pinchDist = 0;
+    } else if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      pinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      dragTravel = 999;
+    }
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   });
   canvas.addEventListener('pointermove', e => {
-    if (G.dragging) {
-      if (G.mode !== 'driving') return;
-      const dx = e.clientX - G.lastX, dy = e.clientY - G.lastY;
-      dragTravel += Math.hypot(dx, dy);
-      G.lastX = e.clientX; G.lastY = e.clientY;
-      if (G.walk && G.walk.active) {
-        G.walk.yaw -= dx * 0.0032;
-        G.walk.pitch = clamp(G.walk.pitch - dy * 0.0028, -1.1, 1.1);
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size >= 2) {
+        if (G.mode === 'driving' && G.camMode === 2 && !(G.walk && G.walk.active)) {
+          const pts = [...activePointers.values()];
+          const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          if (pinchDist > 0 && d > 0) {
+            G.orbit.dist = clamp(G.orbit.dist - (d - pinchDist) * 0.22, 12, 140);
+          }
+          pinchDist = d;
+        }
         return;
       }
-      if (G.camMode === 0) {
-        G.yaw = clamp(G.yaw - dx * 0.0032, -1.65, 1.65);
-        G.pitch = clamp(G.pitch - dy * 0.0028, -0.95, 0.45);
-      } else if (G.camMode === 2) {
-        G.orbit.az -= dx * 0.006;
-        G.orbit.el = clamp(G.orbit.el + dy * 0.004, 0.02, 1.1);
+      if (G.dragging && e.pointerId === primaryPointerId) {
+        if (G.mode !== 'driving') return;
+        const dx = e.clientX - G.lastX, dy = e.clientY - G.lastY;
+        dragTravel += Math.hypot(dx, dy);
+        G.lastX = e.clientX; G.lastY = e.clientY;
+        const sens = e.pointerType === 'touch' ? 1.35 : 1.0;
+        if (G.walk && G.walk.active) {
+          G.walk.yaw -= dx * 0.0032 * sens;
+          G.walk.pitch = clamp(G.walk.pitch - dy * 0.0028 * sens, -1.1, 1.1);
+          return;
+        }
+        if (G.camMode === 0) {
+          G.yaw = clamp(G.yaw - dx * 0.0032 * sens, -1.65, 1.65);
+          G.pitch = clamp(G.pitch - dy * 0.0028 * sens, -0.95, 0.45);
+        } else if (G.camMode === 2) {
+          G.orbit.az -= dx * 0.006 * sens;
+          G.orbit.el = clamp(G.orbit.el + dy * 0.004 * sens, 0.02, 1.1);
+        }
+        return;
       }
-      return;
     }
-    // 司机室悬停高光与提示
+    if (e.pointerType === 'touch') return;
+    // 司机室悬停高光与提示（仅鼠标指针）
     const hit = pickCabControl(e.clientX, e.clientY);
     if (hit && hit.object && hit.object.userData.cabCtrlId) {
       const id = hit.object.userData.cabCtrlId;
@@ -422,21 +828,33 @@ function bindInput() {
       canvas.style.cursor = '';
     }
   });
-  canvas.addEventListener('pointerup', e => {
-    const wasClick = G.dragging && dragTravel < 6 && e.button === 0;
-    G.dragging = false;
+  const endCanvasPointer = (e, allowClick) => {
+    const clickTol = e.pointerType === 'touch' ? 12 : 6;
+    const wasClick = allowClick && G.dragging && e.pointerId === primaryPointerId && dragTravel < clickTol && (e.pointerType === 'touch' || e.button === 0);
+    activePointers.delete(e.pointerId);
+    if (activePointers.size === 1) {
+      const [id, pt] = activePointers.entries().next().value;
+      primaryPointerId = id;
+      G.lastX = pt.x; G.lastY = pt.y;
+      pinchDist = 0;
+    } else if (activePointers.size === 0) {
+      clearCanvasPointers();
+    }
     if (wasClick) {
       const hit = pickCabControl(e.clientX, e.clientY);
       if (hit && hit.object && hit.object.userData.cabCtrlId && typeof handleCabControlClick === 'function') {
         handleCabControlClick(hit.object.userData.cabCtrlId, hit.uv);
       }
     }
-  });
+  };
+  canvas.addEventListener('pointerup', e => endCanvasPointer(e, true));
+  canvas.addEventListener('pointercancel', e => endCanvasPointer(e, false));
+  canvas.addEventListener('lostpointercapture', e => endCanvasPointer(e, false));
   canvas.addEventListener('wheel', e => {
     if (G.mode !== 'driving') return;
     if (G.camMode === 2) G.orbit.dist = clamp(G.orbit.dist + e.deltaY * 0.03, 12, 140);
   }, { passive: true });
   canvas.addEventListener('contextmenu', e => { e.preventDefault(); G.yaw = 0; G.pitch = -0.02; });
 
-  window.addEventListener('blur', () => { if (G.mode === 'driving') togglePause(true); });
+  window.addEventListener('blur', () => { clearCanvasPointers(); if (G.mode === 'driving') togglePause(true); });
 }

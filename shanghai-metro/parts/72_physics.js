@@ -412,22 +412,18 @@ function stepPhysicsStationAndPa(st, dir, onPlayerStock) {
       }
     }
   }
-  // 到达广播预告：依据该站到站录音实际时长提前触发，尽量在停稳前后完整收尾；若前段仍在播则自动排队不打断
-  if (G.stopState === 'run' && (G.targetIdx > 0 || dir < 0) && !G.announced['arr' + G.targetIdx]) {
-    let arrLead = G.announced['arrLead' + G.targetIdx];
-    if (!arrLead) {
-      let estDur = 17;
-      if (typeof paPickClip === 'function') {
-        const destZh = G.destZh || (path.stations[playerDirection() > 0 ? path.stations.length - 1 : 0] && path.stations[playerDirection() > 0 ? path.stations.length - 1 : 0].zh) || '';
-        const probe = paPickClip(line.badge, st.zh, 'arr', {
-          destZh, isTerm: isLastServed(G.targetIdx), isLoop: !!(routeDef && routeDef.loop)
-        });
-        if (probe && probe.clip && probe.clip.dur) estDur = probe.clip.dur;
-      }
-      arrLead = clamp(estDur * 7.5 + 32, 130, 260);
-      G.announced['arrLead' + G.targetIdx] = arrLead;
+  // 到站广播只在近站且实际接近时触发；按当前速度重算，慢行/候信号不提前报到。
+  if (G.stopState === 'run' && (G.targetIdx > 0 || dir < 0) && !G.announced['arr' + G.targetIdx]
+      && G.v > 0.5 && dist > 0 && dist <= 100) {
+    let estDur = 17;
+    if (typeof paPickClip === 'function') {
+      const destZh = G.destZh || (path.stations[playerDirection() > 0 ? path.stations.length - 1 : 0] && path.stations[playerDirection() > 0 ? path.stations.length - 1 : 0].zh) || '';
+      const probe = paPickClip(line.badge, st.zh, 'arr', {
+        destZh, isTerm: isLastServed(G.targetIdx), isLoop: !!(routeDef && routeDef.loop)
+      });
+      if (probe && probe.clip && probe.clip.dur) estDur = probe.clip.dur;
     }
-    if (dist < arrLead && dist > 12) {
+    if (dist <= paArrivalLeadDistance(G.v, estDur)) {
       G.announced['arr' + G.targetIdx] = true;
       const isTermArr = isLastServed(G.targetIdx);
       if (onPlayerStock) {
@@ -447,13 +443,23 @@ function stepPhysicsStationAndPa(st, dir, onPlayerStock) {
 }
 
 function stepPhysicsDoorsAndDriveHud(dt, st, limit, dynCfg, diffProf, traction, brake, aHead) {
+  /* Keep P4 leaf animation on the same live door-authorization circuit as the existing PSD.
+     The lock blocks opening only; the ordinary door controller still owns opening/closing. */
+  /* A future target is not platform occupancy: a leading AI may still be boarding there.
+     onStopped/onDeparture already own the stop/dwell/run phase transitions. */
+  const ownsPlatform = G.stopState === 'stop' || G.stopState === 'dwell';
+  const activePsd = ownsPlatform && typeof playerPlatformPsd === 'function' ? playerPlatformPsd() : null;
+  const p4Interlock = typeof shmetroP4InterlockState === 'function'
+    ? shmetroP4InterlockState({ doorEnable: G.doorEnable, speed: G.v, stopStatus: G.stopStatus })
+    : { locked: G.doorEnable !== true || Math.abs(G.v) > 0.2, reason: G.stopStatus || 'door-not-authorized' };
+  if (typeof syncShmetroP4PlayerDoorLock === 'function') syncShmetroP4PlayerDoorLock(activePsd, p4Interlock);
+  if (activePsd && typeof activePsd.setService === 'function') activePsd.setService({ line, route: path, direction: G.dir, destination: train.destination });
   const target = G.doorsOpen ? 1 : 0;
   if (G.doorT !== target) {
     G.doorT += Math.sign(target - G.doorT) * dt * 0.33;
     G.doorT = clamp(G.doorT, 0, 1);
     train.setDoorT(G.doorT);
-    const psd = playerPlatformPsd();
-    if (psd) psd.setOpen(G.doorT);
+    if (activePsd) activePsd.setOpen(G.doorT);
   }
 
   G._crowdStatusT = (G._crowdStatusT || 0) + dt;
@@ -623,7 +629,12 @@ function authorizeReverseSpot() {
   G.vWarn = 5.8;
   G.vSbi = 7;
   G.vEbi = 10;
-  playerCabToast('已获行调退行授权 · RM 限速 5 km/h，推牵引倒回标内后制动停稳', 'good', 4800);
+  playerCabToast(
+    G.touchMode
+      ? '已获行调退行授权 · RM 限速 5 km/h，点【+】或右拖滑条慢速倒回标内，停稳后即可开门'
+      : '已获行调退行授权 · RM 限速 5 km/h，按 W 慢速倒回标内后制动停稳',
+    'good', 5200
+  );
   if (!G.walk?.active) AUDIO.beep();
   updateHUD(true);
   return true;
@@ -710,7 +721,7 @@ function atoStep(dt) {
 
 function atoCommand() {
   const st = path.stations[G.targetIdx];
-  if (!st || G.eb) return 0;
+  if (!st || G.eb || G.atpBrake) return 0;
   if (G.doorsOpen || G.doorT > 0.03) return 0;
   const v = G.v;
   if (G.atoState === 'depart') {
@@ -742,31 +753,64 @@ function atoCommand() {
     }
   }
 
-  const req = (v * v) / (2 * Math.max(0.35, d - 1.1));
-
-  // 低速精确对位：考虑制动执行滞后（brakeTau≈0.85s），末段用 0.38 m/s² 平缓包络渐近停车
-  if (d < 16) {
-    const vCrawl = clamp(Math.sqrt(0.76 * Math.max(0.02, d - 0.08)), 0, 3.4);
-    const dvCrawl = vCrawl - v;
-    if (v > vCrawl + 0.05 || req > 0.55) {
-      return -clamp(0.28 + (v - vCrawl) * 1.4, 0.18, 0.95);
+  // 临时限速按时间持续下降：预测同一0.65s时域内的目标，不能只预测车速。
+  const trackedLimit = vLim;
+  let timedLimitDecel = 0;
+  if (G.slowzone && G.clock < G.slowzone.until) {
+    const currentCap = Math.max(0, slowzoneSpeedAt(G.slowzone, G.clock) - 2.0) * KMH;
+    const futureCap = Math.max(0, slowzoneSpeedAt(G.slowzone, Math.min(G.clock + 0.65, G.slowzone.until)) - 2.0) * KMH;
+    if (futureCap < Math.min(currentCap, vLim)) {
+      timedLimitDecel = (Math.min(currentCap, vLim) - futureCap) / 0.65;
+      vLim = Math.min(vLim, futureCap);
     }
-    if (v < 0.16 && d > 0.35) return 0.35;
-    return clamp(dvCrawl * 1.05, -0.85, 0.55);
   }
 
-  let brakeCmd = 0;
-  if (v > vLim + 0.25) brakeCmd = Math.max(brakeCmd, clamp(0.18 + (v - vLim) * 0.62, 0.12, 1));
-  const reqBrkStart = path.vmax > 120 ? 0.78 : 0.42;
-  if (req > reqBrkStart) brakeCmd = Math.max(brakeCmd, clamp(req / 0.95, 0.1, 1));
-  if (brakeCmd > 0.02) return -brakeCmd;
+  /* 速度平方沿里程积分：末段先柔和降到0.32m/s²，20→80m之间连续过渡。
+     相同包络同时决定目标速度和前馈减速度，避免刚松制动又跳回大牵引。 */
+  const x = Math.max(0, d - 0.08);
+  const farDecel = path.vmax > 120 ? 0.72 : 0.65;
+  const nearDecel = 0.32;
+  const ramp = clamp((x - 20) / 60, 0, 1);
+  const curveDecel = nearDecel + (farDecel - nearDecel) * ramp;
+  const brakeArea = nearDecel * x + (farDecel - nearDecel)
+    * (30 * ramp * ramp + Math.max(0, x - 80));
+  const reserve = nearDecel * 0.65;
+  const vStop = Math.sqrt(2 * brakeArea + reserve * reserve) - reserve;
+  const vT = Math.min(vLim, vStop);
 
-  const vTDecel = path.vmax > 120 ? 0.72 : 0.95;
-  const vT = Math.min(vLim, Math.sqrt(2 * vTDecel * Math.max(0, d - 2.0)));
-  if (path.vmax > 120 && req > 0.65) return 0;
-  /* 牵引爬升按运行图口径（约 1.3 m/s²）：原来 0.85 m/s² 的温和曲线
-     会让每段都比计划慢几秒，逐站累积成十几秒晚点。 */
-  if (v < vT - 0.12) return clamp(0.5 + (vT - v) * 1.1, 0, 1.3);
+  const sp = typeof train !== 'undefined' && train && train.spec;
+  const cfg = sp && sp.dynCfg;
+  const grade = path.gradeAt(G.s) * playerDirection();
+  const indoor = path.frameAt(G.s).pos.y < -2;
+  const diff = difficultyProfile(G.diff);
+  const rawMu = indoor ? ((cfg && cfg.MU_DRY) || 0.33) : weatherMu();
+  const hardRail = G.diff === 'hard' && !(sp && sp.maglev);
+  const grip = indoor ? (hardRail ? 0.90 : 1) : weatherGrip();
+  const mu = indoor ? rawMu * (hardRail ? 0.80 : 1) : Math.max(diff.minMu, rawMu * diff.muScale);
+  const mass = G.totalMassKg || (cfg && cfg.MASS) || DYN_DEFAULTS.MASS;
+  const model = { v: Math.max(0.05, v), grade, mass, mu, grip, inTunnel: indoor && !(sp && sp.maglev) };
+  const coast = accelFromTraction({ ...model, traction: 0, brake: 0 }, cfg || undefined).a;
+  const power = accelFromTraction({ ...model, traction: 1, brake: 0 }, cfg || undefined).a - coast;
+  const brake = coast - accelFromTraction({ ...model, traction: 0, brake: 1 }, cfg || undefined).a;
+  const response = G._driveResponse || { traction: 0, brake: 0 };
+  const appliedA = coast + power * response.traction - brake * response.brake;
+  const predictedV = v + appliedA * 0.65;
+  const approaching = vStop <= vLim + 0.05;
+  let feedForward = approaching ? -curveDecel * (vStop / Math.max(0.05, vStop + reserve)) : 0;
+  if (timedLimitDecel > 0 && vLim <= vStop + 0.05) feedForward = Math.min(feedForward, -timedLimitDecel);
+  /* ATP下行包络本身也在减速，不能只等速度误差积累后才制动。 */
+  const fallingLimit = ['curve', 'leader', 'signal', 'turnout', 'station'].includes(G.limitReason)
+    && vPermKmh > (G.vTarget || 0) + 0.5 && trackedLimit >= Math.max(0, vPermKmh - 2.0) * KMH - 0.01;
+  if (!approaching && fallingLimit) {
+    const safeDecel = Math.max(0.45, 0.88 + 9.81 * Math.min(0, grade));
+    feedForward = Math.min(feedForward, -safeDecel * Math.max(0, v) / Math.max(0.1, v + safeDecel * 0.65));
+  }
+  const wantedA = feedForward + (vT - predictedV) * 0.85;
+  const effort = wantedA - coast;
+  if (effort < -0.02) return -clamp(-effort / Math.max(0.1, brake), 0, 1);
+  /* 常用制动尚未缓解时先惰行；安全减速指令不受这个牵引等待限制。 */
+  if (response.brake > 0.04) return 0;
+  if (effort > 0.02 && vLim > 0.02) return clamp(effort / Math.max(0.1, power), 0, 1);
   return 0;
 }
 function onStopped(st, dist) {
@@ -801,7 +845,12 @@ function onStopped(st, dist) {
       G.announced['over_' + G.targetIdx] = true;
       G.penalties += 6;
     }
-    playerCabToast(`冲标 ${Math.abs(dist).toFixed(2)}m · 禁开站台门！按 B 申请授权退行（5 km/h）或直接越站`, 'bad', 5600);
+    playerCabToast(
+      G.touchMode
+        ? `冲标 ${Math.abs(dist).toFixed(2)}m · 禁开站台门！请点右下方【授权退行】倒回标内，或向前直接越站`
+        : `冲标 ${Math.abs(dist).toFixed(2)}m · 禁开站台门！按 B 或点击屏幕【授权退行】申请退行（5 km/h）`,
+      'bad', 5800
+    );
     if (!G.walk?.active) AUDIO.beep(true);
     return;
   }
@@ -877,7 +926,6 @@ function onDeparture(st) {
     G.targetIdx = nxIdx;
     G.announced['next' + nxIdx] = false;
     G.announced['arr' + nxIdx] = false;
-    G.announced['arrLead' + nxIdx] = 0;
     const nx = path.stations[nxIdx];
     if (!G.hudMinimal) playerCabToast(`准点离站 · 前往 ${nx.zh}`, 'info', 2400);
     // 关闭已离开车站的屏蔽门
@@ -909,7 +957,6 @@ function missedStation(st) {
     G.depFromS = G.s;
     G.announced['next' + nxIdx] = false;
     G.announced['arr' + nxIdx] = false;
-    G.announced['arrLead' + nxIdx] = 0;
     updateTimetable();
   } else {
     finishService();
@@ -961,6 +1008,7 @@ function openDoors(sideReq) {
     train.doorSide = expectedSide;
   }
   G.doorsOpen = true;
+  G._doorOpenClock = G.clock;
   G.stopState = 'dwell';
   G.doorAt[G.targetIdx] = true;
   /* 运营日：大客流站点办客即记为已服务（P2-2/P2-4 满意度） */
@@ -1416,12 +1464,15 @@ function describeCabControlState(ctrlId) {
 function closeDoors() {
   if (G.mode !== 'driving' || G.paused) return;
   if (!G.doorsOpen) return;
-  /* 玩家手动关门且乘降未完成：记一次不当操作（ATO / AI 接管关门不扣分，每停站最多一次） */
+  /* 玩家手动关门且乘降未完成：仅在早于计划发车窗口且开门不足 12s 时记录不当操作（ATO / AI 接管不扣分） */
   const cs = refreshCrowdStatus();
-  if (cs && !cs.done && !G.ato && !G.aiTakeover && !cs.penalized) {
+  const plan = planStopOf(G.targetIdx);
+  const pastSchedClose = !!(plan && plan.dep != null && G.clock >= plan.dep - 6);
+  const openDur = Math.max(0, G.clock - (G._doorOpenClock || 0));
+  if (cs && !cs.done && !pastSchedClose && openDur < 12 && !G.ato && !G.aiTakeover && !cs.penalized) {
     cs.penalized = true;
     G.penalties += 2;
-    playerCabToast('乘降未完成 · 已记录', 'warn', 3200);
+    playerCabToast(`乘降未完成（剩余 ${Math.max(1, Math.round(cs.remaining))} 人）· 已记录`, 'warn', 3200);
   }
   G.doorsOpen = false;
   G.stopState = 'stop';

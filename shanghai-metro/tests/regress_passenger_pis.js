@@ -42,7 +42,8 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       const ai = S.aiTrains.find(item => item && !item.dead && item.carNo === G.nextTrainNo);
       const wbClockEl = document.getElementById('wbClock');
       const wbTimerEl = document.getElementById('wbTimer');
-      return { walk: !!(G.walk && G.walk.active && !G.walk.inTrain), station, trainNo: G.nextTrainNo,
+      return { clock: G.clock, originFirst: S.path.aiOperations?.[1]?.first, originLast: S.path.aiOperations?.[1]?.last, nextDeparture: S.path.aiNextDeparture?.[1],
+        walk: !!(G.walk && G.walk.active && !G.walk.inTrain), station, trainNo: G.nextTrainNo,
         eta: G.nextTrainEta, pis: so && so.pis && so.pis.info ? { eta: so.pis.info.eta, label: so.pis.info.etaLabel, etaCaption: so.pis.info.etaCaption, clock: so.pis.info.clock } : null,
         wbClock: wbClockEl ? wbClockEl.textContent.trim() : null,
         wbClockVisible: wbClockEl ? getComputedStyle(wbClockEl).display !== 'none' : false,
@@ -50,7 +51,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         ai: ai ? { dir: ai.dir, stops: ai.stops, skip: ai.skip, state: ai.state, idx: ai.idx } : null };
     });
     assert.equal(first.walk, true);
-    assert.ok(first.trainNo, 'leaving the train immediately schedules a real AI service');
+    assert.ok(first.trainNo, 'leaving the train immediately schedules a real AI service: ' + JSON.stringify(first));
     assert.ok(Number.isFinite(first.eta) && first.eta > 0, 'the passenger ETA includes berth clearance and approach');
     assert.ok(first.ai && first.ai.dir === 1 && first.ai.stops && !first.ai.skip, 'scheduled car is an actual stopping AI train');
     assert.ok(first.pis && /^\d{2}:\d{2}$/.test(first.pis.eta), 'platform PIS displays an MM:SS countdown');

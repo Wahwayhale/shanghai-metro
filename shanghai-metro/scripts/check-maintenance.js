@@ -11,6 +11,7 @@ const DOCUMENTS = [
   'README.md',
   'docs/ENGINEERING.md',
   'docs/FILE_LAYOUT.md',
+  'docs/SHMETRO_INTEGRATION_PLAN.md',
   LESSONS,
   SOLUTIONS,
   LOG,
@@ -18,12 +19,19 @@ const DOCUMENTS = [
   'shanghai-metro/tests/README.md'
 ];
 const SOURCE_FILES = [
+  'android/README.md',
+  'android/AndroidManifest.xml',
+  'android/res/values/styles.xml',
+  'android/res/drawable/ic_launcher.png',
+  'android/src/com/metro/simulator/offline/LocalAssets.java',
+  'android/src/com/metro/simulator/offline/MainActivity.java',
   '.gitattributes',
   '.gitignore',
   'AGENTS.md',
   'shanghai-metro/build2.js',
   'shanghai-metro/package.json',
-  'shanghai-metro/package-lock.json'
+  'shanghai-metro/package-lock.json',
+  'miniapp/scripts/sync-parts.mjs'
 ];
 const SOURCE_DIRS = [
   '.github',
@@ -40,7 +48,7 @@ function readText(root, relative) {
 }
 
 function fingerprint(root, relative) {
-  const binary = /\.(blend|glb)$/.test(relative);
+  const binary = /\.(blend|glb|png)$/.test(relative);
   return crypto.createHash('sha256').update(binary ? fs.readFileSync(path.join(root, relative)) : readText(root, relative)).digest('hex');
 }
 

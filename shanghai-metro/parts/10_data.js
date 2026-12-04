@@ -84,7 +84,7 @@ const LINES = [
   },
   {
     id: 'L3', lineNo: '3', badge: '3', name: '3号线', en: 'Line 3', color: '#FFD100',
-    model: 'AC03', vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX', vmax: 80, doors: 4, thirdRail: false,
+    model: 'L3', vvvf: 'IGBT', vvvfProfile: 'ALSTOM_ONIX', vmax: 80, doors: 4, thirdRail: false,
     depot: '石龙路车辆段', stock: 'AC-03', cars: 6, nominalCars: 6, consistFamily: 'Metro-6A',
     stations: [
       { zh: '中山公园', en: 'Zhongshan Park', lat: 31.21979, lon: 121.411125, y: 10, elevType: 'elevated', topology: 'side', halfPsd: true, tr: ['2号线', '4号线'], near: '中山公园' },
@@ -151,14 +151,14 @@ const LINES = [
     ]
   },
   {
-    id: 'L11', lineNo: '11', badge: '11', name: '11号线', en: 'Line 11', color: '#7A1F3D',
-    model: 'AC06', vvvf: 'IGBT', vvvfProfile: 'SIEMENS_GTO', vmax: 100, doors: 4, thirdRail: false,
-    depot: '嘉定车辆段', stock: 'AC-06 / 11A01', cars: 6, nominalCars: 6, consistFamily: 'Metro-6A',
+    id: 'L11', lineNo: '11', badge: '11', name: '11号线', en: 'Line 11', color: '#871c2b',
+    model: 'L11', vvvf: 'IGBT', vvvfProfile: 'SIEMENS_GTO', vmax: 100, doors: 5, thirdRail: false,
+    depot: '嘉定车辆段', stock: '11A01 (ZSSSC)', cars: 6, nominalCars: 6, consistFamily: 'Metro-6A',
     stations: [
       { zh: '嘉定北', en: 'North Jiading', lat: 31.393505, lon: 121.232906, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '嘉定老城' },
       { zh: '嘉定西', en: 'West Jiading', lat: 31.379059, lon: 121.223405, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '嘉定西' },
       { zh: '白银路', en: 'Baiyin Road', lat: 31.347333, lon: 121.240914, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '嘉定新城' },
-      { zh: '嘉定新城', en: 'Jiading Xincheng', lat: 31.332043, lon: 121.24986, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: ['支线'], near: '嘉定新城' },
+      { zh: '嘉定新城', en: 'Jiading Xincheng', lat: 31.332043, lon: 121.24986, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '嘉定新城' },
       { zh: '马陆', en: 'Malu', lat: 31.32165, lon: 121.272459, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '马陆葡萄园' },
       { zh: '陈翔公路', en: 'Chenxiang Highway', lat: 31.308425, lon: 121.302294, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '陈翔公路' },
       { zh: '南翔', en: 'Nanxiang', lat: 31.298868, lon: 121.318614, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '南翔古镇' },
@@ -169,16 +169,16 @@ const LINES = [
       { zh: '上海西站', en: 'Shanghai West Railway Station', lat: 31.264514, lon: 121.396272, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['15号线'], near: '铁路上海西站' },
       { zh: '真如', en: 'Zhenru', lat: 31.252592, lon: 121.402566, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['14号线'], near: '真如寺' },
       { zh: '枫桥路', en: 'Fengqiao Road', lat: 31.24368, lon: 121.40675, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '枫桥路' },
-      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.241135, lon: 121.413052, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['3号线', '4号线'], near: '曹杨新村' },
+      { zh: '曹杨路', en: 'Caoyang Road', lat: 31.241135, lon: 121.413052, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['3号线', '4号线', '14号线'], near: '曹杨新村' },
       { zh: '隆德路', en: 'Longde Road', lat: 31.232349, lon: 121.418932, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['13号线'], near: '隆德路' },
       { zh: '江苏路', en: 'Jiangsu Road', lat: 31.222262, lon: 121.426006, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['2号线'], near: '愚园路' },
-      { zh: '交通大学', en: 'Jiaotong University', lat: 31.204078, lon: 121.430625, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: [], near: '上海交通大学' },
+      { zh: '交通大学', en: 'Jiaotong University', lat: 31.204078, lon: 121.430625, y: -13, elevType: 'underground_shallow', topology: 'island', halfPsd: false, tr: ['10号线'], near: '上海交通大学' },
       { zh: '徐家汇', en: 'Xujiahui', lat: 31.197384, lon: 121.431978, y: -16.5, elevType: 'underground_deep', topology: 'island', halfPsd: false, tr: ['1号线', '9号线'], near: '徐家汇商圈' }
     ]
   },
   {
     id: 'L16', lineNo: '16', badge: '16', name: '16号线', en: 'Line 16', color: '#6FC7B4',
-    model: 'AC16', vvvf: 'PM', vvvfProfile: 'CRRC_PM', noseStyle: 'bombardier_streamline', depot: '治北车辆段', stock: 'AC-16',
+    model: 'L16', vvvf: 'PM', vvvfProfile: 'CRRC_PM', noseStyle: 'bombardier_streamline', depot: '治北车辆段', stock: '16A02',
     cars: 6, nominalCars: 6, consistFamily: 'Express-16A', doors: 3, thirdRail: true, vmax: 120,
     stations: [
       { zh: '龙阳路', en: 'Longyang Road', lat: 31.205746, lon: 121.553376, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: ['2号线', '7号线', '磁浮线'], near: '磁浮龙阳路站' },
@@ -256,7 +256,7 @@ const ROUTES = [
     id: 'l11a', line: 5, seg: '嘉定段', segEn: 'JIADING',
     title: '嘉定北 → 徐家汇',
     sub: '高架入城 · 19 站 · 跨嘉定与市区',
-    desc: '11 号线北段从嘉定老城出发，一路高架南下，经南翔、桃浦进入市区，在隆德路之后入地，穿过江苏路、交通大学抵达徐家汇。前半段是郊区高架的长区间，后半段是市区地下的密集停站。',
+    desc: '11 号线北段从嘉定老城出发，一路高架南下，经南翔之后入地经桃浦新村进入市区，穿过隆德路、江苏路、交通大学抵达徐家汇。前半段是郊区高架的长区间，后半段是市区地下的密集停站。',
     tags: ['郊区高架', '长区间', '入地爬坡', '南翔古镇'],
     start: '07:32:00', dwell: 28, highlights: '嘉定老城 · 南翔 · 徐家汇'
   },
@@ -271,8 +271,8 @@ const ROUTES = [
       { zh: '嘉定北', en: 'North Jiading', lat: 31.393505, lon: 121.232906, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '嘉定老城' },
       { zh: '嘉定西', en: 'West Jiading', lat: 31.379059, lon: 121.223405, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '嘉定西' },
       { zh: '白银路', en: 'Baiyin Road', lat: 31.347333, lon: 121.240914, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '嘉定新城' },
-      { zh: '嘉定新城', en: 'Jiading Xincheng', lat: 31.332043, lon: 121.24986, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: ['11号线'], near: '嘉定新城' },
-      { zh: '上海赛车场', en: 'Shanghai Circuit', lat: 31.333864, lon: 121.22165, y: -2.8, elevType: 'at_grade', topology: 'island', halfPsd: false, tr: [], near: '上海国际赛车场' },
+      { zh: '嘉定新城', en: 'Jiading Xincheng', lat: 31.332043, lon: 121.24986, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '嘉定新城' },
+      { zh: '上海赛车场', en: 'Shanghai Circuit', lat: 31.333864, lon: 121.22165, y: -2.8, elevType: 'at_grade', topology: 'side', halfPsd: true, tr: [], near: '上海国际赛车场' },
       { zh: '昌吉东路', en: 'Changji East Road', lat: 31.295565, lon: 121.195902, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '昌吉东路' },
       { zh: '上海汽车城', en: 'Shanghai Automobile City', lat: 31.287316, lon: 121.176222, y: 10, elevType: 'elevated', topology: 'island', halfPsd: false, tr: [], near: '上海汽车城' },
       { zh: '安亭', en: 'Anting', lat: 31.290367, lon: 121.157427, y: 10, elevType: 'elevated', topology: 'side', halfPsd: false, tr: [], near: '安亭镇' },
@@ -296,7 +296,7 @@ const ROUTES = [
     sub: '跳停快车 · 6 站 · 120 km/h',
     desc: '16 号线大站车在龙阳路至野生动物园之间跳停鹤沙航城、航头东，只停靠华夏中路、罗山路、周浦东、新场等主要车站。列车与普通车共用同一条正线，最高运行速度 120 km/h；由于当前线路为单线几何，快车只做跳停运行，不模拟越行。',
     tags: ['大站车', '跳停', '120 km/h', '长站距'],
-    start: '07:22:00', dwell: 24, highlights: '华夏中路 · 罗山路 · 新场',
+    start: '07:00:00', dwell: 26, highlights: '华夏中路 · 罗山路 · 新场',
     stopPlan: [0, 1, 2, 3, 6, 7]
   }
 ];
@@ -388,8 +388,8 @@ const CONSIST_FAMILIES = {
     muDry: 0.33, blockage: 1.32, davisA: 0.017, davisB: 0.00042, davisC: 0.000066
   },
   'Express-16A': {
-    label: '16号线三开门市域A', stockType: '市域A型  定员 260',
-    cars: 6, carLen: 22.8, carW: 3.0, carGap: 0.35, doors: 3, thirdRail: true, noseStyle: 'bombardier_streamline',
+    label: '16号线 16A02 三开门市域A', stockType: '16A02  定员 260',
+    cars: 6, carLen: 24, carW: 2.5125, carGap: 0.35, doors: 3, thirdRail: true, noseStyle: 'bombardier_streamline',
     tarePerCarKg: 38000, aw2PaxPerCar: 260, motorPattern: [0, 1, 1, 1, 1, 0],
     accMax: 0.98, v1: 13.5, v2: 24.5, brkSrv: 1.05, brkEmg: 1.35, vmax: 120,
     muDry: 0.33, blockage: 1.45, davisA: 0.014, davisB: 0.00032, davisC: 0.000046
@@ -403,7 +403,7 @@ const CONSIST_FAMILIES = {
   },
   'Suburban-CRHC': {
     label: 'CRHC 市域动车', stockType: '市域动车',
-    cars: 4, carLen: 24.5, carW: 3.3, carGap: 0.40, doors: 2, noseStyle: 'bullet_crhc',
+    cars: 4, carLen: 24.5, carW: 3.3, carGap: 0.40, doors: 3, noseStyle: 'bullet_crhc',
     tarePerCarKg: 48000, aw2PaxPerCar: 220, motorPattern: [0, 1, 1, 0],
     accMax: 0.78, v1: 18.0, v2: 33.0, brkSrv: 1.00, brkEmg: 1.30, vmax: 160,
     muDry: 0.32, blockage: 1.60, davisA: 0.011, davisB: 0.00024, davisC: 0.000032
@@ -412,7 +412,7 @@ const CONSIST_FAMILIES = {
     label: '常导高速磁浮', stockType: '高速磁浮',
     cars: 3, carLen: 24.7, carW: 3.7, carGap: 0.35, doors: 2, maglev: true, goa4: true, noseStyle: 'bullet_crhc',
     tarePerCarKg: 54000, aw2PaxPerCar: 180, motorPattern: [1, 0, 1],
-    accMax: 1.28, v1: 42.0, v2: 95.0, brkSrv: 1.15, brkEmg: 1.50, vmax: 430,
+    accMax: 1.28, v1: 42.0, v2: 95.0, brkSrv: 1.15, brkEmg: 1.50, vmax: 431,
     muDry: 0.90, blockage: 1.55, davisA: 0.008, davisB: 0.00018, davisC: 0.000024
   }
 };

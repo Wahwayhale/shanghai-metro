@@ -298,6 +298,8 @@ function sessionStockValid(stock, stopState) {
   if (!stock || !label(stock.carNo, 16) || !/^[0-9A-Za-z/]+$/.test(stock.carNo)
     || ![1, -1].includes(stock.dir) || !Number.isFinite(stock.lateral) || stock.lateral * stock.dir >= 0
     || !label(stock.serviceKind, 32) || !label(stock.destZh, 64)
+    || (stock.paxLoadCounts !== undefined && (!Array.isArray(stock.paxLoadCounts) || stock.paxLoadCounts.length !== 6
+      || !stock.paxLoadCounts.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 500)))
     || (stock.berthOffset !== undefined && (!['stop', 'dwell'].includes(stopState)
       || !Number.isFinite(stock.berthOffset) || Math.abs(stock.berthOffset) > 8))) return false;
 

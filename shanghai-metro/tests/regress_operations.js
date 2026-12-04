@@ -39,6 +39,7 @@ const { PAGE_URL, CHROME, launchArgs } = require('./testenv');
       simulator.renderer.render(simulator.scene, simulator.camera);
       const render = { ...simulator.renderer.info.render };
       const callCounts = { visualCalls, decisionCalls };
+      const aiVisualState = simulator.aiTrains.map(ai => ({ visible: !!(ai.train.group && ai.train.group.visible), dirty: !!ai._visualDirty }));
       const previewIndex = simulator.path.stations.findIndex(station => station.y < -2);
       const models = [];
       simulator.stationObjs[previewIndex].group.traverse(object => {
@@ -52,12 +53,16 @@ const { PAGE_URL, CHROME, launchArgs } = require('./testenv');
       ai.s = ai.stopPosOf(previewIndex); ai.v = 0; ai.service = null;
       ai.state = 'dwell'; ai.dwellT = 0; ai.dwellNeed = 26;
       ai.doorT = 0; ai.doorPhase = null; ai.doorPhaseT = 0; ai.holdT = 60;
+      /* L078：离屏 AI 的车体/车门镜像按 _visualDirty 延迟同步；读镜像前按可见补刷路径强制同步一次。 */
+      const syncMirror = () => { if (typeof ai.syncVisual === 'function') ai.syncVisual(true); };
       simulator.advance(30);
+      syncMirror();
       const heldDoors = { state: ai.state, train: ai.train.doorT, platform: platform.psdL.t };
       ai.command('go');
       simulator.advance(4);
       const closingState = ai.state;
       simulator.advance(4);
+      syncMirror();
       const releasedDoors = { state: ai.state, train: ai.train.doorT, platform: platform.psdL.t };
       ai.dir = -1; ai.lateral = 5.72; ai.s = 2000; ai.len = 50;
       simulator.train.dir = -1; simulator.train.lateral = 5.72;
@@ -83,12 +88,22 @@ const { PAGE_URL, CHROME, launchArgs } = require('./testenv');
       simulator.camera.lookAt(station.group.localToWorld(target));
       simulator.camera.updateMatrixWorld(true);
       simulator.renderer.render(simulator.scene, simulator.camera);
-      return { aiCount: simulator.aiTrains.length, ...callCounts, clockDelta, heldDoors, closingState, releasedDoors,
+      return { aiCount: simulator.aiTrains.length, ...callCounts, aiVisualState, clockDelta, heldDoors, closingState, releasedDoors,
         advanceMs, render, models, reverseLeader, behindPlayer, behindAi,
         playerLength: simulator.train.cars.length * 22.8 + (simulator.train.cars.length - 1) * 0.35, releaseDwellT };
     });
-    assert.equal(result.visualCalls, result.aiCount);
-    assert.equal(result.decisionCalls, result.aiCount * 12);
+    /* L078 契约：公共推进仍按 1/120s 子步，AI 决策改为 ≥0.032s 累积节拍（约 30Hz）；
+       离屏 AI 跳过车体视觉同步并以 _visualDirty 标记，可见或被接管时补刷。 */
+    const SUBSTEPS = Math.max(1, Math.ceil(0.1 * 120));
+    const SUBSTEPS_PER_DECISION = Math.ceil(0.032 * 120);
+    const expectedDecisions = Math.ceil(SUBSTEPS / SUBSTEPS_PER_DECISION);
+    const visibleAi = result.aiVisualState.filter(item => item.visible).length;
+    assert.equal(result.decisionCalls, result.aiCount * expectedDecisions,
+      `AI 决策次数应为 ${result.aiCount}×${expectedDecisions}（约 30Hz 节拍），实际 ${result.decisionCalls}`);
+    assert.equal(result.visualCalls, visibleAi,
+      `车体视觉同步次数应等于可见 AI 数 ${visibleAi}，实际 ${result.visualCalls}`);
+    assert.equal(result.aiVisualState.filter(item => !item.visible && item.dirty).length, result.aiCount - visibleAi,
+      '离屏 AI 必须标记 _visualDirty 以便可见时补刷');
     assert.ok(Math.abs(result.clockDelta - 0.1) < 1e-7);
     assert.equal(result.models.length, 4);
     assert.ok(result.reverseLeader);

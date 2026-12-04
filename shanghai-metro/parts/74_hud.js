@@ -53,6 +53,7 @@ function buildTimetable() {
   }
 }
 function updateTimetable() {
+  if (G.touchMode || G.hudMinimal) return;
   ttRows.forEach((item, k) => {
     const isNow = item.idx === G.targetIdx;
     item.row.classList.toggle('now', isNow);
@@ -202,7 +203,10 @@ function updateAiPsd() {
           ai.train.doorSide = doorSideForStation(so.station, !!ai.usesPassingLoop);
         }
         const psd = typeof so.psdFor === 'function' ? so.psdFor(effLat) : (effLat > 0 ? so.psdR : so.psdL);
-        if (psd) { psd.setOpen(ai.doorT); ai._psd = { psd, so }; }
+        if (psd) {
+          if (typeof psd.setService === 'function') psd.setService({ line: ai.line, route: ai.path, direction: ai.dir, destination: ai.dest });
+          psd.setOpen(ai.doorT); ai._psd = { psd, so };
+        }
       }
     } else if (ai._psd) {
       if (ai._psd.psd !== playerPlatformPsd() || (G.stopState !== 'stop' && G.stopState !== 'dwell')) ai._psd.psd.setOpen(0);
@@ -211,6 +215,7 @@ function updateAiPsd() {
   }
 }
 function drawSpeedDial(speedKmh, limitKmh) {
+  if (typeof G !== 'undefined' && G && G.touchMode) return;
   const canvas = $('speedDial');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -359,7 +364,10 @@ function passengerRideStatusText(it, w) {
   return prefix + (kmh < 2 ? `区间临时停车 · 下一站 ${stZh}` : `下一站 ${stZh} · ${kmh} km/h`);
 }
 
-function updatePassengerHud(walking) {
+let _wbFareBound = false;
+const _wbFareCache = { at: -1, key: '', isDebt: false, fareText: '', fareHidden: false, seatTxt: '进入车厢' };
+const _wbUiCache = {};
+function updatePassengerHud(walking, force = false) {
   if (!G._wbBound) {
     G._wbBound = true;
     $('wbActSeat').addEventListener('click', walkInteractE);
@@ -373,6 +381,32 @@ function updatePassengerHud(walking) {
       if (typeof sessionFinishEarly === 'function') sessionFinishEarly();
     });
   }
+  if (!_wbFareBound) {
+    _wbFareBound = true;
+    const wbFareBtn = $('wbFare');
+    if (wbFareBtn) wbFareBtn.addEventListener('click', () => {
+      if (!G.walk) return;
+      const curIdx = G.walk.inTrain?.aiRef?.idx ?? (G.walk.inTrain ? G.targetIdx : G.walk.station);
+      const curZh = (typeof path !== 'undefined' && path && path.stations && path.stations[curIdx]?.zh) || '';
+      const fromZh = (G.fareTrip && G.fareTrip.originZh) || curZh;
+      const toZh = (curZh && curZh !== fromZh) ? curZh : undefined;
+      if (typeof openFareModal === 'function') {
+        openFareModal({ from: fromZh, to: toZh, tab: 'single' });
+      } else if (G.fareTrip && typeof queryNetworkFare === 'function') {
+        const res = queryNetworkFare(getFareGraph(), G.fareTrip.originZh, curZh, {
+          avoidMaglev: !(G.fareTrip.usedLines || []).some(n => /磁浮/.test(n))
+        });
+        if (res.ok && typeof toast === 'function') {
+          const wal = loadFareWallet();
+          toast(`乘车票价预览 · ${formatFareSummary(res)} · 余额 ¥${wal.balance}`, 'info', 4200);
+        }
+      }
+    });
+    const wbSpdBtn = $('wbSpeedToggle');
+    if (wbSpdBtn) wbSpdBtn.addEventListener('click', () => {
+      if (typeof cycleTimeScale === 'function') cycleTimeScale();
+    });
+  }
   const w = walking ? G.walk : null;
   const prompt = w?.prompt;
   hudToggle('hudAction', 'on', !!prompt);
@@ -384,16 +418,114 @@ function updatePassengerHud(walking) {
   const it = w.inTrain;
   const station = path.stations[w.station];
   const local = it ? null : passengerOpenTrain();
-  $('wbActCab').disabled = !it && !local;
-  $('wbActAlight').hidden = !it;
-  $('wbActTransfer').hidden = !!it || !station?.tr?.length;
+  if (force) {
+    for (const k of Object.keys(_wbUiCache)) delete _wbUiCache[k];
+  }
+  const cabDisabled = !it && !local;
+  if (_wbUiCache.cabDisabled !== cabDisabled) {
+    _wbUiCache.cabDisabled = cabDisabled;
+    $('wbActCab').disabled = cabDisabled;
+  }
+  const alightHidden = !it;
+  if (_wbUiCache.alightHidden !== alightHidden) {
+    _wbUiCache.alightHidden = alightHidden;
+    $('wbActAlight').hidden = alightHidden;
+  }
+  const transferHidden = !!it || !station?.tr?.length;
+  if (_wbUiCache.transferHidden !== transferHidden) {
+    _wbUiCache.transferHidden = transferHidden;
+    $('wbActTransfer').hidden = transferHidden;
+  }
+  const wbSpd = $('wbSpeedToggle');
+  if (wbSpd) {
+    const ts = G.timeScale === 2 || G.timeScale === 4 ? G.timeScale : 1;
+    const spdHidden = !it;
+    if (_wbUiCache.spdHidden !== spdHidden) {
+      _wbUiCache.spdHidden = spdHidden;
+      wbSpd.hidden = spdHidden;
+    }
+    if (_wbUiCache.spdScale !== ts) {
+      _wbUiCache.spdScale = ts;
+      wbSpd.textContent = `倍速 ${ts}×`;
+      wbSpd.classList.toggle('fast', ts > 1);
+    }
+  }
+  const wbFare = $('wbFare');
+  const curIdx = it ? (it.aiRef ? it.aiRef.idx : G.targetIdx) : w.station;
+  const curZh = path.stations[curIdx]?.zh || '';
+  const tripOrigin = (G.fareTrip && G.fareTrip.originZh) || '';
+  const tripLines = (G.fareTrip && G.fareTrip.usedLines) ? G.fareTrip.usedLines.length : 0;
+  const tripSeated = (it && it.seated) ? 1 : 0;
+  const fareCacheKey = `${curZh}|${tripOrigin}|${tripLines}|${it ? 1 : 0}|${tripSeated}|${w.level || ''}|${w.concourseZone || ''}`;
+  const nowPerf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if (force || _wbFareCache.key !== fareCacheKey || (nowPerf - _wbFareCache.at) >= 250) {
+    _wbFareCache.at = nowPerf;
+    _wbFareCache.key = fareCacheKey;
+    const wal = typeof loadFareWallet === 'function' ? loadFareWallet() : null;
+    const activePasses = (wal && typeof getActivePasses === 'function') ? getActivePasses(wal) : [];
+    const isDebt = !!(wal && wal.balance < 0);
+    let fareText = '';
+    let fareHidden = true;
+    if (G.fareTrip && tripOrigin && typeof queryNetworkFare === 'function' && typeof getFareGraph === 'function') {
+      const destZh = curZh || tripOrigin;
+      const prevRes = queryNetworkFare(getFareGraph(), tripOrigin, destZh, {
+        avoidMaglev: !(G.fareTrip.usedLines || []).some(n => /磁浮/.test(n))
+      });
+      fareHidden = false;
+      if (prevRes.ok) {
+        const hasTk = wal && typeof findMatchingTicket === 'function' && findMatchingTicket(wal, tripOrigin, destZh) >= 0;
+        const passOk = activePasses.find(p => p.kind === 'unlimited' && (!prevRes.suburbanFare || p.covers.includes('suburban')) && !prevRes.maglevFare);
+        const tag = passOk ? `${passOk.shortName}¥0` : (hasTk ? '单程票¥0' : `¥${prevRes.actualFare}${prevRes.discounted ? '(9折)' : ''}`);
+        fareText = `${tripOrigin}→${destZh} ${tag}`;
+      } else {
+        fareText = isDebt ? `欠款 -¥${Math.abs(wal.balance).toFixed(0)}·购票` : `购票 · ¥${wal ? wal.balance.toFixed(0) : 0}`;
+      }
+    } else if (wal) {
+      fareHidden = false;
+      const topPass = activePasses[0];
+      if (topPass && topPass.kind === 'unlimited') fareText = `购票 · ${topPass.shortName}`;
+      else if (topPass && topPass.kind === 'count') fareText = `购票 · 余${topPass.remainingRides}次`;
+      else if (wal.tickets && wal.tickets.length) fareText = `购票 · 票×${wal.tickets.length}`;
+      else if (isDebt) fareText = `欠款 -¥${Math.abs(wal.balance).toFixed(0)}·购票`;
+      else fareText = `购票 · ¥${wal.balance.toFixed(0)}`;
+    }
+    let seatTxt = it ? (it.seated ? '站起' : '就座') : '进入车厢';
+    if (!it && wal && typeof canBoardTrainWithTicket === 'function') {
+      const gRes = canBoardTrainWithTicket(wal, station?.zh || '', line, { inTrip: !!G.fareTrip });
+      if (!gRes.allowed) seatTxt = gRes.reason === 'overdraft_limit' ? '欠费满额·禁上' : '先购票上车';
+      else if (gRes.waived) seatTxt = '免票上车(赊账)';
+    }
+    _wbFareCache.isDebt = isDebt;
+    _wbFareCache.fareText = fareText;
+    _wbFareCache.fareHidden = fareHidden;
+    _wbFareCache.seatTxt = seatTxt;
+  }
+  if (wbFare) {
+    hudToggle('wbFare', 'debt', _wbFareCache.isDebt);
+    if (_wbFareCache.lastHidden !== _wbFareCache.fareHidden) {
+      _wbFareCache.lastHidden = _wbFareCache.fareHidden;
+      wbFare.hidden = _wbFareCache.fareHidden;
+    }
+    if (!_wbFareCache.fareHidden) hudSetText('wbFare', _wbFareCache.fareText);
+  }
   const endBtn = $('wbEndSession');
-  if (endBtn) endBtn.hidden = !(typeof sessionActive === 'function' && sessionActive());
+  if (endBtn) {
+    const endHidden = !(typeof sessionActive === 'function' && sessionActive());
+    if (_wbUiCache.endHidden !== endHidden) {
+      _wbUiCache.endHidden = endHidden;
+      endBtn.hidden = endHidden;
+    }
+  }
   hudSetText('wbClock', fmtClock(G.clock));
   hudSetText('wbCabTxt', it ? '驾驶本列' : '驾驶到站列车');
+  const concTag = w.level === 'concourse'
+    ? (w.concourseZone === 'unpaid' ? '站厅 · 非付费区' : '站厅 · 付费区')
+    : w.level === 'ramp'
+      ? '楼扶梯'
+      : '站台';
   hudSetText('wbLoc', it ? ((it.aiRef?.carNo || G.carNo) + ' 次 · ' + (it.carIdx + 1) + ' 号车厢')
-    : (station?.zh || '') + ' · ' + (w.level === 'concourse' ? '站厅' : '站台'));
-  hudSetText('wbSeatTxt', it ? (it.seated ? '站起' : '就座') : '进入车厢');
+    : (station?.zh || '') + ' · ' + concTag);
+  hudSetText('wbSeatTxt', _wbFareCache.seatTxt);
   if (it) hudSetText('wbTimer', passengerRideStatusText(it, w));
   else if (G.nextTrainNo && Number.isFinite(G.nextTrainEta)) {
     const next = G.nextTrainRef;
@@ -419,10 +551,14 @@ function updateHUD(force = false) {
   const walking = !!G.walk?.active;
   hudToggle('hud', 'passenger', walking);
   hudToggle('hud', 'riding', !!(walking && G.walk?.inTrain));
+  hudToggle('hud', 'seated', !!(walking && G.walk?.inTrain?.seated));
   hudToggle('walkHudBar', 'on', walking);
   hudSetText('hudTrainNo', walking ? '' : (G.carNo || ''));
-  updatePassengerHud(walking);
-  if (walking) return;
+  updatePassengerHud(walking, force);
+  if (walking) {
+    if (G.touchMode && typeof updateTouchUI === 'function') updateTouchUI();
+    return;
+  }
   const st = path.stations[G.targetIdx];
   /* 正晚点（P1-2）：司机室 HMI 之外，主 HUD 也给一个读数。
      口径与 HMI 一致（currentDelay），±5 s 内按正点处理。 */
@@ -448,8 +584,28 @@ function updateHUD(force = false) {
   hudSetStyle('hudMaFill', 'width', maBarPct);
   hudSetStyle('hudMaFill', 'background', maD < 50 ? '#ff5a4a' : maD < 220 ? '#ffb020' : 'var(--line)');
   hudSetText('hudMaDist', maD + ' m');
-  hudSetText('hudDoorEnable', G.doorsOpen ? '已开启' : G.doorEnable ? '允许开门' : G.respotNeeded ? '欠标二停' : G.reverseAuth ? '退行 5km/h' : '联锁封锁');
-  hudSetStyle('hudDoorEnable', 'color', G.doorsOpen ? '#ffb020' : G.doorEnable ? '#3ddc97' : '#ff9f43');
+  const overshootNeed = G.stopStatus === 'overshoot_auth' && !G.reverseAuth;
+  hudSetText('hudDoorEnable', G.doorsOpen ? '已开启' : G.doorEnable ? '允许开门' : G.respotNeeded ? '欠标二停' : G.reverseAuth ? '退行 5km/h' : overshootNeed ? '冲标·需退行(B)' : '联锁封锁');
+  hudSetStyle('hudDoorEnable', 'color', G.doorsOpen ? '#ffb020' : G.doorEnable ? '#3ddc97' : overshootNeed ? '#ff6b5a' : '#ff9f43');
+  const revBtn = $('hudReverseBtn');
+  if (revBtn) {
+    if (!revBtn.dataset.bound) {
+      revBtn.dataset.bound = '1';
+      revBtn.addEventListener('click', () => {
+        if (G.reverseAuth) {
+          playerCabToast('授权退行激活中 · 轻推 W 倒回停车标内后按 S 停稳即可开门', 'info', 3400);
+        } else if (typeof authorizeReverseSpot === 'function') {
+          authorizeReverseSpot();
+        }
+      });
+    }
+    const showRevBtn = !G.touchMode && ((overshootNeed && Math.abs(G.v) <= 0.15 && !G.doorsOpen) || !!G.reverseAuth);
+    hudToggle('hudReverseBtn', 'hidden', !showRevBtn);
+    hudToggle('hudReverseBtn', 'active', !!G.reverseAuth);
+    if (showRevBtn) {
+      hudSetText('hudReverseBtn', G.reverseAuth ? '授权退行中 RM ≤5km/h · 按 W 倒回停车标' : '冲标 · 点击申请授权退行 (B)');
+    }
+  }
   const drive = G.drive || null;
   const driveValue = key => drive && Number.isFinite(drive[key]) ? drive[key] : 0;
   hudSetText('hudNotch', drive && typeof drive.label === 'string' && drive.label ? drive.label : '—');
@@ -488,7 +644,23 @@ function updateHUD(force = false) {
       });
     }
   }
-  const lv = G.lever;
+  const spdBtn = $('hudSpeedToggle');
+  if (spdBtn) {
+    const ts = G.timeScale === 2 || G.timeScale === 4 ? G.timeScale : 1;
+    hudSetText('hudSpeedToggle', `${ts}×`);
+    hudToggle('hudSpeedToggle', 'fast', ts > 1);
+    if (force || _hudCache.spdAria !== (ts > 1)) {
+      _hudCache.spdAria = ts > 1;
+      spdBtn.setAttribute('aria-pressed', String(ts > 1));
+    }
+    if (!spdBtn.dataset.bound) {
+      spdBtn.dataset.bound = '1';
+      spdBtn.addEventListener('click', () => {
+        if (typeof cycleTimeScale === 'function') cycleTimeScale();
+      });
+    }
+  }
+  const lv = clamp(Number.isFinite(G.lever) ? G.lever : 0, -1, 1);
   hudSetStyle('hudTraction', 'width', (lv > 0 ? (lv * 50).toFixed(2) : 0) + '%');
   hudSetStyle('hudBrake', 'width', (lv < 0 ? (-lv * 50).toFixed(2) : 0) + '%');
   hudSetText('hudLeverTxt', G.eb ? '紧急制动' : lv > 0.005 ? `牵引 ${Math.round(lv * 100)}%` : lv < -0.005 ? `制动 ${Math.round(-lv * 100)}%` : '0%');
@@ -505,11 +677,17 @@ function updateHUD(force = false) {
   const ht = $('cabHoverTip');
   if (ht) {
     const ch = G.cabHover;
-    if (ch && G.mode === 'driving' && G.camMode === 0 && !(G.walk && G.walk.active)) {
-      ht.textContent = `${ch.label}${ch.state ? ' · ' + ch.state : ''}`;
-      ht.classList.add('on');
-    } else {
-      ht.classList.remove('on');
+    const showHover = !!(ch && G.mode === 'driving' && G.camMode === 0 && !(G.walk && G.walk.active));
+    const hoverTxt = showHover ? `${ch.label}${ch.state ? ' · ' + ch.state : ''}` : '';
+    const hoverKey = (showHover ? '1:' : '0:') + hoverTxt;
+    if (force || _hudCache.cabHoverKey !== hoverKey) {
+      _hudCache.cabHoverKey = hoverKey;
+      if (showHover) {
+        ht.textContent = hoverTxt;
+        ht.classList.add('on');
+      } else {
+        ht.classList.remove('on');
+      }
     }
   }
   /* 车钩力：多质点动力学的外部可观测指标。

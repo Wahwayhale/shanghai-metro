@@ -90,6 +90,10 @@ function ttIsPeak(sec, ranges) {
 /* 发车间隔：按当前时刻判断峰谷 */
 function ttHeadwayAt(sec, opts) {
   const o = opts || {};
+  if (typeof o.headwayResolver === 'function') {
+    const value = o.headwayResolver(sec);
+    if (Number.isFinite(value) && value > 0) return value;
+  }
   const hw = {
     headwayNormal: o.headwayNormal || TT_DEFAULTS.headwayNormal,
     headwayPeak: o.headwayPeak || TT_DEFAULTS.headwayPeak,
@@ -214,9 +218,19 @@ function ttBuildTimetable(stations, opts) {
   const noPrefix = o.noPrefix || '1';
   const services = [];
 
-  let t = fromSec;
+  const window = o.serviceWindow;
+  let t = window ? Math.max(fromSec, window.first) : fromSec;
+  const end = window ? Math.min(toSec, window.last + 1e-6) : toSec;
+  if (Array.isArray(o.departures)) {
+    for (const departure of o.departures.slice().sort((a, b) => a - b)) {
+      if (!Number.isFinite(departure) || departure < t || departure >= end) continue;
+      if (services.length >= TT_DEFAULTS.maxServices) break;
+      services.push(ttComputeService(stations, { runTimes: o.runTimes, dwell: o.dwell, vmax: o.vmax, startSec: departure, dir, no: `${noPrefix}${String(services.length + 1).padStart(3, '0')}` }));
+    }
+    return { fromSec, toSec, dir, services };
+  }
   let guard = 0;
-  while (t < toSec && guard < TT_DEFAULTS.maxServices) {
+  while (t < end && guard < TT_DEFAULTS.maxServices) {
     guard++;
     const svc = ttComputeService(stations, {
       runTimes: o.runTimes, dwell: o.dwell, vmax: o.vmax,

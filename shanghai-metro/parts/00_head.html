@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>上海地铁 · 模拟驾驶 | Shanghai Metro Driver</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%2306090c%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%278%27 fill=%27none%27 stroke=%27%238CC63F%27 stroke-width=%273%27/%3E%3Cpath d=%27M6 16h20%27 stroke=%27%238CC63F%27 stroke-width=%272%27/%3E%3C/svg%3E">
 <style>
@@ -20,14 +20,21 @@
     --amber:#ffb020;
     --red:#ff4d4f;
     --green:#3ddc97;
+    --safe-top:max(var(--hb-safe-top, 0px), env(safe-area-inset-top, 0px));
+    --safe-right:max(var(--hb-safe-right, 0px), env(safe-area-inset-right, 0px));
+    --safe-bottom:max(var(--hb-safe-bottom, 0px), env(safe-area-inset-bottom, 0px));
+    --safe-left:max(var(--hb-safe-left, 0px), env(safe-area-inset-left, 0px));
+    --mob-scale:1;
+    --touch-bottom-land:max(12px, calc(var(--safe-bottom) + 4px));
+    --touch-bottom-port:max(20px, calc(var(--safe-bottom) + 12px));
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--text);
     font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
-    user-select:none;-webkit-font-smoothing:antialiased}
+    user-select:none;-webkit-user-select:none;-webkit-font-smoothing:antialiased;touch-action:manipulation}
   canvas{display:block}
-  #app{position:fixed;inset:0;overflow:hidden;background:#05080a}
-  #scene{position:absolute;inset:0;width:100%;height:100%;transform:translateZ(0);backface-visibility:hidden}
+  #app{position:fixed;left:0;top:0;width:100%;height:var(--app-h, 100%);overflow:hidden;background:#05080a}
+  #scene{position:absolute;inset:0;width:100%;height:100%;transform:translateZ(0);backface-visibility:hidden;touch-action:none}
   .hidden{display:none!important}
   .kicker{font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:600}
   .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum";letter-spacing:-.01em}
@@ -43,14 +50,14 @@
       radial-gradient(120% 80% at 78% 12%, rgba(20,34,26,.35), transparent 60%),
       linear-gradient(90deg, rgba(4,7,9,.97) 0%, rgba(4,7,9,.90) 34%, rgba(4,7,9,.12) 58%, rgba(4,7,9,.10) 78%, rgba(4,7,9,.42) 100%),
       linear-gradient(0deg, rgba(4,7,9,.94), transparent 42%);
-    padding:clamp(16px,2.6vw,42px) clamp(22px,4vw,64px);
-    overflow-y:auto}
+    padding:max(clamp(16px,2.6vw,42px), var(--safe-top)) max(clamp(22px,4vw,64px), var(--safe-right)) max(clamp(16px,2.2vw,32px), var(--safe-bottom)) max(clamp(22px,4vw,64px), var(--safe-left));
+    overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
   #menu::after{content:"";position:absolute;inset:0;pointer-events:none;
     background-image:linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);
     background-size:64px 64px;
     mask-image:linear-gradient(90deg,rgba(0,0,0,.5),transparent 55%)}
   .menu-grid{position:relative;z-index:2;display:grid;grid-template-columns:minmax(320px,420px) minmax(560px,1fr);
-    gap:clamp(24px,4vw,64px);align-items:start;flex:1}
+    gap:clamp(24px,4vw,64px);align-items:start;flex:1;min-height:0}
 
   .brand{padding-top:clamp(4px,2vh,26px)}
   .brand-badge{display:inline-flex;align-items:center;gap:9px;padding:7px 13px 7px 8px;border:1px solid rgba(255,255,255,.14);
@@ -68,9 +75,10 @@
   .picker{padding-top:clamp(0px,2vh,18px);display:flex;flex-direction:column;min-height:0}
   .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:12px;text-shadow:0 2px 18px rgba(0,0,0,.85)}
   .section-head h2{margin:4px 0 0;font-size:19px;font-weight:700;letter-spacing:-.01em}
-  .route-list-wrap{position:relative;min-height:0}
+  .route-list-wrap{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
   .route-list{display:flex;flex-direction:column;gap:10px;max-height:min(52vh,470px);overflow-y:auto;
-    padding-right:16px;scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:auto;touch-action:pan-y;
+    padding:2px 16px 0 0;scrollbar-width:none;
     mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 14px),transparent 100%)}
   .route-list::-webkit-scrollbar{display:none}
   .rl-scroll{position:absolute;top:2px;right:2px;bottom:14px;width:6px;border-radius:4px;background:rgba(255,255,255,.12);pointer-events:none;overflow:hidden}
@@ -128,15 +136,52 @@
   .load-bar i{display:block;height:100%;width:0%;background:var(--line);transition:width .3s ease;box-shadow:0 0 16px var(--line)}
   .load-step{font-size:11.5px;color:#7d909d;letter-spacing:.08em;min-height:18px}
   .load-pct{font-size:10px;color:#4d606d;letter-spacing:.2em}
+  #bootSplash{position:fixed;inset:0;z-index:90;background:#05080a;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:12px;color:#dbe6ed}
+  #bootSplash .bs-mark{font-size:11px;letter-spacing:.4em;color:#5f7280}
+  #bootSplash .bs-title{font-size:24px;font-weight:750;letter-spacing:.04em}
+  #bootSplash .bs-sub{font-size:12px;color:#7d909d;letter-spacing:.08em}
 
   /* ============ HUD ============ */
   #hud{position:absolute;inset:0;z-index:20;pointer-events:none;
     font-size:12px;opacity:0;transition:opacity .5s ease}
   #hud.on{opacity:1}
-  #hud.passenger :is(.hud-top,.hud-left,.hud-right,.hud-bottom,.keys-hint,#touch,#examPanel,#ebBanner,#atoBtn,#atsBtn,#stationBanner){display:none}
+  #hud.passenger :is(.hud-left,.hud-right,.hud-bottom,.keys-hint,#touch,#touchCtx,#examPanel,#ebBanner,#atoBtn,#atsBtn,#stationBanner){display:none}
+  body:not(.touch-mode) #hud.passenger .hud-top{display:none}
+  body.touch-mode #hud.passenger .line-pill,
+  body.touch-mode #hud.passenger .hud-clock,
+  body.touch-mode #hud.passenger #tCam,
+  body.touch-mode #hud.passenger #tWalk{display:none}
+  body.touch-mode #hud.passenger .hud-top{justify-content:flex-end}
   #hud.passenger:not(.riding) #hudPa{display:none}
   #hudTrainNo{font-variant-numeric:tabular-nums;color:#e6edfa;white-space:nowrap}
-  .hud-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:18px 22px}
+  .hud-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;
+    padding:max(18px, var(--safe-top)) max(22px, var(--safe-right)) 0 max(22px, var(--safe-left))}
+  .hud-top-r{display:flex;align-items:flex-start;gap:7px;flex-shrink:0}
+  .touch-tools{display:none;align-items:center;gap:5px;pointer-events:auto}
+  .touch-tools button{border:1px solid var(--stroke-2);background:rgba(7,11,14,.88);color:#d7e5ee;
+    border-radius:9px;font-family:inherit;font-size:11px;font-weight:700;padding:7px 9px;min-height:32px;
+    cursor:pointer;touch-action:manipulation;white-space:nowrap;line-height:1}
+  .touch-tools button:active{background:color-mix(in srgb,var(--line) 26%,rgba(8,14,18,.88));border-color:var(--line)}
+  .touch-tools button.on{background:color-mix(in srgb,var(--line) 22%,rgba(8,14,18,.88));border-color:var(--line);color:#eaf6ff}
+  .touch-tools button.orient-btn{border-color:color-mix(in srgb,var(--line) 55%,rgba(255,255,255,.22));color:#eaf6ff}
+  .menu-orient-btn{display:none;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--line) 55%,rgba(255,255,255,.25));
+    background:color-mix(in srgb,var(--line) 16%,rgba(8,14,18,.78));color:#eaf1f6;font-family:inherit;font-size:11px;font-weight:700;
+    padding:6px 11px;border-radius:100px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+  body.touch-mode .menu-orient-btn{display:inline-flex}
+  .brand-top-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+  /* 竖屏建议横屏提示条（非阻塞，置顶独立安全带，绝不遮挡底部设置或顶栏 HUD） */
+  #orientHint{position:fixed;left:50%;top:max(6px, var(--safe-top));transform:translateX(-50%);z-index:44;
+    display:none;align-items:center;gap:8px;padding:6px 9px 6px 13px;border-radius:999px;
+    background:rgba(9,15,20,.94);border:1px solid color-mix(in srgb,var(--line) 52%,rgba(255,255,255,.22));box-shadow:0 10px 28px rgba(0,0,0,.55);
+    pointer-events:auto;max-width:calc(100vw - 24px);
+    font-size:11px;color:#dbe8f0;white-space:nowrap}
+  body.touch-mode.is-portrait #orientHint.show{display:flex}
+  #orientHint .oh-go{border:0;background:var(--line);color:var(--line-ink,#0a1206);font-family:inherit;
+    font-size:10.5px;font-weight:800;padding:4px 10px;border-radius:999px;cursor:pointer;touch-action:manipulation}
+  #orientHint .oh-close{border:0;background:rgba(255,255,255,.10);color:#b0c2cf;width:22px;height:22px;
+    border-radius:50%;font-size:14px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;touch-action:manipulation}
   .line-pill{display:flex;align-items:center;gap:10px;padding:8px 15px 8px 10px;border-radius:100px;
     background:rgba(7,11,14,.7);border:1px solid var(--stroke);backdrop-filter:blur(14px)}
   .line-pill .dot{width:9px;height:9px;border-radius:50%;background:var(--line);box-shadow:0 0 12px var(--line)}
@@ -159,6 +204,18 @@
     padding:3px 7px;margin-left:2px;background:rgba(255,255,255,.05);color:#9fb0bb;font:inherit;font-size:9.5px}
   .hud-minimal-toggle:hover{color:#eaf1f6;border-color:rgba(255,255,255,.28)}
   .hud-minimal-toggle[aria-pressed="true"]{color:#c9f07a;border-color:rgba(140,198,63,.42);background:rgba(140,198,63,.12)}
+  .hud-speed-toggle{pointer-events:auto;cursor:pointer;border:1px solid rgba(255,255,255,.16);border-radius:6px;
+    padding:3px 7px;background:rgba(255,255,255,.05);color:#b9ccd7;font:700 9.5px ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hud-speed-toggle:hover{color:#fff;border-color:rgba(255,255,255,.32)}
+  .hud-speed-toggle.fast{color:#12170a;border-color:rgba(255,196,60,.85);background:linear-gradient(135deg,#ffd479,#ffb020)}
+  .hud-reverse-btn{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);z-index:26;pointer-events:auto;
+    cursor:pointer;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,120,90,.8);
+    background:rgba(46,16,12,.92);color:#ffd5cc;font:700 12px/1.2 inherit;box-shadow:0 8px 24px rgba(0,0,0,.55);
+    backdrop-filter:blur(10px);transition:.15s;white-space:nowrap}
+  .hud-reverse-btn:hover{background:rgba(74,22,16,.96);color:#fff;transform:translateX(-50%) translateY(-1px)}
+  .hud-reverse-btn.active{border-color:rgba(140,198,63,.75);background:rgba(18,36,14,.92);color:#c9f07a}
+  .hud-reverse-btn.hidden{display:none}
+  body.touch-mode .hud-reverse-btn{display:none!important}
   #hud.minimal .hud-right,#hud.minimal .hud-secondary,#hud.minimal .keys-hint,#hud.minimal #stationBanner{display:none}
   #hud .panel{background:linear-gradient(180deg,rgba(12,17,22,.66),rgba(7,11,15,.74));backdrop-filter:blur(10px) saturate(118%);-webkit-backdrop-filter:blur(10px) saturate(118%);box-shadow:0 10px 28px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.04)}
   .dial-wrap{width:124px;height:124px;flex:0 0 124px}
@@ -166,62 +223,176 @@
   #hudNotch{color:#c9f07a;font-size:13px;letter-spacing:.06em}
   #hudJerk.warm{color:var(--amber)}
 
-  /* ---------------- 触屏手柄（P4-1） ---------------- */
-  #touch{display:none}
+  /* ---------------- 触屏手柄（P4-1）与手机横竖屏适配 ---------------- */
+  #touch{display:none;pointer-events:auto}
   body.touch-mode #touch{display:flex}
+  body.touch-mode .touch-tools{display:flex}
   body.touch-mode .hud-bottom{display:none}
   body.touch-mode .keys-hint{display:none}
   body.touch-mode #atoBtn{display:none}
-  body.touch-mode #atsBtn{top:14px;right:148px;bottom:auto;padding:5px 10px;flex-direction:row;gap:5px;border-radius:9px}
-  body.touch-mode #atsBtn b{font-size:11px;letter-spacing:.08em}
-  body.touch-mode #atsBtn span{font-size:9px}
-  body.touch-mode .hud-right{max-height:46vh}
-  body.touch-mode .hud-left{top:54px;left:12px;width:182px;padding:9px 11px 8px}
-  body.touch-mode .hud-left .next-zh{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  body.touch-mode .hud-left .dist-row{margin-top:5px}
-  body.touch-mode .hud-left .dist-row b{font-size:23px}
+  body.touch-mode #atsBtn{display:none}
+  body.touch-mode .hud-right{display:none}
+  body.touch-mode .hud-top{padding:max(8px, var(--safe-top)) max(12px, var(--safe-right)) 0 max(12px, var(--safe-left))}
+  body.touch-mode .line-pill{padding:5px 10px 5px 8px;gap:6px}
+  body.touch-mode .line-pill b{font-size:12px}
+  body.touch-mode .line-pill em{font-size:10px;padding-left:6px}
+  body.touch-mode .hud-clock{padding:4px 9px}
+  body.touch-mode .hud-clock b{font-size:14px}
+  body.touch-mode .hud-clock span{font-size:8.5px;max-width:136px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.touch-mode .hud-clock i{font-size:9.5px;margin-top:1px}
+  body.touch-mode .hud-left{top:calc(max(8px, var(--safe-top)) + 44px);left:max(12px, var(--safe-left));width:176px;padding:8px 10px 7px}
+  body.touch-mode .hud-left .next-zh{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.touch-mode .hud-left .dist-row{margin-top:4px}
+  body.touch-mode .hud-left .dist-row b{font-size:22px}
   body.touch-mode .hud-left .hud-secondary{display:none}
-  body.touch-mode .hud-clock b{font-size:15px}
-  #touch{position:absolute;left:12px;right:12px;bottom:10px;z-index:14;gap:10px;align-items:stretch}
-  .touch-card{background:rgba(7,11,14,.74);border:1px solid var(--stroke);border-radius:14px;backdrop-filter:blur(14px)}
-  .touch-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;padding:8px;width:164px}
-  .touch-btns button{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#cfe0ea;
-    border-radius:10px;font-family:inherit;font-size:12px;font-weight:600;padding:10px 6px;touch-action:manipulation}
-  .touch-btns button:active{background:rgba(140,198,63,.22);border-color:var(--line)}
-  .touch-btns button.on{background:rgba(140,198,63,.22);border-color:var(--line);color:#c9f07a}
-  .touch-btns button.eb{border-color:rgba(255,107,90,.42);color:#ff8f80}
-  .touch-btns button.eb.on{background:rgba(255,107,90,.24)}
-  .touch-mid{flex:1;min-width:0;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:8px}
-  .touch-track{position:relative;height:38px;border-radius:11px;background:linear-gradient(90deg,rgba(255,107,90,.22),rgba(255,255,255,.05) 50%,rgba(140,198,63,.22));
-    border:1px solid rgba(255,255,255,.1);touch-action:none;overflow:hidden}
-  .touch-track .zero{position:absolute;left:50%;top:5px;bottom:5px;width:2px;margin-left:-1px;background:rgba(255,255,255,.28)}
-  .touch-track i{position:absolute;top:5px;bottom:5px;border-radius:5px;background:rgba(140,198,63,.55);width:0}
-  .touch-knob{position:absolute;top:50%;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;
-    background:#e8f5d0;border:3px solid #0b0f12;box-shadow:0 2px 10px rgba(0,0,0,.5)}
-  .touch-read{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10.5px;color:#8fa2ae}
+  body.touch-mode #hudPa{top:calc(max(8px, var(--safe-top)) + 44px);max-width:min(380px, 52vw);padding:4px 10px;font-size:10.5px}
+  body.touch-mode .toast-area{top:calc(max(8px, var(--safe-top)) + 48px);width:min(420px, 68vw)}
+  body.touch-mode .toast{padding:6px 13px;font-size:11px;white-space:normal;text-align:center}
+  body.touch-mode .eb-banner{top:calc(max(8px, var(--safe-top)) + 88px);padding:7px 16px}
+  body.touch-mode .eb-banner b{font-size:12.5px}
+  body.touch-mode .eb-banner span{font-size:9.5px}
+  body.touch-mode .station-banner .zh{font-size:30px}
+  #touch{position:absolute;left:max(12px, var(--safe-left));right:max(12px, var(--safe-right));bottom:var(--touch-bottom-land);z-index:14;gap:8px;align-items:stretch}
+  .touch-card{background:rgba(7,11,14,.88);border:1px solid var(--stroke);border-radius:14px}
+  .touch-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:7px;width:166px;flex-shrink:0}
+  .touch-btns button{border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#cfe0ea;
+    border-radius:10px;font-family:inherit;font-size:12px;font-weight:700;padding:10px 6px;min-height:38px;
+    cursor:pointer;touch-action:manipulation;line-height:1}
+  .touch-btns button:active{background:color-mix(in srgb,var(--line) 26%,rgba(8,14,18,.82));border-color:var(--line)}
+  .touch-btns button.on,.touch-btns button.open{background:color-mix(in srgb,var(--line) 22%,rgba(8,14,18,.82));border-color:var(--line);color:#eaf6ff}
+  .touch-btns button.eb{border-color:rgba(255,107,90,.48);color:#ff8f80}
+  .touch-btns button.eb.on{background:rgba(255,107,90,.28);color:#ffd2cc}
+  .touch-mid{flex:1;min-width:0;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;gap:7px}
+  .touch-track-row{display:flex;align-items:center;gap:7px}
+  .touch-step{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#d7e5ee;
+    width:36px;height:36px;flex:0 0 36px;border-radius:10px;font-family:inherit;font-size:18px;font-weight:700;
+    line-height:1;cursor:pointer;touch-action:manipulation;display:grid;place-items:center;padding:0}
+  .touch-step:active{background:color-mix(in srgb,var(--line) 24%,rgba(8,14,18,.82));border-color:var(--line);color:#eaf6ff}
+  .touch-step.brk:active{background:rgba(255,107,90,.24);border-color:#ff6b5a;color:#ffb4a8}
+  .touch-track{position:relative;flex:1;min-width:120px;height:38px;border-radius:11px;
+    background:linear-gradient(90deg,rgba(255,107,90,.24),rgba(255,255,255,.05) 50%,rgba(140,198,63,.24));
+    border:1px solid rgba(255,255,255,.12);touch-action:none;overflow:hidden}
+  .touch-track .zero{position:absolute;left:50%;top:5px;bottom:5px;width:2px;margin-left:-1px;background:rgba(255,255,255,.32)}
+  .touch-track i{position:absolute;top:5px;bottom:5px;border-radius:5px;background:rgba(140,198,63,.55);width:0;pointer-events:none}
+  .touch-knob{position:absolute;top:50%;left:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;
+    background:#e8f5d0;border:3px solid #0b0f12;box-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none}
+  .touch-read{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;color:#8fa2ae;flex-wrap:nowrap}
   .touch-read b{color:#dfeefb;font-variant-numeric:tabular-nums}
-  .touch-read .t-zero{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#b9ccd7;
-    border-radius:7px;font-family:inherit;font-size:10px;padding:4px 8px}
-  @media (max-height:480px){
-    body.touch-mode .hud-top{padding:8px 12px}
-    body.touch-mode .hud-left{top:46px;width:168px;padding:7px 10px 6px}
-    body.touch-mode .hud-left .kicker{font-size:8px}
-    body.touch-mode .hud-left .next-zh{font-size:15.5px;margin-top:2px}
-    body.touch-mode .hud-left .dist-row b{font-size:20px}
-    body.touch-mode .hud-left .hud-sub{margin-top:3px;font-size:9px}
-    body.touch-mode .hud-left .hud-sub:nth-of-type(n+3){display:none}
-    body.touch-mode #atsBtn{top:8px;right:132px}
-    body.touch-mode #touch{left:10px;right:10px;bottom:6px;gap:7px}
-    body.touch-mode .touch-btns{width:146px;padding:5px;gap:5px}
-    body.touch-mode .touch-btns button{padding:7px 4px;font-size:11px;border-radius:8px}
-    body.touch-mode .touch-mid{padding:7px 11px;gap:5px}
-    body.touch-mode .touch-track{height:30px}
-    body.touch-mode #onboard.modal-mask{padding-top:46px}
-    body.touch-mode #onboard .modal{width:min(330px,52vw);padding:10px 14px 10px}
-    body.touch-mode #onboard h3{font-size:15px}
-    body.touch-mode #onboard .ob-text{font-size:11px;line-height:1.5;margin:5px 0 7px;min-height:28px}
-    body.touch-mode #onboard .ob-dots{margin-bottom:8px}
-    body.touch-mode #onboard .btn{padding:7px 12px;font-size:11px}
+  .touch-read-meta{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
+  .touch-notch-tag{font-weight:800;color:#c9f07a;font-size:11px;letter-spacing:.04em}
+  .touch-cbtc-tag{font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;
+    background:rgba(94,242,168,.14);color:#7dffc0;border:1px solid rgba(94,242,168,.35)}
+  .touch-cbtc-tag.warn{background:rgba(255,176,32,.14);color:#ffb020;border-color:rgba(255,176,32,.4)}
+  .touch-cbtc-tag.nrm{background:rgba(255,90,74,.16);color:#ff7c6e;border-color:rgba(255,90,74,.45)}
+  .touch-read .t-zero{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#d7e7f0;
+    border-radius:7px;font-family:inherit;font-size:10.5px;font-weight:600;padding:5px 12px;min-height:28px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+  .touch-read .t-zero:active{background:color-mix(in srgb,var(--line) 24%,rgba(8,14,18,.82));border-color:var(--line)}
+
+  /* 触屏情境操作胶囊（仅在故障/退行/指差/视角偏移时出现，平时不占画面） */
+  #touchCtx{display:none;position:absolute;right:max(12px, var(--safe-right));bottom:calc(var(--touch-bottom-land) + 104px);
+    z-index:16;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:min(340px, 60vw)}
+  body.touch-mode #touchCtx.has-items{display:flex}
+  #touchCtx button{border:1px solid rgba(255,255,255,.22);background:rgba(8,14,19,.86);color:#e4f0f7;
+    border-radius:999px;font-family:inherit;font-size:11px;font-weight:700;padding:6px 12px;
+    cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:manipulation;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+  #touchCtx button.warn{border-color:rgba(255,176,32,.65);background:rgba(48,30,6,.9);color:#ffd479}
+  #touchCtx button.ok{border-color:rgba(140,198,63,.65);background:rgba(18,34,12,.9);color:#c9f07a}
+
+  /* 站台/车厢步行虚拟摇杆（仅在 touch-mode + passenger 未就座时显示） */
+  #touchWalkPad{display:none;position:absolute;left:max(14px, var(--safe-left));bottom:var(--touch-bottom-land);
+    z-index:38;width:96px;height:96px;border-radius:50%;pointer-events:auto;touch-action:none;
+    background:radial-gradient(circle, rgba(16,24,30,.58), rgba(7,11,15,.82));
+    border:1.5px solid rgba(255,255,255,.22);box-shadow:0 10px 26px rgba(0,0,0,.45);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  body.touch-mode #hud.passenger #touchWalkPad:not(.hidden){display:block}
+  #touchWalkPad::before{content:"";position:absolute;inset:24px;border-radius:50%;border:1px dashed rgba(255,255,255,.16);pointer-events:none}
+  #touchWalkKnob{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;
+    background:rgba(201,240,122,.85);border:2px solid #0b1116;box-shadow:0 4px 14px rgba(0,0,0,.5);pointer-events:none;
+    transition:transform .06s linear}
+  #touchWalkPad.active #touchWalkKnob{transition:none}
+
+  /* 触屏步行栏与设施点击提示 */
+  body.touch-mode .walk-bar{bottom:var(--touch-bottom-land);padding:6px 10px;gap:6px;font-size:11px}
+  body.touch-mode .walk-bar button{padding:6px 10px;min-height:32px;font-size:11px;touch-action:manipulation}
+  body.touch-mode .walk-bar button kbd{display:none}
+  body.touch-mode #hud.passenger .walk-bar.on{left:calc(max(14px, var(--safe-left)) + 108px);right:max(12px, var(--safe-right));
+    transform:none;width:auto;max-width:none;justify-content:flex-start}
+  body.touch-mode #hud.passenger.seated .walk-bar.on{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px)}
+  body.touch-mode .hud-action{bottom:calc(var(--touch-bottom-land) + 74px);pointer-events:auto;cursor:pointer;
+    padding:8px 14px;border-color:rgba(140,198,63,.55);background:rgba(12,24,16,.92)}
+  body.touch-mode .hud-action .ha-pre,body.touch-mode .hud-action kbd,body.touch-mode .hud-action .ha-sep{display:none}
+
+  /* 手机横屏紧凑 HUD（覆盖 568×320 / 667×375 / 844×390 / 932×430 / 折屏等） */
+  @media (max-height:560px) and (orientation:landscape){
+    body.touch-mode .hud-top{padding:max(6px, var(--safe-top)) max(10px, var(--safe-right)) 0 max(10px, var(--safe-left))}
+    body.touch-mode .line-pill{padding:4px 8px 4px 7px;gap:4px}
+    body.touch-mode .line-pill em#hudSeg{display:none}
+    body.touch-mode .hud-minimal-toggle,body.touch-mode .hud-speed-toggle{padding:2px 5px;font-size:9px}
+    body.touch-mode .touch-tools{gap:4px}
+    body.touch-mode .touch-tools button{padding:5px 7px;min-height:calc(28px * var(--mob-scale));font-size:10.5px;border-radius:7px}
+    body.touch-mode .hud-clock{padding:3px 8px}
+    body.touch-mode .hud-clock b{font-size:13px}
+    body.touch-mode .hud-left{top:calc(max(6px, var(--safe-top)) + 36px);left:max(10px, var(--safe-left));width:calc(158px * var(--mob-scale));padding:6px 9px 5px}
+    body.touch-mode .hud-left .kicker{font-size:7.5px}
+    body.touch-mode .hud-left .next-zh{font-size:calc(15px * var(--mob-scale));margin-top:1px}
+    body.touch-mode .hud-left .dist-row b{font-size:calc(19px * var(--mob-scale))}
+    body.touch-mode .hud-left .stop-track,body.touch-mode .hud-left .ma-track{margin-top:4px}
+    body.touch-mode .hud-left .hud-sub{margin-top:2px;font-size:8.5px}
+    body.touch-mode .hud-left .hud-compact-hide{display:none}
+    body.touch-mode #touch{left:max(10px, var(--safe-left));right:max(10px, var(--safe-right));bottom:var(--touch-bottom-land);gap:calc(6px * var(--mob-scale))}
+    body.touch-mode .touch-btns{width:calc(142px * var(--mob-scale));padding:5px;gap:5px}
+    body.touch-mode .touch-btns button{padding:6px 4px;min-height:calc(32px * var(--mob-scale));font-size:calc(11px * var(--mob-scale));border-radius:8px}
+    body.touch-mode .touch-mid{padding:6px 10px;gap:5px}
+    body.touch-mode .touch-step{width:calc(30px * var(--mob-scale));height:calc(30px * var(--mob-scale));flex-basis:calc(30px * var(--mob-scale));font-size:15px;border-radius:8px}
+    body.touch-mode .touch-track{height:calc(30px * var(--mob-scale))}
+    body.touch-mode .touch-knob{width:calc(24px * var(--mob-scale));height:calc(24px * var(--mob-scale));margin:calc(-12px * var(--mob-scale)) 0 0 calc(-12px * var(--mob-scale))}
+    body.touch-mode #touchCtx{bottom:calc(var(--touch-bottom-land) + 88px)}
+    body.touch-mode #touchWalkPad{width:calc(84px * var(--mob-scale));height:calc(84px * var(--mob-scale));left:max(10px, var(--safe-left));bottom:var(--touch-bottom-land)}
+    body.touch-mode #hud.passenger .walk-bar.on{left:calc(max(10px, var(--safe-left)) + 94px * var(--mob-scale));right:max(10px, var(--safe-right));
+      bottom:var(--touch-bottom-land);padding:4px 7px;gap:4px;font-size:10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;align-items:center}
+    body.touch-mode #hud.passenger .walk-bar.on::-webkit-scrollbar{display:none}
+    body.touch-mode #hud.passenger .walk-bar.on > *{flex:0 0 auto;white-space:nowrap}
+    body.touch-mode #hud.passenger .walk-bar.on .wb-clock{display:none}
+    body.touch-mode #hud.passenger .walk-bar.on .wb-loc,
+    body.touch-mode #hud.passenger .walk-bar.on .wb-timer{padding-right:5px}
+    body.touch-mode #hud.passenger .walk-bar.on button{padding:4px 6.5px;min-height:26px;font-size:10px}
+    body.touch-mode .hud-action{bottom:calc(var(--touch-bottom-land) + 64px)}
+    body.touch-mode #onboard.modal-mask{padding-top:max(40px, calc(var(--safe-top) + 34px))}
+    body.touch-mode #onboard .modal{width:min(330px,54vw);padding:9px 13px 9px}
+    body.touch-mode #onboard h3{font-size:14.5px}
+    body.touch-mode #onboard .ob-text{font-size:11px;line-height:1.45;margin:4px 0 6px;min-height:26px}
+    body.touch-mode #onboard .ob-dots{margin-bottom:7px}
+    body.touch-mode #onboard .btn{padding:6px 11px;font-size:11px}
+  }
+  /* 手机竖屏驾驶 HUD（如 390×844 / 375×667）：仍保证零重叠、不贴底 */
+  @media (orientation:portrait) and (max-width:760px){
+    body.touch-mode.is-portrait.orient-hint-on #menu{padding-top:calc(max(12px, var(--safe-top)) + 44px)}
+    #menu{background:linear-gradient(180deg, rgba(4,7,9,.90) 0%, rgba(4,7,9,.72) 48%, rgba(4,7,9,.96) 100%)}
+    .route-list{max-height:calc(var(--app-h, 100vh) * 0.31)}
+    body.touch-mode .hud-top{padding:max(6px, var(--safe-top)) max(10px, var(--safe-right)) 0 max(10px, var(--safe-left));flex-wrap:wrap;row-gap:4px}
+    body.touch-mode.is-portrait.in-driving.orient-hint-on .hud-top{padding-top:calc(max(8px, var(--safe-top)) + 44px)}
+    body.touch-mode .line-pill{padding:4px 8px 4px 7px;gap:5px}
+    body.touch-mode .hud-top-r{width:100%;justify-content:space-between;align-items:center}
+    body.touch-mode .touch-tools{order:2;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+    body.touch-mode .touch-tools button{padding:4px 7px;min-height:26px;font-size:10.5px;border-radius:7px}
+    body.touch-mode .hud-clock{order:1;text-align:left;padding:3px 8px}
+    body.touch-mode .hud-clock b{font-size:13px}
+    body.touch-mode .hud-left{top:calc(max(8px, var(--safe-top)) + 104px);left:max(10px, var(--safe-left));width:min(184px, 48vw);padding:7px 9px 6px}
+    body.touch-mode.is-portrait.in-driving.orient-hint-on .hud-left{top:calc(max(8px, var(--safe-top)) + 148px)}
+    body.touch-mode #hudPa{top:calc(max(8px, var(--safe-top)) + 258px);max-width:calc(100vw - 24px)}
+    body.touch-mode.is-portrait.in-driving.orient-hint-on #hudPa{top:calc(max(8px, var(--safe-top)) + 302px)}
+    body.touch-mode .toast-area{top:calc(max(8px, var(--safe-top)) + 272px);width:calc(100vw - 24px)}
+    body.touch-mode.is-portrait.in-driving.orient-hint-on .toast-area{top:calc(max(8px, var(--safe-top)) + 316px)}
+    body.touch-mode #stationBanner{top:56%}
+    body.touch-mode:not(.in-driving) .toast-area{top:calc(max(12px, var(--safe-top)) + 48px)}
+    body.touch-mode #touch{flex-direction:column;gap:6px;bottom:var(--touch-bottom-port)}
+    body.touch-mode .touch-btns{width:auto;grid-template-columns:repeat(4,1fr)}
+    body.touch-mode #touchCtx{bottom:calc(var(--touch-bottom-port) + 158px);max-width:calc(100vw - 24px)}
+    body.touch-mode #touchWalkPad{bottom:var(--touch-bottom-port);left:max(12px, var(--safe-left))}
+    body.touch-mode #hud.passenger .walk-bar.on{left:max(10px, var(--safe-left));right:max(10px, var(--safe-right));
+      bottom:calc(var(--touch-bottom-port) + 102px);justify-content:center;flex-wrap:wrap}
+    body.touch-mode #hud.passenger.seated .walk-bar.on{bottom:var(--touch-bottom-port)}
+    body.touch-mode .hud-action{bottom:calc(var(--touch-bottom-port) + 172px)}
   }
   @media (orientation:portrait) and (pointer:coarse){
     #touch{flex-direction:column}
@@ -234,7 +405,7 @@
   .dist-row{display:flex;align-items:baseline;gap:4px;margin-top:9px}
   .dist-row b{font-size:26px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
   .dist-row span{font-size:10.5px;color:#7f939f}
-  .dist-row .arr{font-size:9px;color:#5f7280;margin-left:auto;letter-spacing:.08em}
+  .dist-row .arr{font-size:9px;color:#93a9b7;margin-left:auto;letter-spacing:.08em}
   .stop-track{height:3px;border-radius:4px;background:rgba(255,255,255,.1);margin-top:8px;position:relative;overflow:hidden}
   .stop-track i{position:absolute;left:0;top:0;bottom:0;width:0%;background:var(--line);border-radius:4px;transition:width .18s linear}
   .stop-track u{position:absolute;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.35)}
@@ -334,37 +505,37 @@
     font-size:9px;color:rgba(190,206,216,.90);letter-spacing:.02em;line-height:1.45}
   .keys-hint b{color:rgba(220,234,242,.92);font-weight:600}
 
-  .toast-area{position:absolute;top:76px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;width:min(520px,60vw)}
-  .toast{padding:9px 18px;border-radius:100px;background:rgba(8,12,16,.88);border:1px solid var(--stroke);
-    font-size:12px;letter-spacing:.02em;backdrop-filter:blur(12px);animation:toastIn .3s ease both;white-space:nowrap;
-    box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .toast-area{position:absolute;top:76px;left:50%;transform:translateX(-50%);z-index:75;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:7px;width:min(520px,60vw)}
+  .toast{padding:9px 18px;border-radius:100px;background:rgba(8,12,16,.94);border:1px solid var(--stroke-2);
+    font-size:12px;letter-spacing:.02em;animation:toastIn .2s ease-out;white-space:nowrap;
+    box-shadow:0 10px 30px rgba(0,0,0,.5)}
   .toast.good{border-color:rgba(61,220,151,.45);color:#b6ffe0}
   .toast.warn{border-color:rgba(255,176,32,.45);color:#ffe0a8}
   .toast.bad{border-color:rgba(255,77,79,.45);color:#ffc2c3}
   .toast.out{animation:toastOut .35s ease both}
-  @keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  @keyframes toastIn{from{opacity:.85;transform:translateY(-6px)}to{opacity:1;transform:none}}
   @keyframes toastOut{to{opacity:0;transform:translateY(-6px)}}
 
   /* ---------- ATS 调度面板 ---------- */
   #ats{position:absolute;right:0;top:0;bottom:0;width:min(420px,38vw);z-index:46;
-    background:linear-gradient(180deg,rgba(7,11,15,.97),rgba(7,11,15,.93));
-    border-left:1px solid var(--stroke);backdrop-filter:blur(20px);
+    background:linear-gradient(180deg,#070b0f,#090f15);
+    border-left:1px solid var(--stroke);
     transform:translateX(101%);transition:transform .3s cubic-bezier(.2,.7,.3,1);
     display:flex;flex-direction:column;padding:16px 15px 14px;gap:11px;
     box-shadow:-20px 0 60px rgba(0,0,0,.55)}
   #ats.on{transform:none}
-  .ats-head{display:flex;align-items:center;justify-content:space-between}
+  .ats-head{display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
   .ats-head b{font-size:13px;letter-spacing:.14em}
   .ats-head span{font-size:10px;color:#7f939f;font-variant-numeric:tabular-nums}
-  .ats-sub{font-size:9.5px;color:#61737f;letter-spacing:.06em;margin-top:-4px;
+  .ats-sub{font-size:9.5px;color:#61737f;letter-spacing:.06em;margin-top:-4px;flex-shrink:0;min-height:13px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ats-close{border:1px solid var(--stroke);background:rgba(255,255,255,.05);color:#9fb0bb;
     width:22px;height:22px;border-radius:6px;cursor:pointer;font-size:15px;line-height:1;
     display:flex;align-items:center;justify-content:center;padding:0;font-family:inherit}
   .ats-close:hover{border-color:#ff6b5a;color:#ff8b8d}
-  #atsCanvas{width:100%;height:158px;display:block;border-radius:10px;
+  #atsCanvas{width:100%;height:158px;display:block;border-radius:10px;flex-shrink:0;
     background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06)}
-  .ats-ix{display:flex;flex-direction:column;gap:5px}
+  .ats-ix{display:flex;flex-direction:column;gap:5px;flex-shrink:0}
   .ats-ix-head{display:flex;align-items:center;justify-content:space-between;font-size:9.5px;color:#7f939f;letter-spacing:.08em}
   .ats-ix-head i{font-style:normal;font-size:9px;color:#5f7280;font-variant-numeric:tabular-nums}
   .ats-ix-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -373,9 +544,9 @@
   .ats-ix-btn b{font-size:10.5px;font-weight:600;color:#c3d4de}
   .ats-ix-btn span{font-size:8.5px;color:#5f7280}
   .ats-ix-btn:hover{border-color:var(--line);background:rgba(255,255,255,.07)}
-  .ats-ix-btn.on{border-color:var(--line);background:rgba(140,198,63,.14)}
-  .ats-ix-btn.on b{color:#c9f07a}
-  .ats-ix-btn.on span{color:#8fae6a}
+  .ats-ix-btn.on{border-color:var(--line);background:color-mix(in srgb,var(--line) 16%,rgba(8,14,18,.6))}
+  .ats-ix-btn.on b{color:#eaf6ff}
+  .ats-ix-btn.on span{color:#a8c0cf}
   .ats-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
   .ats-row{display:grid;grid-template-columns:auto 1fr 40px auto;gap:8px;align-items:center;
     padding:8px 9px;border-radius:9px;background:rgba(255,255,255,.035);
@@ -391,7 +562,7 @@
   .ats-no i{display:block;font-style:normal;font-size:8.5px;font-weight:500;color:#7492a1;letter-spacing:.06em}
   .ats-mid{min-width:0}
   .ats-mid b{display:block;font-size:10.5px;font-weight:600;color:#dbe7ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ats-mid span{display:block;font-size:9px;color:#7f939f;margin-top:2px;font-variant-numeric:tabular-nums}
+  .ats-mid > span{display:block;font-size:9px;color:#7f939f;margin-top:2px;font-variant-numeric:tabular-nums}
   .ats-ops{display:flex;gap:4px}
   .ats-btn{border:1px solid var(--stroke);background:rgba(255,255,255,.05);color:#b9ccd7;
     font-size:9.5px;padding:4px 7px;border-radius:6px;cursor:pointer;font-family:inherit;
@@ -401,11 +572,12 @@
   .ats-btn.hold:hover{background:rgba(255,176,32,.14)}
   .ats-btn.skip{border-color:rgba(120,190,255,.35);color:#8fc7ff}
   .ats-btn.on{background:var(--line);color:var(--line-ink,#0a1206);border-color:var(--line);font-weight:700}
-  .ats-tag{font-size:8.5px;padding:2px 6px;border-radius:5px;letter-spacing:.04em;font-weight:700}
+  .ats-tag{display:inline-block;vertical-align:middle;font-size:8.5px;padding:2px 6px;border-radius:5px;letter-spacing:.04em;font-weight:700}
   .ats-tag.run{background:rgba(140,198,63,.22);color:#b4e072}
   .ats-tag.dwell{background:rgba(255,176,32,.22);color:#ffce78}
   .ats-tag.hold{background:rgba(255,77,79,.24);color:#ff9b9d}
-  .ats-foot{display:flex;align-items:center;justify-content:space-between;font-size:9px;color:#5f7280}
+  .ats-foot{display:flex;align-items:center;justify-content:space-between;font-size:9px;color:#5f7280;flex-shrink:0}
+  body.touch-mode .ats-foot span:last-child{display:none}
   .atsbtn-hud{position:absolute;right:22px;bottom:88px;pointer-events:auto;cursor:pointer;
     display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 14px;border-radius:11px;
     background:rgba(7,11,14,.72);border:1px solid var(--stroke);backdrop-filter:blur(14px);transition:.18s;z-index:30}
@@ -444,18 +616,28 @@
     box-shadow:0 10px 28px rgba(0,0,0,.42);pointer-events:none;font-size:11.5px;color:#dbe6ed;
     opacity:0;transition:opacity .22s,transform .22s}
   .hud-pa.on{display:flex;opacity:1;transform:translateX(-50%) translateY(0)}
+  .hud-pa.muted{pointer-events:auto;cursor:pointer;border-color:rgba(255,176,32,.48)}
   .hud-pa i{font-style:normal;flex:0 0 auto;font-size:9.5px;font-weight:700;letter-spacing:.06em;
     padding:2px 7px;border-radius:999px;background:var(--line);color:var(--line-ink,#091107)}
+  .hud-pa.muted i{background:var(--amber);color:#1a1004}
   .hud-pa span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* ============ 简报 / 暂停 / 结算 ============ */
   .modal-mask{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
-    background:rgba(4,7,9,.72);backdrop-filter:blur(8px);padding:20px}
-  .modal{width:min(620px,92vw);max-height:90vh;overflow:auto;padding:22px 26px 20px;border-radius:18px}
-  #briefing .modal{display:flex;flex-direction:column;overflow:hidden;max-height:97vh;padding:14px 22px 12px}
+    background:rgba(4,7,9,.72);backdrop-filter:blur(8px);
+    padding:max(14px, var(--safe-top)) max(14px, var(--safe-right)) max(14px, var(--safe-bottom)) max(14px, var(--safe-left))}
+  .modal{width:min(620px,92vw);max-height:calc(var(--app-h, 100vh) * 0.90);overflow:auto;-webkit-overflow-scrolling:touch;padding:22px 26px 20px;border-radius:18px}
+  .brief-touch-tips{display:none;margin:8px 0 2px;padding:9px 11px;border-radius:10px;
+    background:rgba(140,198,63,.07);border:1px solid rgba(140,198,63,.26);font-size:11px;line-height:1.65;color:#cfe2ee}
+  .brief-touch-tips b{color:#c9f07a}
+  body.touch-mode #briefing .keys-grid{display:none}
+  body.touch-mode #briefing .brief-touch-tips{display:block}
+  #briefing .modal{display:flex;flex-direction:column;overflow:hidden;max-height:calc(var(--app-h, 100vh) * 0.94);padding:14px 22px 12px}
   #briefing h3{font-size:18px}
   #briefing .sub{margin-top:2px}
-  #briefing .modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:4px}
+  #briefing .modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 4px 10px 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 14px),transparent 100%);
+    mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 14px),transparent 100%)}
   #briefing .modal-rows{margin:6px 0}
   #briefing .m-row{padding:5px 11px;font-size:11px}
   #briefing .keys-grid{margin:6px 0 2px;gap:3px 14px}
@@ -510,6 +692,20 @@
   .ob-dots i.on{background:var(--line);box-shadow:0 0 10px var(--line-glow)}
   .energy-note{font-size:10px;color:#7f939f;letter-spacing:.03em;margin:-12px 0 14px;text-align:right}
   .energy-note b{color:#3ddc97;font-weight:600}
+  .res-pay{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    margin:0 0 8px;padding:9px 12px;border-radius:10px;background:rgba(61,220,151,.08);
+    border:1px solid rgba(61,220,151,.30);font-size:11.5px;color:#dbe8ef}
+  .res-pay.muted{background:rgba(255,255,255,.03);border-color:var(--stroke);color:#93a7b3}
+  .res-pay-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .res-pay-main b{font-size:13.5px;color:#8ef0b8;font-variant-numeric:tabular-nums}
+  .res-pay.muted .res-pay-main b{color:#b9ccd7}
+  .res-pay-main span{font-size:10.5px;color:#93aebc;line-height:1.4}
+  .res-pay-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .res-pay-bal{font-size:11px;color:#cfe2ee;font-variant-numeric:tabular-nums}
+  .res-pay-bal.debt{color:#ff9b8f;font-weight:700}
+  .res-pay-btn{border:1px solid rgba(140,198,63,.5);background:rgba(140,198,63,.16);color:#d7f99e;
+    border-radius:7px;padding:5px 10px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+  .res-pay-btn:hover{background:rgba(140,198,63,.26)}
   .sess-result{border:1px solid rgba(140,198,63,.24);border-radius:10px;background:rgba(140,198,63,.05);
     padding:10px 12px;margin:0 0 10px;font-size:11px;color:#b9ccd7}
   .sess-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
@@ -582,17 +778,190 @@
     .lever-box{width:152px}
   }
   @media (max-width:1180px){
-    .menu-grid{grid-template-columns:1fr}
+    .menu-grid{grid-template-columns:minmax(220px,32%) minmax(0,1fr);gap:clamp(16px,2.4vw,32px)}
     .rc-map{display:none}
     .route-card{grid-template-columns:1fr}
+    #pickerStock{max-width:64%;overflow:hidden;text-overflow:ellipsis}
     .hud-right{display:none}
   }
+  @media (max-height:760px) and (min-width:761px){
+    #menu{padding:max(12px, var(--safe-top)) max(clamp(16px,2.6vw,36px), var(--safe-right)) max(12px, var(--safe-bottom)) max(clamp(16px,2.6vw,36px), var(--safe-left))}
+    .menu-grid{align-items:stretch;min-height:0}
+    .brand{padding-top:2px}
+    .brand h1{font-size:clamp(30px,3.6vw,46px);margin-top:10px}
+    .brand .en{margin-top:6px}
+    .brand-sub{display:none}
+    .brand-stats{margin-top:12px;gap:16px;flex-wrap:wrap}
+    .picker{padding-top:0;min-height:0}
+    .section-head{margin-bottom:6px}
+    .route-search{margin-bottom:6px}
+    .route-search input{padding:6px 10px}
+    .route-list{flex:1 1 auto;min-height:120px;max-height:min(40vh,280px);gap:6px}
+    .menu-bottom{margin-top:10px;gap:10px 14px;align-items:center;flex-wrap:nowrap}
+    .settings{flex:1 1 auto;min-width:0;gap:6px 12px}
+    .setting{gap:4px}
+    .seg button{padding:5px 8px;font-size:11px}
+    .start-wrap{flex:0 0 auto}
+    .btn-primary{padding:11px 22px;font-size:14px;white-space:nowrap}
+    .save-row{margin-top:8px;flex-wrap:wrap;gap:6px}
+    .save-row button{padding:5px 11px;font-size:10.5px}
+    .fineprint{margin-top:6px;font-size:9.5px}
+  }
   @media (max-width:760px){
+    .menu-grid{display:flex;flex-direction:column;gap:8px;flex:1 0 auto;min-height:0}
+    .picker{flex:1 0 auto;min-height:0}
+    .menu-bottom{position:relative;bottom:auto;z-index:2;margin-top:6px;gap:8px;
+      background:none;padding:2px 0 2px}
     .hud-left{width:158px;padding:11px}
     .hud-left .next-zh{font-size:20px}
     .hud-bottom{transform:translateX(-50%) scale(.86)}
     .keys-hint{display:none}
-    .brand h1{font-size:42px}
+    .brand{padding-top:0}
+    .brand h1{font-size:calc(28px * var(--mob-scale));margin-top:6px}
+    .brand .en{margin-top:4px;letter-spacing:.22em}
+    .brand-sub{display:none}
+    .brand-stats{gap:14px;margin-top:6px}
+    .brand-stats div b{font-size:15px}
+    #menu{padding:max(10px, var(--safe-top)) max(14px, var(--safe-right)) max(14px, calc(var(--safe-bottom) + 6px)) max(14px, var(--safe-left))}
+    .section-head{flex-direction:row;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
+    .section-head .kicker{display:none}
+    .section-head h2{margin:0;font-size:15px}
+    #pickerStock{white-space:nowrap !important;overflow:hidden;text-overflow:ellipsis;max-width:58%;font-size:10px !important;line-height:1.3}
+    .route-search{margin-bottom:6px}
+    .route-search input{padding:6px 10px;font-size:12px}
+    .route-list{flex:1 1 auto;max-height:calc(var(--app-h, 100vh) * 0.38);min-height:104px;gap:6px;padding-right:12px}
+    .route-card{padding:9px 11px 9px 14px}
+    .rc-title{font-size:14.5px}
+    .rc-desc{display:none}
+    .settings{flex-wrap:nowrap;overflow-x:auto;gap:8px;width:100%;padding:0 16px 2px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+      -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 16px),transparent 100%);
+      mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 16px),transparent 100%)}
+    .settings::-webkit-scrollbar{display:none}
+    .setting{flex:0 0 auto;gap:4px}
+    .seg{flex-wrap:nowrap;padding:2px}
+    .seg button{padding:5px 8px;font-size:11px;min-height:28px}
+    .start-wrap{width:100%;flex-direction:column;align-items:stretch;gap:7px}
+    .btn-primary{width:100%;justify-content:center;padding:calc(11px * var(--mob-scale)) 18px;font-size:calc(14.5px * var(--mob-scale))}
+    .save-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:4px;gap:6px}
+    .save-row::-webkit-scrollbar{display:none}
+    .save-row button{flex:0 0 auto;white-space:nowrap}
+    .fineprint{font-size:9.5px;margin-top:4px}
+    .modal-mask{padding:max(10px, var(--safe-top)) max(10px, var(--safe-right)) max(10px, var(--safe-bottom)) max(10px, var(--safe-left))}
+    .modal{width:100%;padding:14px 15px 12px;border-radius:14px}
+    #briefing .modal{padding:12px 14px 10px}
+    .m-row{flex-wrap:wrap;gap:6px 10px;padding:7px 10px}
+    .m-row > span{flex-shrink:0}
+    #brServiceGroup,#brDirGroup{max-width:100%;justify-content:flex-start}
+    .keys-grid{grid-template-columns:1fr}
+    .pause-grid{grid-template-columns:1fr;gap:10px;margin:12px 0 14px}
+    .vol{justify-content:space-between}
+    .stat-grid{grid-template-columns:repeat(2,1fr)}
+    .sess-parts{grid-template-columns:repeat(3,1fr)}
+    .sess-leg{grid-template-columns:22px 1fr 34px 44px;font-size:10px}
+    .sess-leg > :nth-child(5),.sess-leg > :nth-child(6){display:none}
+    #ats{width:min(94vw, 420px);padding:max(12px, var(--safe-top)) max(12px, var(--safe-right)) max(12px, var(--safe-bottom)) 12px}
+    .ats-close{width:30px;height:30px;font-size:18px}
+    .ats-btn{padding:6px 9px;font-size:10.5px}
+  }
+  @media (orientation:portrait) and (max-width:900px){
+    .menu-grid{display:flex;flex-direction:column;gap:8px;flex:1 0 auto;min-height:0}
+    .picker{flex:1 0 auto;min-height:0}
+    .menu-bottom{position:relative;bottom:auto;z-index:2;
+      background:none;margin-top:6px;padding:2px 0 2px}
+  }
+  @media (orientation:portrait) and (max-height:640px){
+    .brand-stats{display:none}
+    .fineprint{display:none}
+    body.touch-mode .hud-left{width:min(160px, 46vw);padding:5px 8px}
+    body.touch-mode .hud-left .next-zh{font-size:15px}
+    body.touch-mode .hud-left .dist-row b{font-size:18px}
+    body.touch-mode .toast-area{top:calc(max(8px, var(--safe-top)) + 236px)}
+    body.touch-mode.is-portrait.in-driving.orient-hint-on .toast-area{top:calc(max(8px, var(--safe-top)) + 280px)}
+    body.touch-mode #hud.passenger .toast-area{top:calc(max(8px, var(--safe-top)) + 104px)}
+    body.touch-mode #stationBanner{top:63%}
+    body.touch-mode #stationBanner .zh{font-size:24px}
+  }
+  /* 手机横屏全页面紧凑适配（主菜单一屏直达选线+设置+发车，弹窗/ATS 零裁切） */
+  @media (max-height:560px) and (min-width:540px){
+    #menu{padding:max(8px, var(--safe-top)) max(14px, var(--safe-right)) max(12px, calc(var(--safe-bottom) + 6px)) max(14px, var(--safe-left));
+      justify-content:flex-start;gap:4px}
+    .menu-grid{display:grid;grid-template-columns:minmax(190px, 32%) minmax(0, 1fr);gap:14px;align-items:stretch;min-height:0;flex:1}
+    .brand{padding-top:0;display:flex;flex-direction:column;justify-content:center}
+    .brand-badge{padding:4px 9px 4px 6px;font-size:9.5px;gap:6px}
+    .brand-badge .roundel{width:18px;height:18px;font-size:9.5px}
+    .brand h1{font-size:26px;margin-top:8px}
+    .brand .en{font-size:9px;margin-top:4px;letter-spacing:.22em}
+    .brand-sub{display:none}
+    .brand-stats{gap:12px;margin-top:10px;flex-wrap:wrap}
+    .brand-stats div b{font-size:15px}
+    .brand-stats div span{font-size:8.5px;letter-spacing:.06em}
+    .picker{padding-top:0;min-height:0;height:100%;flex:1 1 auto}
+    .section-head{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+    .section-head .kicker{display:none}
+    .section-head h2{margin:0;font-size:14px}
+    #pickerStock{font-size:9.5px !important;padding:2px 7px !important;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap !important}
+    .route-search{margin-bottom:6px}
+    .route-search input{padding:5px 10px;font-size:11.5px}
+    .route-list-wrap{flex:1;min-height:0;display:flex;flex-direction:column}
+    .route-list{flex:1 1 auto;max-height:none;min-height:100px;gap:5px;padding-right:12px}
+    .route-card{grid-template-columns:1fr;padding:7px 10px 7px 13px;gap:4px}
+    .rc-map,.rc-desc{display:none}
+    .rc-line{margin-bottom:3px;gap:6px;flex-wrap:wrap}
+    .rc-badge{font-size:10px;padding:2px 6px}
+    .rc-title{font-size:13.5px}
+    .rc-title small{margin-top:1px;font-size:10px}
+    .rc-meta{margin-top:4px;font-size:9.5px;gap:3px 9px}
+    .menu-bottom{position:relative;bottom:auto;z-index:2;background:none;padding:0;margin-top:6px;gap:8px 10px;flex-wrap:nowrap;align-items:center}
+    .settings{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;gap:7px;padding:0 18px 2px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+      -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 18px),transparent 100%);
+      mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 18px),transparent 100%)}
+    .settings::-webkit-scrollbar{display:none}
+    .setting{flex:0 0 auto;gap:3px}
+    .setting .kicker{font-size:8px}
+    .seg{flex-wrap:nowrap;padding:2px}
+    .seg button{padding:4px 6.5px;font-size:10px;min-height:25px}
+    .start-wrap{width:auto;flex-direction:row;flex:0 0 auto;gap:7px}
+    .resume-day{width:auto;margin:0;padding:7px 10px;font-size:11px}
+    .btn-primary{width:auto;padding:9px 14px;font-size:12.5px;gap:7px;border-radius:10px}
+    .save-row{margin-top:4px;gap:6px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .save-row::-webkit-scrollbar{display:none}
+    .save-row button{flex:0 0 auto;white-space:nowrap;padding:4px 10px;font-size:10px}
+    .fineprint{margin-top:4px;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* 横屏弹窗：紧凑防裁切 */
+    .modal-mask{padding:max(6px, var(--safe-top)) max(12px, var(--safe-right)) max(6px, var(--safe-bottom)) max(12px, var(--safe-left))}
+    .modal{max-height:calc(var(--app-h, 100vh) * 0.94);padding:10px 16px 10px;border-radius:14px}
+    .modal h3{font-size:16px}
+    .modal .sub{font-size:10px;margin-top:2px}
+    .pause-title{margin-bottom:6px}
+    .pause-grid{grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}
+    .modal-actions{gap:7px;padding-top:8px}
+    .btn{padding:7px 13px;font-size:11.5px}
+    #results .modal{overflow-y:auto;max-height:calc(var(--app-h, 100vh) * 0.95);padding:10px 16px 10px}
+    #results .grade{margin:4px 0 2px;gap:14px}
+    #results .grade .letter{font-size:40px}
+    #results .grade .g-meta b{font-size:20px}
+    #results .stat-grid{grid-template-columns:repeat(4,1fr);margin:6px 0}
+    #results .stat-cell{padding:6px 8px}
+    #results .stat-cell b{font-size:15px;margin-top:2px}
+    #results #resChart{height:68px !important}
+    #results #resDelay{height:58px !important}
+    #results .stop-table{flex:0 0 auto;min-height:84px;max-height:130px}
+    #results .modal-actions{position:sticky;bottom:-10px;background:linear-gradient(180deg,rgba(10,14,18,0),rgba(10,14,18,.98) 28%)}
+    #ats{width:min(440px, 58vw);padding:max(8px, var(--safe-top)) max(12px, var(--safe-right)) max(8px, var(--safe-bottom)) 12px;gap:5px;
+      overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+    .ats-sub{margin-top:-2px;min-height:13px}
+    #atsCanvas{height:94px}
+    .ats-ix{gap:3px}
+    .ats-ix-btn{padding:4px 8px}
+    #atsList{min-height:96px;flex:1 0 auto;overflow-y:visible}
+    .ats-close{width:28px;height:28px;font-size:17px}
+    .ats-btn{padding:5px 8px;font-size:10px}
+    .transfer-panel{top:50%;bottom:auto;transform:translate(-50%,-50%);max-height:calc(var(--app-h, 100vh) * 0.86);overflow-y:auto;padding:10px 14px}
+    .takeover-panel{max-height:calc(var(--app-h, 100vh) * 0.88);overflow-y:auto;padding:12px 16px}
+    #takeoverList{max-height:calc(var(--app-h, 100vh) * 0.56)}
+  }
+  @media (max-height:430px) and (min-width:540px){
+    .fineprint{display:none}
   }
 
   /* ---------------- 交路检索 ---------------- */
@@ -610,6 +979,12 @@
   .save-row button{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#9fb2c0;
     font:inherit;font-size:11px;padding:6px 14px;border-radius:7px;cursor:pointer;transition:.15s}
   .save-row button:hover{background:rgba(255,255,255,.1);color:#dbe6ed;border-color:rgba(140,198,63,.45)}
+  .btn-support{border:1px solid rgba(255,196,76,.46)!important;background:rgba(255,196,76,.12)!important;color:#ffe2a3!important}
+  .btn-support:hover,.btn-support:active{background:rgba(255,196,76,.22)!important;border-color:rgba(255,196,76,.78)!important;color:#fff4d6!important}
+  .btn-checkin.avail{border:1px solid rgba(61,220,151,.55)!important;background:rgba(61,220,151,.15)!important;color:#b2f9d4!important}
+  .btn-checkin.avail:hover,.btn-checkin.avail:active{background:rgba(61,220,151,.26)!important;border-color:rgba(61,220,151,.85)!important;color:#e6fff2!important}
+  .btn-checkin.done{background:rgba(255,255,255,.04)!important;border-color:rgba(255,255,255,.10)!important;color:#8fa6b5!important}
+  #paMountStatus:empty{display:none}
   #saveFile{display:none}
 
   .btn-ghost{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#b9c9d4;
@@ -625,9 +1000,10 @@
   #perfBadge b{color:#c9f07a;font-weight:700}
 
   /* ============ 步行与乘车交互栏 & 列车接管面板 ============ */
+  /* 步行与乘车交互栏（不用 backdrop-filter，避免站厅等半透明玻璃附近触发合成器逐帧回读卡顿） */
   .walk-bar{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);z-index:36;
     display:none;align-items:center;gap:10px;padding:8px 14px;border-radius:11px;
-    background:rgba(9,15,20,.88);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);
+    background:rgba(9,15,20,.94);border:1px solid rgba(255,255,255,.14);
     box-shadow:0 12px 32px rgba(0,0,0,.45);font-size:12px;color:#dbe6ed;white-space:nowrap}
   .walk-bar.on{display:flex;pointer-events:auto;justify-content:center;flex-wrap:wrap;max-width:calc(100vw - 24px);width:max-content;white-space:normal}
   .walk-bar button:disabled{opacity:.48;cursor:default}
@@ -643,10 +1019,129 @@
   /* 手动换乘入口：步行栏内的无障碍按钮，仅在步行模式下可见 */
   .walk-bar button.wb-transfer{background:rgba(140,198,63,.16);border-color:rgba(140,198,63,.5);color:#c9f07a}
   .walk-bar button.wb-transfer:hover{background:rgba(140,198,63,.3);border-color:rgba(140,198,63,.8);color:#fff}
-  /* 设施交互提示行：默认不占位，有 prompt 时由 74_hud 加 .on */
+  .walk-bar button.wb-fare{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.48);color:#8be2ff}
+  .walk-bar button.wb-fare.debt{background:rgba(255,107,74,.16);border-color:rgba(255,107,74,.52);color:#ffaaa0}
+  .walk-bar button.wb-speed.fast{background:rgba(255,176,32,.18);border-color:rgba(255,176,32,.55);color:#ffd479}
+  /* 票价查询与售票中心弹窗 */
+  #fareModal .modal{width:min(740px,95vw);max-height:calc(var(--app-h, 100vh) * 0.92);display:flex;flex-direction:column;gap:6px;overflow:hidden;padding:12px 16px}
+  #fareModal .pause-title,#fareModal .fare-account,#fareModal .fare-notice,#fareModal .fare-tabs{flex:0 0 auto}
+  #fareModal .modal-actions{position:static;flex:0 0 auto;background:none;border-top:1px solid var(--stroke);margin-top:0;padding-top:7px;justify-content:flex-end}
+  .fare-account{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+    padding:7px 11px;border-radius:9px;background:rgba(61,220,151,.08);border:1px solid rgba(61,220,151,.28)}
+  .fare-acct-bal{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .fare-acct-bal b{font-size:19px;font-weight:800;color:#8ef0b8;font-variant-numeric:tabular-nums}
+  .fare-acct-bal b.debt{color:#ff8f82}
+  .fare-acct-bal span{font-size:10.5px;color:#9bb3bf}
+  .fare-notice{padding:7px 10px;border-radius:8px;background:rgba(255,176,32,.14);border:1px solid rgba(255,176,32,.48);
+    color:#ffd98e;font-size:11.5px;line-height:1.45}
+  .fare-notice.hidden{display:none}
+  .fare-acct-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .fare-checkin-btn{border:1px solid rgba(61,220,151,.56);background:rgba(61,220,151,.18);color:#c3fce0;
+    border-radius:999px;padding:4px 11px;font:inherit;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s}
+  .fare-checkin-btn.avail:hover{background:rgba(61,220,151,.3);color:#fff}
+  .fare-checkin-btn.done{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#93a8b5}
+  .fare-acct-pills{display:flex;flex-wrap:wrap;gap:5px}
+  .fare-pill{padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;
+    background:rgba(140,198,63,.16);border:1px solid rgba(140,198,63,.4);color:#d7f99e}
+  .fare-pill.dim{background:rgba(255,255,255,.05);border-color:var(--stroke);color:#9bb0bc;font-weight:500}
+  .fare-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .fare-tabs button{border:1px solid var(--stroke);background:rgba(255,255,255,.04);color:#a8bcc8;
+    border-radius:8px;padding:5px 8px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;transition:.15s}
+  .fare-tabs button.on{background:rgba(140,198,63,.18);border-color:rgba(140,198,63,.55);color:#e4fabd}
+  .fare-panel{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:2px;display:flex;flex-direction:column;gap:6px}
+  .fare-panel.hidden{display:none}
+  .fare-form{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end;margin-top:0}
+  .fare-field{min-width:0}
+  .fare-field label{display:block;font-size:10px;color:#7f939f;margin-bottom:3px;letter-spacing:.08em}
+  .fare-input-wrap{position:relative;display:flex;align-items:center}
+  .fare-field input{width:100%;min-width:0;box-sizing:border-box;padding:6px 26px 6px 9px;border-radius:8px;
+    border:1px solid var(--stroke-2);background:rgba(255,255,255,.06);color:#eaf1f6;font:inherit;font-size:12px}
+  .fare-field.active-target input{border-color:rgba(140,198,63,.65);background:rgba(140,198,63,.09)}
+  .fare-clear{position:absolute;right:6px;width:17px;height:17px;border:0;border-radius:999px;
+    background:rgba(255,255,255,.12);color:#cfe2ee;font:700 11px/17px inherit;padding:0;cursor:pointer}
+  .fare-clear:hover{background:rgba(255,255,255,.24);color:#fff}
+  .fare-swap{border:1px solid var(--stroke-2);background:rgba(255,255,255,.07);color:#cfe2ee;border-radius:8px;
+    height:31px;padding:0 11px;cursor:pointer;font-size:13px;font-weight:700}
+  .fare-suggest{display:flex;flex-wrap:wrap;gap:5px;max-height:84px;overflow-y:auto;padding:6px 8px;border-radius:8px;
+    background:rgba(8,14,19,.86);border:1px solid rgba(140,198,63,.35)}
+  .fare-suggest.hidden{display:none}
+  .fare-sug-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);
+    color:#eaf2f7;border-radius:6px;padding:3px 7px;font:inherit;font-size:11px;cursor:pointer}
+  .fare-sug-btn:hover{border-color:rgba(140,198,63,.7);background:rgba(140,198,63,.16)}
+  .fare-sug-badges{display:inline-flex;gap:3px}
+  .fare-sug-b{padding:1px 4px;border-radius:4px;font-size:9.5px;font-weight:800;line-height:1.2}
+  .fare-picker{display:flex;flex-direction:column;gap:5px;padding:7px 9px;border-radius:9px;
+    background:rgba(255,255,255,.03);border:1px solid var(--stroke)}
+  .fare-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .fare-picker-meta{font-size:10.5px;color:#8fa6b5}
+  .fare-line-bar{display:flex;flex-wrap:wrap;gap:4px}
+  .fare-line-btn{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.04);color:#c7d7e2;border-radius:999px;padding:2px 7px;font:inherit;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .fare-line-btn .dot{width:7px;height:7px;border-radius:50%;flex:none}
+  .fare-line-btn.on{border-color:transparent}
+  .fare-station-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:4px;max-height:96px;overflow-y:auto;padding-right:2px}
+  .fare-st-btn{display:flex;align-items:center;justify-content:space-between;gap:4px;border:1px solid rgba(255,255,255,.11);
+    background:rgba(255,255,255,.04);color:#dbe6ed;border-radius:6px;padding:4px 6px;font:inherit;font-size:10.5px;cursor:pointer;text-align:left;min-width:0}
+  .fare-st-btn:hover{border-color:rgba(140,198,63,.55);background:rgba(140,198,63,.12);color:#fff}
+  .fare-st-btn.from{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.14)}
+  .fare-st-btn.to{border-color:rgba(140,198,63,.75);background:rgba(140,198,63,.18)}
+  .fare-st-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+  .fare-st-tag{font-size:9px;font-weight:800;padding:1px 4px;border-radius:4px;background:rgba(0,0,0,.35);color:#bfe9ff;flex:none}
+  .fare-st-btn.to .fare-st-tag{color:#d9fb9f}
+  .fare-st-fare{font-size:10px;font-weight:800;color:#c9f07a;font-variant-numeric:tabular-nums;flex:none}
+  .fare-result{padding:8px 11px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid var(--stroke)}
+  .fare-price-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .fare-price-row .fp-num{font-size:21px;font-weight:800;color:#c9f07a;font-variant-numeric:tabular-nums}
+  .fare-price-row .fp-meta{font-size:10.5px;color:#8fa6b5}
+  .fare-buy-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .fare-buy-btn{border:1px solid rgba(140,198,63,.6);background:rgba(140,198,63,.2);color:#e4fabd;
+    border-radius:8px;padding:6px 13px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+  .fare-buy-btn:hover:not(:disabled){background:rgba(140,198,63,.3)}
+  .fare-buy-btn:disabled{opacity:.45;cursor:not-allowed}
+  .fare-buy-hint{font-size:10px;color:#8fa6b5}
+  .fare-legs{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:6px}
+  .fare-leg{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#dbe6ed}
+  .fare-leg b{padding:1px 5px;border-radius:4px;font-size:9.5px;font-weight:800;white-space:nowrap}
+  .fare-wallet{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+    padding:6px 10px;border-radius:8px;background:rgba(140,198,63,.08);border:1px solid rgba(140,198,63,.26);font-size:10.5px;color:#cfe2ee}
+  .fare-wallet .fw-btns{display:flex;gap:6px}
+  .fare-wallet button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#e6f0f5;border-radius:6px;
+    padding:4px 9px;font:inherit;font-size:10.5px;cursor:pointer}
+  .fare-pass-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .fare-pass-card{display:flex;flex-direction:column;justify-content:space-between;gap:7px;padding:10px 11px;
+    border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--stroke)}
+  .fare-pass-card.active{border-color:rgba(61,220,151,.55);background:rgba(61,220,151,.07)}
+  .fare-pass-top{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+  .fare-pass-top b{font-size:12.5px;color:#eaf2f7}
+  .fare-pass-tag{font-size:9.5px;padding:2px 6px;border-radius:999px;background:rgba(56,189,248,.14);color:#8be2ff;white-space:nowrap}
+  .fare-pass-desc{font-size:10.5px;line-height:1.45;color:#93a8b4}
+  .fare-pass-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .fare-pass-price{font-size:16px;font-weight:800;color:#c9f07a;font-variant-numeric:tabular-nums}
+  .fare-pass-btn{border:1px solid rgba(140,198,63,.52);background:rgba(140,198,63,.16);color:#dff8b0;
+    border-radius:7px;padding:5px 10px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+  .fare-pass-btn:hover{background:rgba(140,198,63,.28)}
+  .fare-wallet-sec{display:flex;flex-direction:column;gap:6px;padding:9px 11px;border-radius:9px;
+    background:rgba(255,255,255,.03);border:1px solid var(--stroke)}
+  .fare-wallet-sec h6{margin:0;font-size:10.5px;color:#8fa6b5;letter-spacing:.08em}
+  .fare-log-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:#d6e3eb;
+    padding:4px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .fare-log-row:last-child{border-bottom:0}
+  .fare-log-row .amt.pos{color:#7ef2a9;font-weight:700}
+  .fare-log-row .amt.neg{color:#ffd479;font-weight:700}
+  .fare-rules{font-size:10px;line-height:1.45;color:#8fa2ae;padding:6px 9px;border-radius:8px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07)}
+  @media (max-width:540px){.fare-form{grid-template-columns:1fr}.fare-swap{justify-self:start}.fare-pass-grid{grid-template-columns:1fr}.fare-station-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:140px}}
+  #saveCodeModal .modal{width:min(560px,94vw);max-height:calc(var(--app-h, 100vh) * 0.92);display:flex;flex-direction:column;gap:9px;overflow-y:auto}
+  .save-sync-pill{padding:7px 11px;border-radius:8px;font-size:11px;line-height:1.45;
+    background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.30);color:#bde9ff}
+  .save-sync-pill.warn{background:rgba(255,176,32,.12);border-color:rgba(255,176,32,.40);color:#ffd98e}
+  .save-sync-pill.good{background:rgba(61,220,151,.10);border-color:rgba(61,220,151,.36);color:#9bf5c0}
+  #saveCodeText{width:100%;box-sizing:border-box;min-height:112px;max-height:calc(var(--app-h, 100vh) * 0.36);padding:9px 11px;border-radius:8px;
+    border:1px solid var(--stroke-2);background:rgba(0,0,0,.38);color:#d7e7f0;
+    font:500 11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}
+  /* 设施交互提示行：不用 backdrop-filter，避免靠近服务台等透明玻璃多发区时触发合成器逐帧回读模糊掉帧 */
   .hud-action{position:absolute;left:50%;bottom:158px;transform:translateX(-50%);z-index:37;display:none;
-    align-items:center;gap:6px;padding:6px 12px;border-radius:9px;background:rgba(9,15,20,.88);
-    border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);box-shadow:0 10px 26px rgba(0,0,0,.45);
+    align-items:center;gap:6px;padding:6px 12px;border-radius:9px;background:rgba(9,15,20,.94);
+    border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 20px rgba(0,0,0,.45);
     font-size:12px;color:#dbe6ed;white-space:nowrap;pointer-events:none}
   .hud-action.on{display:flex}
   .hud-action .ha-pre{font-size:11px;color:#8fa2ae}
@@ -670,6 +1165,8 @@
   .tk-item b{font-size:14px;color:#fff}
   .tk-item small{display:block;font-size:11px;color:#8fa6b5;margin-top:2px}
   .tk-item .tk-tag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;background:var(--line,#8cc63f);color:#08110a}
+  #brRouteSelect{max-width:74%;min-width:0;background:#111f2a;color:var(--text,#e8f1f5);border:1px solid var(--stroke);border-radius:6px;padding:6px 8px;font:inherit}
+  @media(max-width:700px){#brRouteSelect{max-width:100%;width:100%}}
 </style>
 </head>
 <body>
@@ -679,32 +1176,41 @@
 
   <div id="reticle"></div>
 
+  <div id="bootSplash" role="status" aria-live="polite">
+    <div class="bs-mark">SHANGHAI METRO</div>
+    <div class="bs-title">上海地铁 · 模拟驾驶</div>
+    <div class="bs-sub">正在初始化界面…</div>
+  </div>
+
   <!-- ===================== 主菜单 ===================== -->
   <div id="menu">
     <div class="menu-grid">
       <div class="brand">
-        <div class="brand-badge"><span class="roundel">M</span>SHANGHAI METRO</div>
+        <div class="brand-top-row">
+          <div class="brand-badge"><span class="roundel">M</span>SHANGHAI METRO</div>
+          <button type="button" class="menu-orient-btn" id="menuOrientBtn" title="切换横屏显示">切换横屏</button>
+        </div>
         <h1>模拟驾驶</h1>
         <div class="en">DRIVER SIMULATOR</div>
         <p class="brand-sub">1–18 号线、浦江线、市域机场线与磁浮线全网实景贯通。<br>支持标准正线值乘与全网漫游 ATS 沙盒，手动控车、<br>ATP 超速监督与 ATO 自动驾驶可随时切换。</p>
         <div class="brand-stats">
           <div><b id="statDist">—</b><span>KM · 本线里程</span></div>
           <div><b id="statStops">—</b><span>站 · 本线车站</span></div>
-          <div><b id="statRoutes">4</b><span>条 · 全网交路</span></div>
+          <div><b id="statRoutes">21</b><span>条 · 运营线路</span></div>
         </div>
       </div>
 
       <div class="picker">
         <div class="section-head">
-          <div><span class="kicker">Select Service</span><h2>选择值乘区段</h2></div>
+          <div><span class="kicker">Select Line</span><h2>选择线路</h2></div>
           <div id="pickerStock" style="font-size:10.5px;color:#c2d4df;background:rgba(8,12,16,.76);border:1px solid var(--stroke);border-radius:7px;padding:4px 10px;letter-spacing:.04em;white-space:nowrap">—</div>
         </div>
-        <div class="route-search"><input id="routeSearch" type="search" placeholder="检索线路 / 交路 / 站名" autocomplete="off" spellcheck="false"></div>
+        <div class="route-search"><input id="routeSearch" type="search" aria-label="检索线路或站名" placeholder="检索线路 / 站名" autocomplete="off" spellcheck="false"></div>
         <div class="route-list-wrap">
           <div id="routeList" class="route-list"></div>
           <div class="rl-scroll" aria-hidden="true"><i id="rlScrollThumb"></i></div>
         </div>
-        <div id="routeEmpty" class="route-empty">没有匹配的交路 · 试试线路号、交路名或站名</div>
+        <div id="routeEmpty" class="route-empty">没有匹配的线路 · 试试线路号或站名</div>
       </div>
     </div>
 
@@ -738,18 +1244,21 @@
       </div>
       <div class="start-wrap">
         <button id="resumeDay" class="resume-day hidden">继续运营日 <span>—</span></button>
-        <button id="startBtn" class="btn-primary">开始值乘 <span>→</span></button>
+        <button id="startBtn" class="btn-primary">选择交路 <span>→</span></button>
       </div>
     </div>
     <div class="save-row">
       <button id="saveExport">导出存档</button>
       <button id="saveImport">导入存档</button>
       <button type="button" id="paMountBtn" title="当页面旁无 pa_audio 目录时挂载本地 MP3 文件夹">挂载报站目录</button>
+      <button type="button" id="fareQueryBtn" title="查看上海地铁 2026 年 12 月起实施的最新票价标准并计算任意两站车费">票价查询 · 2026.12新规</button>
+      <button type="button" id="dailyCheckInBtn" class="btn-checkin avail" title="每日签到领取 ¥10 乘车金">每日签到 +¥10</button>
+      <button type="button" id="supportBtn" class="btn-support hidden" data-support="1" title="支持开发者持续更新">♥ 赞赏作者</button>
       <span id="paMountStatus" style="font-size:11px;color:#8fa8b8;align-self:center"></span>
       <input id="saveFile" type="file" accept="application/json,.json">
       <input id="paDirInput" type="file" webkitdirectory directory multiple accept=".mp3,audio/*" style="display:none">
     </div>
-<div class="fineprint">支持 ATO 自动驾驶：自动控速、精确停站、自动开关门与发车（参考上海地铁 15/18 号线全自动运行）。非官方模拟作品 · 线路走向与站名依据公开资料近似还原，不用于任何运营或培训用途。建议使用桌面浏览器与键盘操作。</div>
+<div class="fineprint">支持 ATO 自动驾驶与手机触屏横屏操作：自动控速、精确停站、自动开关门与发车（参考上海地铁 15/18 号线全自动运行）。非官方模拟作品 · 线路走向与站名依据公开资料近似还原，不用于任何运营或培训用途。</div>
   </div>
 
 
@@ -760,13 +1269,26 @@
     <div class="load-bar"><i id="loadFill"></i></div>
     <div class="load-step" id="loadStep">初始化…</div>
     <div class="load-pct" id="loadPct">0%</div>
+    <div id="loadActions" class="modal-actions hidden">
+      <button type="button" class="btn acc" id="loadRetry">兼容重试</button>
+      <button type="button" class="btn" id="loadBack">返回选线</button>
+    </div>
   </div>
 
   <!-- ===================== HUD ===================== -->
   <div id="hud">
     <div class="hud-top">
-      <div class="line-pill"><span class="dot"></span><b id="hudLine">2号线</b><em id="hudSeg">浦东段</em><em id="hudTrainNo" title="当前驾驶车号"></em><i class="hud-duty hidden" id="hudDuty"></i><button type="button" class="hud-minimal-toggle" id="hudMinimalToggle" aria-pressed="false" title="切换精简 HUD">精简</button></div>
-      <div class="hud-clock"><b id="hudTime">08:12:00</b><span id="hudStatus">停站作业</span><i id="hudPunc">正点</i></div>
+      <div class="line-pill"><span class="dot"></span><b id="hudLine">2号线</b><em id="hudSeg">浦东段</em><em id="hudTrainNo" title="当前驾驶车号"></em><i class="hud-duty hidden" id="hudDuty"></i><button type="button" class="hud-minimal-toggle" id="hudMinimalToggle" aria-pressed="false" title="切换精简 HUD">精简</button><button type="button" class="hud-speed-toggle" id="hudSpeedToggle" aria-pressed="false" title="切换仿真倍速 1× / 2× / 4×（快捷键 T）">1×</button></div>
+      <div class="hud-top-r">
+        <div class="touch-tools" id="touchTools">
+          <button type="button" data-ttool="cam" id="tCam" title="切换视角">视角</button>
+          <button type="button" data-ttool="walk" id="tWalk" title="下车步行">下车</button>
+          <button type="button" data-ttool="ats" id="tAts" title="ATS 调度">ATS</button>
+          <button type="button" data-ttool="orient" id="tOrient" class="orient-btn" title="切换横屏/竖屏">横屏</button>
+          <button type="button" data-ttool="pause" id="tPause" title="暂停菜单">暂停</button>
+        </div>
+        <div class="hud-clock"><b id="hudTime">08:12:00</b><span id="hudStatus">停站作业</span><i id="hudPunc">正点</i></div>
+      </div>
     </div>
 
     <div class="hud-left panel">
@@ -778,7 +1300,7 @@
       <div class="ma-track" title="CBTC 目标距离 (0–1000m 对数光带)"><i id="hudMaFill"></i></div>
       <div class="hud-sub"><span>目标距离 MA</span><b id="hudMaDist">1000 m</b></div>
       <div class="hud-sub"><span>门安全回路</span><b id="hudDoorEnable">允许开门</b></div>
-      <div class="hud-sub"><span>目标距离</span><b id="hudStopDist">—</b></div>
+      <div class="hud-sub hud-compact-hide"><span>目标距离</span><b id="hudStopDist">—</b></div>
       <div class="hud-sub hud-secondary"><span>推荐进站</span><b id="hudRec">—</b></div>
       <div class="hud-sub hud-secondary"><span>冲击度</span><b id="hudJerk">—</b></div>
       <div class="hud-sub hud-secondary"><span>舒适度</span><b id="hudComfort">—</b></div>
@@ -811,31 +1333,37 @@
     </div>
     <div id="cabHoverTip" class="cab-hover-tip"></div>
 
+    <button type="button" id="hudReverseBtn" class="hud-reverse-btn hidden">冲标 · 点击申请授权退行 (B)</button>
     <div class="keys-hint" id="hudKeysHint">
-      <span><b>W/S</b> 牵引制动</span><span><b>O/P</b> 开关门</span><span><b>A</b> ATO</span><span><b>N/B</b> 模式/退行</span><span><b>Y/L</b> 指差/处置</span><span><b>Tab</b> 调度</span>
+      <span><b>W/S</b> 牵引制动</span><span><b>O/P</b> 开关门</span><span><b>A</b> ATO</span><span><b>T</b> 倍速</span><span><b>N/B</b> 模式/退行</span><span><b>Y/L</b> 指差/处置</span><span><b>Tab</b> 调度</span>
     </div>
 
     <!-- 触屏手柄（P4-1）：body.touch-mode 时才显示 -->
+    <div id="touchCtx"></div>
     <div id="touch">
       <div class="touch-btns touch-card">
-        <button data-touch="door" id="tDoor">开门</button>
-        <button data-touch="ato" id="tAto">ATO</button>
-        <button data-touch="horn">鸣笛</button>
-        <button data-touch="eb" id="tEb">紧急</button>
+        <button type="button" data-touch="door" id="tDoor">开门</button>
+        <button type="button" data-touch="ato" id="tAto">ATO</button>
+        <button type="button" data-touch="horn">鸣笛</button>
+        <button type="button" data-touch="eb" id="tEb" class="eb">紧急</button>
       </div>
       <div class="touch-mid touch-card">
-        <div class="touch-track" id="tTrack">
-          <span class="zero"></span><i id="tFill"></i><b class="touch-knob" id="tKnob"></b>
+        <div class="touch-track-row">
+          <button type="button" class="touch-step brk" data-touch="notch-down" aria-label="减档或制动">−</button>
+          <div class="touch-track" id="tTrack">
+            <span class="zero"></span><i id="tFill"></i><b class="touch-knob" id="tKnob"></b>
+          </div>
+          <button type="button" class="touch-step" data-touch="notch-up" aria-label="加档或牵引">+</button>
         </div>
         <div class="touch-read">
-          <span id="tLeverTxt">0%</span>
+          <span class="touch-read-meta"><span class="touch-notch-tag" id="tNotch">N</span><span id="tLeverTxt">0%</span><span class="touch-cbtc-tag" id="tCbtc">SM-C</span></span>
           <span><b id="tSpeed">0</b> km/h · 限 <b id="tLimit">80</b></span>
-          <button class="t-zero" data-touch="zero">回零</button>
+          <button type="button" class="t-zero" data-touch="zero">回零</button>
         </div>
       </div>
     </div>
+    <div id="touchWalkPad" aria-label="步行摇杆"><div id="touchWalkKnob"></div></div>
     <div class="exam-panel" id="examPanel"></div>
-    <div class="toast-area" id="toastArea"></div>
     <div class="eb-banner" id="ebBanner"><b>紧急制动已施加</b><span>列车停稳后按 空格 或 R 缓解</span></div>
     <div class="ato-btn" id="atoBtn"><b>ATO</b><span>自动驾驶</span></div>
     <div class="atsbtn-hud" id="atsBtn"><b>ATS</b><span>调度</span></div>
@@ -850,6 +1378,8 @@
       <button type="button" id="wbActCab"><kbd>F</kbd><span id="wbCabTxt">驾驶列车</span></button>
       <button type="button" id="wbActAlight" hidden><kbd>X</kbd>下车</button>
       <button type="button" id="wbActTransfer" class="wb-transfer">换乘通道</button>
+      <button type="button" id="wbFare" class="wb-fare" hidden>票价 ¥3</button>
+      <button type="button" id="wbSpeedToggle" class="wb-speed" hidden>倍速 1×</button>
       <button type="button" id="wbEndSession" class="wb-end" hidden>结束运营日</button>
     </div>
     <div class="hud-action" id="hudAction"><span class="ha-pre">按</span><kbd id="hudActionKey">E</kbd><span class="ha-sep">·</span><span id="hudActionText"></span></div>
@@ -884,9 +1414,13 @@
           <div class="m-row"><span>编组</span><b id="brStock">—</b></div>
           <div class="m-row"><span>计划发车</span><b id="brDepart">08:12:00</b></div>
           <div class="m-row"><span>运行时分</span><b id="brTimes">上海地铁官方首末班车推导</b></div>
+          <div class="m-row"><span>本交路运营时间</span><b id="brOperatingHours">—</b></div>
           <div class="m-row"><span>运营时段</span><b id="brDay">单趟值乘</b></div>
           <div class="m-row" id="brShiftRow" style="display:none"><span>运营时长</span>
             <div class="seg" id="shiftGroup"><button data-v="60">1 小时</button><button data-v="120" class="on">2 小时</button><button data-v="180">3 小时</button></div>
+          </div>
+          <div class="m-row"><label for="brRouteSelect">值乘区段 / 支线</label>
+            <select id="brRouteSelect" aria-label="本线值乘区段及支线"></select>
           </div>
           <div class="m-row"><span>开行交路</span>
             <div class="seg" id="brServiceGroup"><button data-v="std" class="on">标准交路</button></div>
@@ -897,17 +1431,21 @@
           <div class="m-row"><span>区间里程</span><b id="brDist">11.5 km</b></div>
           <div class="m-row"><span>停站区间</span><b id="brStops">7 站</b></div>
           <div class="m-row"><span>原声报站</span><b id="brPaHint">—</b></div>
+          <div class="m-row"><span>全程票价</span><b id="brFare">—</b></div>
           <div class="m-row"><span>自动驾驶</span><b id="brAtoHint">ATO 自动运行 · 自动停站开门（按 A）</b></div>
           <div class="m-row"><span>值乘模式</span>
             <div class="seg" id="modeGroup"><button data-v="day">运营日·标准值乘</button><button data-v="single" class="on">单趟</button><button data-v="manual_master">手动大师赛</button><button data-v="sandbox">漫游·ATS沙盒</button><button data-v="exam">执照考试</button></div>
           </div>
+        </div>
+        <div class="brief-touch-tips" id="briefTouchTips">
+          <b>触屏驾驶</b>：拖动底部滑条或点 <b>− / +</b> 调节牵引与制动，点 <b>回零</b> 惰行；左下按键控 <b>开关门 / ATO / 鸣笛 / 紧急制动</b>；左上角点 <b>1×</b> 切换 1×/2×/4× 倍速；冲标时点右下 <b>授权退行</b> 慢速倒回；右上角可切换 <b>视角 / 下车步行 / ATS / 横屏 / 暂停</b>。
         </div>
         <div class="keys-grid">
           <div class="key-row"><kbd>W</kbd><kbd>S</kbd> 主控手柄（牵引 / 制动）</div>
           <div class="key-row"><kbd>空格</kbd> 紧急制动</div>
           <div class="key-row"><kbd>O</kbd><kbd>Shift+O</kbd> 开启左侧 / 右侧车门</div>
           <div class="key-row"><kbd>P</kbd> 关闭车门</div>
-          <div class="key-row"><kbd>A</kbd> 投入 / 退出 ATO 自动驾驶</div>
+          <div class="key-row"><kbd>A</kbd><kbd>T</kbd> ATO 自动驾驶 / 仿真倍速 1×-4×</div>
           <div class="key-row"><kbd>Tab</kbd> ATS 调度台</div>
           <div class="key-row"><kbd>L</kbd><kbd>Y</kbd> 故障处置 / 发车指差确认</div>
           <div class="key-row"><kbd>N</kbd><kbd>B</kbd> 控车模式 / 退行授权</div>
@@ -961,12 +1499,16 @@
         <div class="vol"><span>司机室震动</span>
           <div class="seg" id="shakeGroup"><button data-v="on" class="on">轻微</button><button data-v="off">关闭</button></div>
         </div>
+        <div class="vol"><span>语音报站</span>
+          <div class="seg" id="pVoiceGroup"><button data-v="on" class="on">开启</button><button data-v="off">关闭</button></div>
+        </div>
       </div>
       <div class="modal-actions">
         <button class="btn acc" id="pResume">继续驾驶</button>
         <button class="btn" id="pSaveQuit">保存并退出</button>
         <button class="btn" id="pGuide">操作指引</button>
         <button class="btn" id="pRestart">重新开始本次任务</button>
+        <button type="button" class="btn btn-support hidden" id="pSupportBtn" data-support="1">♥ 赞赏作者</button>
         <button class="btn" id="pQuit">返回线路选择</button>
       </div>
     </div>
@@ -988,6 +1530,7 @@
         <div class="stat-cell"><i>不当操作减分</i><b id="resPenalty">0<small>分</small></b></div>
       </div>
       <div class="energy-note" id="resEnergy"></div>
+      <div class="res-pay" id="resPay" style="display:none"></div>
       <div class="exam-result" id="resExam" style="display:none"></div>
       <canvas id="resChart" width="900" height="200" style="width:100%;height:110px;display:block;margin:10px 0 4px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)"></canvas>
       <canvas id="resDelay" width="900" height="170" style="width:100%;height:96px;display:block;margin:0 0 4px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)"></canvas>
@@ -997,8 +1540,122 @@
         <button class="btn acc" id="resAgain">再次值乘</button>
         <button class="btn hidden" id="resReplaySeed" title="以相同故障种子重新挑战本局">同种子重跑</button>
         <button class="btn" id="resReverse">终端折返 · 经渡线反向值乘</button>
+        <button type="button" class="btn btn-support hidden" id="resSupportBtn" data-support="1">♥ 赞赏作者</button>
         <button class="btn" id="resMenu">返回线路选择</button>
       </div>
     </div>
   </div>
+
+  <!-- ===================== 票价查询与售票中心（2026.12 新规） ===================== -->
+  <div id="fareModal" class="modal-mask hidden">
+    <div class="modal panel">
+      <div class="pause-title">
+        <div><h3>售票中心 · 全网票价</h3><div class="sub">驾驶领薪买单程票 / 月票 / 计次卡 · 2026.12.01 新规</div></div>
+        <span class="kicker">TICKETS &amp; FARE</span>
+      </div>
+      <div class="fare-account" id="fareAccountBar">
+        <div class="fare-acct-bal">
+          <b id="fareBalVal">¥0.0</b>
+          <span id="fareEarnedVal">累计薪酬 ¥0 · 执勤 0 次</span>
+        </div>
+        <div class="fare-acct-right">
+          <div class="fare-acct-pills" id="fareAcctPills"></div>
+          <button type="button" class="fare-checkin-btn avail" id="fareCheckInBtn">每日签到 +¥10</button>
+        </div>
+      </div>
+      <div class="fare-notice hidden" id="fareGateNotice"></div>
+      <div class="fare-tabs" id="fareTabs">
+        <button type="button" data-tab="single" class="on">单程票 &amp; 查价</button>
+        <button type="button" data-tab="passes">月票 / 计次卡</button>
+        <button type="button" data-tab="wallet">我的票夹</button>
+      </div>
+      <div class="fare-panel" id="farePanelSingle" data-panel="single">
+        <div class="fare-form">
+          <div class="fare-field" id="fareFromField">
+            <label for="fareFrom">进站车站</label>
+            <div class="fare-input-wrap">
+              <input id="fareFrom" list="fareStationList" value="人民广场" placeholder="搜索或下方点选进站">
+              <button type="button" class="fare-clear" id="fareFromClear" title="清空进站">×</button>
+            </div>
+          </div>
+          <button type="button" class="fare-swap" id="fareSwap" title="互换起讫站">⇄</button>
+          <div class="fare-field" id="fareToField">
+            <label for="fareTo">出站车站</label>
+            <div class="fare-input-wrap">
+              <input id="fareTo" list="fareStationList" value="陆家嘴" placeholder="搜索或下方点选出站">
+              <button type="button" class="fare-clear" id="fareToClear" title="清空出站">×</button>
+            </div>
+          </div>
+        </div>
+        <div class="fare-suggest hidden" id="fareSuggest"></div>
+        <datalist id="fareStationList"></datalist>
+        <div class="fare-picker" id="farePickerBox">
+          <div class="fare-picker-head">
+            <div class="seg" id="fareTargetGroup">
+              <button type="button" data-target="from">选进站</button>
+              <button type="button" data-target="to" class="on">选出站</button>
+            </div>
+            <span class="fare-picker-meta" id="farePickerMeta">全网 21 条线 · 点选车站即时算价</span>
+          </div>
+          <div class="fare-line-bar" id="fareLineBar"></div>
+          <div class="fare-station-grid" id="fareStationGrid"></div>
+        </div>
+        <div class="m-row" style="padding:5px 10px;border-radius:8px;border:1px solid var(--stroke)"><span>付费方式</span>
+          <div class="seg" id="farePayGroup"><button type="button" data-v="card" class="on">公交卡/乘车码</button><button type="button" data-v="ticket">单程票</button></div>
+        </div>
+        <div class="fare-result" id="fareResult">—</div>
+        <div class="fare-buy-bar">
+          <button type="button" class="fare-buy-btn" id="fareBuyTicketBtn">用余额购买此单程票</button>
+          <span class="fare-buy-hint" id="fareBuyHint">购买后乘车出站自动优先核销</span>
+        </div>
+        <div class="fare-wallet" id="fareWalletBar">
+          <span id="fareWalletTxt">当月累计：¥0.0 / ¥90.0</span>
+          <div class="fw-btns">
+            <button type="button" id="fareChargeBtn">刷卡记账一次</button>
+            <button type="button" id="fareResetBtn">重置月累计</button>
+          </div>
+        </div>
+        <div class="fare-rules">
+          <b>2026.12.01 标准</b>：常规地铁 0–4km 3元，4–8km 4元，8–12km 5元，12–16km 6元，16–23km 7元，23–30km 8元，30–40km 9元，40–50km 10元，&gt;50km 每15km加1元（15元封顶）；公交卡/乘车码同自然月累计满 <b>90 元</b> 后享 <b>9 折</b>。市域机场线起步 4 元（0.45元/km，封顶 26 元）；磁浮单程 50 元（卡/码 8 折 40 元）。
+        </div>
+      </div>
+      <div class="fare-panel hidden" id="farePanelPasses" data-panel="passes">
+        <div class="fare-pass-grid" id="farePassGrid"></div>
+      </div>
+      <div class="fare-panel hidden" id="farePanelWallet" data-panel="wallet">
+        <div id="fareWalletDetail" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn acc" id="fareClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 小程序存档码与云同步 ===================== -->
+  <div id="saveCodeModal" class="modal-mask hidden">
+    <div class="modal panel">
+      <div class="pause-title">
+        <div><h3 id="saveCodeTitle">存档管理 · 存档码</h3><div class="sub" id="saveCodeSub">可复制存档码跨设备迁移，或在支持时自动同步云存档</div></div>
+        <span class="kicker">SAVE DATA</span>
+      </div>
+      <div class="save-sync-pill" id="saveSyncStatus">本地存档</div>
+      <textarea id="saveCodeText" spellcheck="false" placeholder="在此粘贴完整的 JSON 存档码…"></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn acc hidden" id="saveCodeCopy">复制存档码</button>
+        <button type="button" class="btn acc hidden" id="saveCodeApply">确认导入存档</button>
+        <button type="button" class="btn hidden" id="saveCodeCloudSync">立即云同步</button>
+        <button type="button" class="btn" id="saveCodeFileBtn">从文件导入</button>
+        <button type="button" class="btn" id="saveCodeClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 竖屏建议横屏提示条（非阻塞） -->
+  <div id="orientHint" role="status" aria-live="polite">
+    <span>横屏驾驶视野更佳</span>
+    <button type="button" class="oh-go" id="orientPromptBtn">切换横屏</button>
+    <button type="button" class="oh-close" id="orientPromptClose" aria-label="关闭提示">×</button>
+  </div>
+  <!-- 全局提示层（位于主菜单/弹窗/HUD 之上，确保菜单存档与小黑盒赞赏反馈可见） -->
+  <div class="toast-area" id="toastArea"></div>
 </div>

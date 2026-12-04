@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------
    冒烟回归：一次跑完最重要的三项
-     1. 页面能加载，菜单 39 条交路全部渲染
+     1. 页面能加载，菜单 21 条线路全部渲染（交路位于二级选择）
      2. 能进入驾驶模式，__sim 调试接口可用
      3. ATO 全程跑通，停站有结果、控制台无报错
    用法：node smoke.js           （或 npm run smoke）
@@ -9,7 +9,7 @@
 const puppeteer = require('puppeteer-core');
 const { PAGE_URL, CHROME } = require('./testenv');
 
-const EXPECT_ROUTES = 39;
+const EXPECT_ROUTES = 21;
 
 async function waitMode(p, mode, sec) {
   for (let i = 0; i < sec; i++) {

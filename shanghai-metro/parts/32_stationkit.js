@@ -47,7 +47,7 @@ function addStationKitFacilities(group, platformY, ceilingY, underground, opts =
     const cm = addFacilityInstances(group, stationKitGeometry('plat_curb'), MAT.concreteDark, curbPs);
     if (cm) cm.name = 'kit-plat-curb';
   }
-  if (meshes.arch_canopy_rib && (!underground || opts.templateId === 'underground_vault' || opts.templateId === 'maglev_capsule')) {
+  if (meshes.arch_canopy_rib && opts.templateId !== 'open_cut_sunken' && (!underground || opts.templateId === 'underground_vault' || opts.templateId === 'maglev_capsule')) {
     const ribPs = [];
     const spanScale = opts.templateId === 'double_island_passing' ? 28 : outer ? 24 : 18.5;
     for (let z = -(ph - 6); z <= ph - 6; z += 12) {

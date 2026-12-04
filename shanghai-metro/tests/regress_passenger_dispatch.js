@@ -108,6 +108,8 @@ const { ttAiStationGapRangeAt } = require('../parts/57_timetable.js');
       };
       const remember = ai => {
         const train = ai.train;
+        /* L078：离屏 AI 的车体与车门镜像按 _visualDirty 延迟同步；记录接管前基准前按可见补刷路径强制同步一次。 */
+        ai.syncVisual(true);
         train.group.updateMatrixWorld(true);
         return { ai, train, cars: train.cars.slice(), no: String(ai.carNo), s: ai.s, v: ai.v,
           dir: ai.dir, lateral: ai.lateral, head: train.cars[0].group.getWorldPosition(S.camera.position.clone()) };

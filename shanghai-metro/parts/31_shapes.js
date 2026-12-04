@@ -17,14 +17,18 @@ const shapeNum = v => typeof v === 'number' && Number.isFinite(v);
 const shapePos = (v, dflt) => (shapeNum(v) && v > 0 ? v : dflt);
 const shapeInt = (v, dflt, min) => (shapeNum(v) ? Math.max(min, Math.floor(v)) : dflt);
 
-/* 圆角盒：r 自动夹紧到最小边一半以内，避免 RoundedBoxGeometry 退化 */
+/* 圆角盒：r 自动夹紧到最小边一半以内，避免 RoundedBoxGeometry 退化；
+   移动端收敛至 1 段倒角（108 三角 vs 2 段 300 / 3 段 588），大幅削减站内/车体几何峰值 */
 function RBOX(w, h, d, r = 0.05, seg = 2) {
-  return shapeCached(`RBOX|${w}|${h}|${d}|${r}|${seg}`, () => {
+  const mobileCap = (typeof IS_MOBILE_GPU !== 'undefined' && IS_MOBILE_GPU) ? 1 : 99;
+  const ss = Math.min(shapeInt(seg, 2, 1), mobileCap);
+  const isFlat = shapeNum(r) && r <= 1e-4;
+  return shapeCached(isFlat ? `BOX|${w}|${h}|${d}` : `RBOX|${w}|${h}|${d}|${r}|${ss}`, () => {
     if (![w, h, d].every(shapeNum) || w <= 0 || h <= 0 || d <= 0) {
       return new THREE.BoxGeometry(shapePos(w, 1), shapePos(h, 1), shapePos(d, 1));
     }
+    if (isFlat) return new THREE.BoxGeometry(w, h, d);
     const rr = shapeNum(r) ? Math.max(0, Math.min(r, Math.min(w, h, d) / 2 - 1e-4)) : 0.05;
-    const ss = shapeInt(seg, 2, 1);
     return new RoundedBoxGeometry(w, h, d, ss, rr);
   });
 }

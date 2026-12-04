@@ -36,9 +36,11 @@ async function waitDriving(p) {
 
   await page.goto(PAGE_URL, { waitUntil: 'load', timeout: 180000 });
   await sleep(3000);
-  const idx = await page.evaluate(() => window.__sim.routes.findIndex(r => r.id === 'fullCF'));
-  if (idx < 0) throw new Error('找不到 fullCF 交路');
-  await page.evaluate(i => document.querySelectorAll('.route-card')[i].click(), idx);
+  await page.click('.route-card[data-line="CF"]');
+  await page.evaluate(() => {
+    const S = window.__sim;
+    if (S.routes[S.G.routeIdx]?.id !== 'fullCF') throw new Error('磁浮线路入口未选择 fullCF 交路');
+  });
   await sleep(400);
   await page.evaluate(() => document.getElementById('startBtn').click());
   await sleep(400);

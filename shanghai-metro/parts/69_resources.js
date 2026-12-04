@@ -23,6 +23,8 @@ function collectRenderResources(value, resources = new Set(), visited = new Set(
 
 function disposeSceneResources(target, sharedRoots = []) {
   if (!target) return { disposed: 0, retained: 0 };
+  if (typeof releaseShmetroP4PlayerDoorLock === 'function') releaseShmetroP4PlayerDoorLock(target);
+  if (typeof releaseShmetroAssemblies === 'function') releaseShmetroAssemblies(target);
   const shared = collectRenderResources(sharedRoots);
   const owned = collectRenderResources(target);
   let disposed = 0, retained = 0;

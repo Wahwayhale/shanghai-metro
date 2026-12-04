@@ -328,6 +328,8 @@ ok('低速且有制动 → 直接归零',
     splitTraction({ lever: 1, hscbTripped: true }).traction === 0
       && splitTraction({ lever: 1, doorsOpen: true, doorBypass: true }).traction > 0.9
       && splitTraction({ lever: 1, fault: { type: 'door', doorId: '3-2' }, isolatedDoors: ['3-2'] }).traction > 0.9);
+  ok('splitTraction 严格钳制手柄在 [0, 1]，杜绝超 100% 异常加力',
+    splitTraction({ lever: 1.3 }).traction === 1 && splitTraction({ lever: -1.5 }).brake === 1);
 }
 
 const out = { passed: fail === 0, pass, fail, failed };

@@ -178,6 +178,113 @@ function addFacilityInstances(parent, geometry, material, placements) {
   return mesh;
 }
 
+function texTvmHeader() {
+  if (TEX_CACHE.has('tvm-header')) return TEX_CACHE.get('tvm-header');
+  const [c, x] = cv2d(512, 128);
+  x.fillStyle = '#075c3b';
+  x.fillRect(0, 0, 512, 128);
+  x.fillStyle = '#8be9a8';
+  x.fillRect(0, 0, 512, 9);
+  x.fillStyle = '#c9f07a';
+  x.beginPath(); x.arc(54, 68, 28, 0, PI * 2); x.fill();
+  x.fillStyle = '#075c3b';
+  x.font = '900 30px "Segoe UI",sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('M', 54, 70);
+  x.fillStyle = '#f4fff8';
+  x.font = '800 42px "Microsoft YaHei",sans-serif';
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillText('自助售票机', 98, 66);
+  x.fillStyle = '#bcefd2';
+  x.font = '600 21px "Segoe UI","Microsoft YaHei",sans-serif';
+  x.fillText('TICKETS · TVM   单程票 / 月票 / 扫码', 98, 102);
+  const tex = toTex(c);
+  TEX_CACHE.set('tvm-header', tex);
+  return tex;
+}
+
+function texTvmScreen() {
+  if (TEX_CACHE.has('tvm-screen')) return TEX_CACHE.get('tvm-screen');
+  const [c, x] = cv2d(256, 256);
+  x.fillStyle = '#0c1c28';
+  x.fillRect(0, 0, 256, 256);
+  x.fillStyle = '#0b6a43';
+  x.fillRect(0, 0, 256, 38);
+  x.fillStyle = '#eafcf1';
+  x.font = '700 18px "Microsoft YaHei",sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('上海地铁 · 购票', 128, 20);
+  const lines = [['#e4002b', 56, 86, 204, 86], ['#87ca32', 48, 120, 210, 120], ['#26b7c8', 86, 56, 178, 152], ['#4a2e82', 132, 54, 132, 156]];
+  x.lineWidth = 6;
+  for (const [col, x1, y1, x2, y2] of lines) {
+    x.strokeStyle = col;
+    x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke();
+  }
+  const btns = [[16, 182, 68, '#1fa667', '单程票'], [94, 182, 68, '#2382c4', '月票'], [172, 182, 68, '#d98a1e', '扫码付']];
+  for (const [bx, by, bw, col, lbl] of btns) {
+    x.fillStyle = col;
+    x.fillRect(bx, by, bw, 46);
+    x.fillStyle = '#fff';
+    x.font = '700 15px "Microsoft YaHei",sans-serif';
+    x.fillText(lbl, bx + bw / 2, by + 24);
+  }
+  const tex = toTex(c);
+  TEX_CACHE.set('tvm-screen', tex);
+  return tex;
+}
+
+function addTvmUnits(group, placements) {
+  if (!placements || !placements.length) return [];
+  const bodyMat = sharedMat('conc_tvm_body', () => new THREE.MeshStandardMaterial({
+    color: 0xc4ced6, roughness: 0.36, metalness: 0.42, emissive: 0x161d22, emissiveIntensity: 0.22
+  }));
+  const canopyMat = sharedMat('conc_tvm_canopy', () => new THREE.MeshStandardMaterial({
+    color: 0x0a6d43, roughness: 0.38, metalness: 0.20, emissive: 0x052c1b, emissiveIntensity: 0.35
+  }));
+  const headerMat = sharedMat('conc_tvm_header', () => {
+    const tex = texTvmHeader();
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.58 });
+  });
+  const screenMat = sharedMat('conc_tvm_screen', () => {
+    const tex = texTvmScreen();
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.25, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.72 });
+  });
+  const plinthPs = [], bodyPs = [], canopyPs = [], bezelPs = [], trayPs = [], hdrPs = [], scrPs = [], qrPs = [];
+  const put = (p, lx, ly, lz, extraRotY = 0, s = {}) => {
+    const ry = p.rotY || 0, c = Math.cos(ry), sn = Math.sin(ry);
+    return {
+      x: p.x + lx * c + lz * sn,
+      y: p.y + ly,
+      z: p.z - lx * sn + lz * c,
+      rotationY: ry + extraRotY,
+      ...s
+    };
+  };
+  for (const p of placements) {
+    plinthPs.push(put(p, 0, 0.06, 0));
+    bodyPs.push(put(p, 0, 0.85, 0));
+    canopyPs.push(put(p, 0, 1.72, 0));
+    bezelPs.push(put(p, 0, 1.24, 0.195));
+    trayPs.push(put(p, 0, 0.58, 0.19));
+    hdrPs.push(put(p, 0, 1.72, 0.226, 0, { scaleX: 0.68, scaleY: 0.20 }));
+    if (p.backSign) hdrPs.push(put(p, 0, 1.72, -0.226, PI, { scaleX: 0.68, scaleY: 0.20 }));
+    scrPs.push(put(p, 0, 1.24, 0.218, 0, { scaleX: 0.52, scaleY: 0.38 }));
+    qrPs.push(put(p, 0.18, 0.88, 0.205));
+  }
+  const meshes = [
+    addFacilityInstances(group, RBOX(0.74, 0.12, 0.44, 0.025), MAT.darkMetal, plinthPs),
+    addFacilityInstances(group, RBOX(0.70, 1.46, 0.40, 0.04), bodyMat, bodyPs),
+    addFacilityInstances(group, RBOX(0.74, 0.28, 0.44, 0.035), canopyMat, canopyPs),
+    addFacilityInstances(group, RBOX(0.58, 0.46, 0.04, 0.015), MAT.darkMetal, bezelPs),
+    addFacilityInstances(group, RBOX(0.32, 0.12, 0.05, 0.015), MAT.darkMetal, trayPs),
+    addFacilityInstances(group, UNIT_PLANE, headerMat, hdrPs),
+    addFacilityInstances(group, UNIT_PLANE, screenMat, scrPs),
+    addFacilityInstances(group, RBOX(0.14, 0.10, 0.03, 0.01), MAT.stripCool, qrPs)
+  ].filter(Boolean);
+  for (const m of meshes) m.userData.facility = 'tvm';
+  return meshes;
+}
+
 function addConcourseFacilities(group, hallY) {
   const floorY = hallY + 0.075;
   const bankX = -5.25, serviceX = 5.55;
@@ -185,7 +292,7 @@ function addConcourseFacilities(group, hallY) {
   const channelWidths = [0.55, 0.55, 0.55, 0.55, 0.90];
   const bankWidth = channelWidths.reduce((sum, width) => sum + width, 0)
     + cabinetW * (channelWidths.length + 1);
-  const cabinetPlacements = [], cabinetBasePlacements = [], wingPlacements = [];
+  const cabinetPlacements = [], cabinetBasePlacements = [];
   const readerPlacements = [], indicatorPlacements = [];
   const gateHousingPlacements = [], gateFacePlacements = [];
   const counterPlacements = [], countertopPlacements = [], glassPlacements = [];
@@ -201,16 +308,7 @@ function addConcourseFacilities(group, hallY) {
       indicatorPlacements.push({ x: cabinetX, y: floorY + 1.055, z: bankZ - 0.39 });
       cursor += cabinetW;
       if (index === channelWidths.length) continue;
-      const channelWidth = channelWidths[index];
-      const channelCenter = cursor + channelWidth / 2;
-      const leafWidth = channelWidth * 0.44;
-      for (const side of [-1, 1]) {
-        wingPlacements.push({
-          x: bankX + channelCenter + side * (channelWidth - leafWidth) / 2,
-          y: floorY + 0.59, z: bankZ + 0.16, scaleX: leafWidth
-        });
-      }
-      cursor += channelWidth;
+      cursor += channelWidths[index];
     }
 
     gateHousingPlacements.push({ x: bankX, y: floorY + 2.28, z: bankZ });
@@ -250,22 +348,28 @@ function addConcourseFacilities(group, hallY) {
     pbox(group, 2.55, 0.12, 0.035, MAT.metal, serviceX, floorY + 0.55, bankZ - 0.666);
   }
 
-  const indicatorMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0.12, 1.15, 0.42), toneMapped: false
-  });
-  addFacilityInstances(group, RBOX(cabinetW, cabinetH, cabinetD, 0.055), MAT.metal, cabinetPlacements);
-  addFacilityInstances(group, RBOX(0.30, 0.08, 1.50, 0.025), MAT.darkMetal, cabinetBasePlacements);
-  addFacilityInstances(group, RBOX(1, 0.72, 0.045, 0.018), MAT.psdGlass, wingPlacements);
-  addFacilityInstances(group, RBOX(0.18, 0.028, 0.27, 0.012), MAT.darkMetal, readerPlacements);
-  addFacilityInstances(group, RBOX(0.12, 0.032, 0.22, 0.012), indicatorMat, indicatorPlacements);
-  addFacilityInstances(group, RBOX(bankWidth + 0.36, 0.62, 0.12, 0.05), MAT.darkMetal, gateHousingPlacements);
-  addFacilityInstances(group, UNIT_PLANE, facilitySignMaterial('gate'), gateFacePlacements);
-
-  addFacilityInstances(group, RBOX(3.10, 0.92, 1.30, 0.15), MAT.white, counterPlacements);
-  addFacilityInstances(group, RBOX(3.28, 0.10, 1.42, 0.04), MAT.metal, countertopPlacements);
-  addFacilityInstances(group, RBOX(1, 1, 1, 0), MAT.psdGlass, glassPlacements);
-  addFacilityInstances(group, RBOX(3.40, 0.62, 0.12, 0.05), MAT.darkMetal, serviceHousingPlacements);
-  addFacilityInstances(group, UNIT_PLANE, facilitySignMaterial('service'), serviceFacePlacements);
+  // P3 owns only the gate appearance. Signage and the existing service desk stay here.
+  const facOccl = [
+    addFacilityInstances(group, RBOX(bankWidth + 0.36, 0.62, 0.12, 0.05, 1), MAT.darkMetal, gateHousingPlacements),
+    addFacilityInstances(group, UNIT_PLANE, facilitySignMaterial('gate'), gateFacePlacements),
+    addFacilityInstances(group, RBOX(3.10, 0.92, 1.30, 0.15, 1), MAT.white, counterPlacements),
+    addFacilityInstances(group, RBOX(3.28, 0.10, 1.42, 0.04, 1), MAT.metal, countertopPlacements),
+    addFacilityInstances(group, RBOX(1, 1, 1, 0), MAT.concourseGlass || MAT.psdGlass, glassPlacements),
+    addFacilityInstances(group, RBOX(3.40, 0.62, 0.12, 0.05, 1), MAT.darkMetal, serviceHousingPlacements),
+    addFacilityInstances(group, UNIT_PLANE, facilitySignMaterial('service'), serviceFacePlacements)
+  ].filter(Boolean);
+  return {
+    _occlNodes: facOccl,
+    anchors: cabinetPlacements.map(p => ({ x: p.x, y: floorY, z: p.z })),
+    buildLegacyGates(legacy) {
+      const indicatorMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.12, 1.15, 0.42), toneMapped: false });
+      addFacilityInstances(legacy, RBOX(cabinetW, cabinetH, cabinetD, 0.055, 1), MAT.metal, cabinetPlacements);
+      addFacilityInstances(legacy, RBOX(0.30, 0.08, 1.50, 0.025, 1), MAT.darkMetal, cabinetBasePlacements);
+      addFacilityInstances(legacy, RBOX(0.18, 0.028, 0.27, 0.012, 1), MAT.darkMetal, readerPlacements);
+      addFacilityInstances(legacy, RBOX(0.12, 0.032, 0.22, 0.012, 1), indicatorMat, indicatorPlacements);
+      // Static open fallback: no closed wings may visually block a passable lane.
+    }
+  };
 }
 
 function addPlatformDetails(group, pt, H, underground, opts = {}) {
@@ -291,6 +395,7 @@ function addPlatformDetails(group, pt, H, underground, opts = {}) {
       });
     }
   }
+  const detStart = group.children.length;
   addFacilityInstances(group, RBOX(1, 1, 1, 0), MAT.concreteDark, seamPlacements);
 
   const emergencyMat = sharedMat('plat_emergency', () => new THREE.MeshStandardMaterial({
@@ -314,7 +419,7 @@ function addPlatformDetails(group, pt, H, underground, opts = {}) {
     pbox(group, 0.035, 0.18, 0.045, MAT.metal,
       placement.x + inward * 0.175, pt + 0.46, placement.z + 0.23);
   }
-  addFacilityInstances(group, RBOX(0.30, 1.02, 0.72, 0.05), emergencyMat, emergencyBodyPlacements);
+  addFacilityInstances(group, RBOX(0.30, 1.02, 0.72, 0.05, 1), emergencyMat, emergencyBodyPlacements);
   addFacilityInstances(group, UNIT_PLANE, facilitySignMaterial('emergency', 0.20), emergencyFacePlacements);
 
   const signY = underground ? 4.05 : 3.92;
@@ -336,13 +441,15 @@ function addPlatformDetails(group, pt, H, underground, opts = {}) {
       }
     }
   }
-  addFacilityInstances(group, RBOX(4.46, 0.68, 0.14, 0.05), MAT.darkMetal, wayfindingHousingPlacements);
+  addFacilityInstances(group, RBOX(4.46, 0.68, 0.14, 0.05, 1), MAT.darkMetal, wayfindingHousingPlacements);
   addFacilityInstances(group, UNIT_PLANE, facilitySignMaterial('wayfinding'), wayfindingFacePlacements);
+  group._platDetailOccl = group.children.slice(detStart).filter(c => c.isInstancedMesh);
 }
 
 /* ---------------- 屏蔽门 ---------------- */
 class PSDGroup {
   constructor(parent, x, openings, height, opts = {}) {
+    const p4LegacyStart = parent.children.length;
     this.x = x;
     this.height = height;
     this.baseY = opts.baseY ?? 0;
@@ -489,6 +596,7 @@ class PSDGroup {
     // 门状态指示灯材质（关=红 / 动作=琥珀 / 开=绿）
     this.statusMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.02, 0.10, 0.06), toneMapped: false });
 
+    const p4HeaderStart = parent.children.length;
     if (!full) {
       // 半高安全门（1.48 m）：仅在固定玻璃段顶部安装上横梁、不锈钢圆润扶手盖板与线路色条；
       // 滑动门洞上方 100% 敞空，严禁跨越门洞设置横梁或凸出驱动箱！
@@ -502,9 +610,9 @@ class PSDGroup {
       // 精巧状态指示灯座：紧贴每道门右侧固定门柱顶端（不侵入开门净空）
       const bY = y0 + height + 0.036;
       const bX = x + inward * 0.022;
-      addFacilityInstances(parent, RBOX(0.10, 0.068, 0.22, 0.016), MAT.darkMetal,
+      addFacilityInstances(parent, RBOX(0.10, 0.068, 0.22, 0.016, 1), MAT.darkMetal,
         sorted.map(o => ({ x: bX, y: bY, z: o + halfOpen + 0.06 })));
-      const lampMesh = new THREE.InstancedMesh(RBOX(0.072, 0.048, 0.17, 0.012), this.statusMat, sorted.length);
+      const lampMesh = new THREE.InstancedMesh(RBOX(0.072, 0.048, 0.17, 0.012, 1), this.statusMat, sorted.length);
       sorted.forEach((o, i) => {
         d.position.set(bX + inward * 0.032, bY, o + halfOpen + 0.06);
         d.scale.set(1, 1, 1);
@@ -545,15 +653,17 @@ class PSDGroup {
         const capH = headH >= 0.64 ? 0.30 : 0.24;
         const capY = y0 + height + (headH >= 0.64 ? 0.42 : 0.35);
         for (let i = 0; i < sorted.length; i += 2) {
+          const oldCapStart = parent.children.length;
           pplane(parent, 1.68, capH, capMat, x + inward * 0.104, capY, sorted[i], capRy);
+          parent.children.slice(oldCapStart).forEach(object => { object.userData.shmetroLegacyPsdDisplay = true; });
         }
       }
       // 门顶状态指示灯舱：居中坐落于每道滑动门门楣顶沿，清晰辨识红/琥珀/绿且与下方灯箱零重叠
       const podY = y0 + height + headH + 0.062;
       const podX = x + inward * 0.11;
-      addFacilityInstances(parent, RBOX(0.12, 0.085, 0.56, 0.020), MAT.darkMetal,
+      addFacilityInstances(parent, RBOX(0.12, 0.085, 0.56, 0.020, 1), MAT.darkMetal,
         sorted.map(o => ({ x: podX - inward * 0.014, y: podY, z: o })));
-      const lampMesh = new THREE.InstancedMesh(RBOX(0.078, 0.056, 0.46, 0.014), this.statusMat, sorted.length);
+      const lampMesh = new THREE.InstancedMesh(RBOX(0.078, 0.056, 0.46, 0.014, 1), this.statusMat, sorted.length);
       sorted.forEach((o, i) => {
         d.position.set(podX + inward * 0.036, podY, o);
         d.scale.set(1, 1, 1);
@@ -582,16 +692,44 @@ class PSDGroup {
       }
     }
 
+    this.p4Panels = createShmetroP4DoorPanels({
+      parent, line: stLine, station: stObj, templateId: opts.templateId || 'unspecified', platformSide: opts.platformSide || null,
+      halfPsd: opts.halfPsd === true, leaves: this.leaves, leafX: this.leafX, leafW, leafDepth: 0.065,
+      height, baseY: y0, openDist: this.openDist, inward, baseMesh: this.leafMesh,
+      fullSource: true, legacyObjects: parent.children.slice(p4LegacyStart),
+      legacyHeaderObjects: full ? parent.children.slice(p4HeaderStart).filter(object => !object.userData.shmetroLegacyPsdDisplay) : [],
+      legacyLightObjects: parent.children.slice(p4HeaderStart).filter(object => object.material === this.statusMat),
+      openings: sorted, fixedSegments: segs, zMin, zMax, halfOpen, headH: opts.headH ?? 0.68, ceilY,
+      route: opts.route, stationIndex: opts.stationIndex, travelDirection: x < 0 ? 1 : -1, transferLines: opts.transferLines,
+      /* Door-position overrides retarget only the panel fit; the openings stay authoritative. */
+      override: typeof shmetroP4DoorOverride === 'function'
+        ? shmetroP4DoorOverride({ line: stLine, station: stObj || { zh: '' }, templateId: opts.templateId || 'unspecified' })
+        : null
+    });
     this.d = d;
     this.setOpen(0);
     leaves.computeBoundingSphere();
     if (leaves.boundingSphere) leaves.boundingSphere.radius += 0.9;
     frames.computeBoundingSphere();
     if (frames.boundingSphere) frames.boundingSphere.radius += 0.9;
+    this._occlNodes = parent.children.slice(p4LegacyStart);
+  }
+  /* Interlock hook: a locked PSDGroup refuses to open, but always accepts closing.
+     The door state itself is still owned by the existing door controller. */
+  setLocked(locked, reason) {
+    this.locked = locked === true;
+    this.lockReason = this.locked ? (reason || 'locked') : null;
+    if (this.p4Panels && typeof this.p4Panels.setLocked === 'function') this.p4Panels.setLocked(this.locked, this.lockReason);
+    return this.locked;
+  }
+  setService(service) {
+    return this.p4Panels && typeof this.p4Panels.setService === 'function' ? this.p4Panels.setService(service) : false;
   }
   setOpen(t) {
     t = clamp(t, 0, 1);
-    if (this.t === t) return;
+    /* Interlock blocks further opening without snapping an in-flight leaf; closing is always allowed. */
+    if (this.locked && t > this.t) return;
+    if (this.t === t) { if (this.p4Panels) this.p4Panels.setOpen(t); return; }
     if (t > 0 && t < 1 && Math.abs(t - this.t) < 0.0015) return;
     this.t = t;
     const d = this.d;
@@ -625,6 +763,7 @@ class PSDGroup {
     });
     this.leafMesh.instanceMatrix.needsUpdate = true;
     this.frameMesh.instanceMatrix.needsUpdate = true;
+    if (this.p4Panels) this.p4Panels.setOpen(t);
     /* 门扇本身也随状态变化：关门不透明度 0.62（看得见门体），全开 0.16（门洞透亮） */
     const lm = PSDGroup._leafGlass;
     if (lm) {
@@ -726,10 +865,12 @@ function addLandmarkStationFeature(g, lmTheme, pt, H, pLen, SIDE, underground, o
 }
 
 function stationTemplateOf(st, line, spec) {
-  const underground = st.y < -2;
+  const isOpenCut = !!(st && st.elevType === 'at_grade' && st.y < -0.5);
+  const underground = st.y < -2 && !isOpenCut;
   const topo = st.topology || 'island';
   if (topo === 'double_island') return { id: 'double_island_passing', label: '双岛四线越行站' };
   if (spec && (spec.maglev || spec.apm)) return { id: 'maglev_capsule', label: '磁浮/APM全封闭舱' };
+  if (isOpenCut) return { id: 'open_cut_sunken', label: '下沉式露天切土站' };
   if (underground) {
     if (st.y <= -16 || st.elevType === 'underground_deep') return { id: 'underground_vault', label: '深埋盾构暗挖单拱' };
     return { id: 'underground_colonnade', label: '地下明挖双柱廊' };
@@ -743,7 +884,8 @@ function buildStation(route, line, st, idx, theme) {
   g.position.copy(st.frame.pos);
   g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(st.frame.right, st.frame.up, st.frame.tan));
   const pt = 1.06;                       // 站台面标高
-  const underground = st.y < -2;
+  const isOpenCut = !!(st && st.elevType === 'at_grade' && st.y < -0.5);
+  const underground = st.y < -2 && !isOpenCut;
   const topo = st.topology || 'island';
   const isSide = topo === 'side';
   const isDoubleIsland = topo === 'double_island';
@@ -760,6 +902,9 @@ function buildStation(route, line, st, idx, theme) {
     ? route.stations[route.stations.length - 2].zh
     : route.stations[idx + 1].zh;
 
+  const p2 = createShmetroStationP2({ group: g, route, line, station: st, index: idx, templateId: tpl.id, platformSide: topo, direction: dirTo });
+  let concourseGateLayout = null;
+
   const wallMat = lmTheme
     ? sharedMat(`st_wall_${lmTheme.id}`, () => new THREE.MeshStandardMaterial({
         color: new THREE.Color(lmTheme.wall), roughness: 0.78, metalness: 0.06,
@@ -772,7 +917,7 @@ function buildStation(route, line, st, idx, theme) {
         emissive: new THREE.Color(lmTheme.accent), emissiveIntensity: 0.32
       }))
     : null;
-  const H = tpl.id === 'underground_vault' ? 8.2 : underground ? 7.4 : (tpl.id === 'double_island_passing' ? 6.4 : 5.8);
+  const H = tpl.id === 'underground_vault' ? 8.2 : underground ? 7.4 : (tpl.id === 'double_island_passing' ? 6.4 : tpl.id === 'open_cut_sunken' ? 5.4 : 5.8);
   const SIDE = isDoubleIsland ? 15.6 : isSide ? 11.7 : 9.9;
   const ph = (route && route.platHalf) || spec.platHalf || PLATFORM_HALF;
   const pLen = ph * 2;
@@ -786,13 +931,35 @@ function buildStation(route, line, st, idx, theme) {
   const psdIslandX = PSD_X - extraHalfW;
   const sidePsdX = 7.38 + extraHalfW;
   const outerCx = 9.32 + extraHalfW;
+  const concLayout = resolveStationConcourseLayout({
+    st, line, route, spec, tpl, pt, H, SIDE, outerPlat, isSide, isDoubleIsland, outerCx, platHalf: ph
+  });
+  const concourseGroup = new THREE.Group();
+  concourseGroup.name = 'station-concourse-shell';
+  concourseGroup.userData.noMerge = true;
+  g.add(concourseGroup);
+  const concTarget = underground ? concourseGroup : g;
   const platDecks = outerPlat
     ? [{ cx: -outerCx, hw: 1.88, edges: isSide ? [1] : [-1, 1] }, { cx: outerCx, hw: 1.88, edges: isSide ? [-1] : [-1, 1] }]
     : [{ cx: 0, hw: platHalfW, edges: [-1, 1] }];
   const edgeStripMat = sharedMat('plat_edge_glow', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.72, 1.02, 0.86), toneMapped: false }));
+  const elevPlatDeckHoles = concLayout.isElevatedHall
+    ? concLayout.wells.map(w => ({
+        x0: w.x0, x1: w.x1,
+        z0: w.dir > 0 ? 40.2 : -49.8,
+        z1: w.dir > 0 ? 49.8 : -40.2
+      }))
+    : [];
 
   for (const dk of platDecks) {
-    pbox(g, dk.hw * 2, 1.52, pLen, MAT.platform, dk.cx, pt - 0.76, 0);
+    concEmitSlabWithHoles(
+      { xMin: dk.cx - dk.hw, xMax: dk.cx + dk.hw, zMin: -ph, zMax: ph },
+      elevPlatDeckHoles,
+      (x0, x1, z0, z1) => {
+        const w = x1 - x0, l = z1 - z0;
+        p2.captureSurface('floor', pbox(g, w, 1.52, l, MAT.platform, (x0 + x1) * 0.5, pt - 0.76, (z0 + z1) * 0.5), [w, 1.52, l]);
+      }
+    );
     for (const side of dk.edges) {
       pbox(g, 0.18, 1.52, pLen, MAT.concreteDark, dk.cx + side * (dk.hw - 0.05), pt - 0.76, 0);
       pbox(g, 0.36, 0.016, pLen - 0.4, MAT.concreteDark, dk.cx + side * (dk.hw - 0.19), pt + 0.008, 0);
@@ -841,14 +1008,15 @@ function buildStation(route, line, st, idx, theme) {
       color: new THREE.Color(line.color), roughness: 0.45, metalness: 0.12,
       emissive: new THREE.Color(line.color), emissiveIntensity: 0.28
     }));
-    const wallBannerTex = texTrackWallSign(st, line, dirTo);
-    const wallBannerMat = sharedMat(`wall_banner_${line.id}_${st.zh}_${dirTo}`, () => new THREE.MeshStandardMaterial({
+    const wallBannerTex = p2.privateTexture('track-wall', displayLine => texTrackWallSign(st, displayLine, dirTo));
+    const makeWallBanner = () => new THREE.MeshStandardMaterial({
       map: wallBannerTex, roughness: 0.45, metalness: 0.08,
       emissive: 0xffffff, emissiveMap: wallBannerTex, emissiveIntensity: 0.28
-    }));
+    });
+    const wallBannerMat = p2.record.profile.assets.signage.status === 'imported' ? makeWallBanner() : sharedMat(`wall_banner_${line.id}_${st.zh}_${dirTo}`, makeWallBanner);
     for (const side of [-1, 1]) {
       const inward = -side;
-      pplane(g, boxLen, H + 1.2, wallMat, side * SIDE, (H - 1.2) / 2 + 0.5, 0, side > 0 ? -PI / 2 : PI / 2);
+      p2.captureSurface('wall', pplane(g, boxLen, H + 1.2, wallMat, side * SIDE, (H - 1.2) / 2 + 0.5, 0, side > 0 ? -PI / 2 : PI / 2), [boxLen, H + 1.2, 1]);
       // 下部轨行区深色防污踢脚与搪瓷腰带
       pbox(g, 0.08, 1.35, boxLen, MAT.concreteDark, side * (SIDE - 0.04), 0.45, 0);
       pbox(g, 0.06, 0.36, boxLen, lineBandMat, side * (SIDE - 0.05), 2.55, 0);
@@ -864,65 +1032,65 @@ function buildStation(route, line, st, idx, theme) {
         pplane(g, 3.8, 0.72, wallBannerMat, side * (SIDE - 0.075), 2.55, zz, ry);
       }
     }
-    // 顶板分三段，在两个楼扶梯位置开洞通向站厅
-    const HOLE = [[-53, -41], [41, 53]];
-    const segs = [[-endRibZ, HOLE[0][0]], [HOLE[0][1], HOLE[1][0]], [HOLE[1][1], endRibZ]];
-    for (const [a, b] of segs) {
-      pbox(g, SIDE * 2 + 0.4, 0.36, b - a, MAT.ceiling, 0, H + 0.18, (a + b) / 2);
-      // 站台主吊顶两侧灯槽折边
+    // 顶板严格按 concLayout 梯井投影开洞通向站厅（避免穿模）
+    const wellHoles = concLayout.wells.map(w => ({ x0: w.x0, x1: w.x1, z0: w.zOpenMin, z1: w.zOpenMax }));
+    concEmitSlabWithHoles(
+      { xMin: -(SIDE + 0.2), xMax: SIDE + 0.2, zMin: -endRibZ, zMax: endRibZ },
+      wellHoles,
+      (x0, x1, z0, z1) => {
+        pbox(g, x1 - x0, 0.36, z1 - z0, MAT.ceiling, (x0 + x1) * 0.5, H + 0.18, (z0 + z1) * 0.5);
+      }
+    );
+    for (const [a, b] of [[-endRibZ, -45.2], [-35.8, 35.8], [45.2, endRibZ]]) {
       for (const side of [-1, 1]) {
         pbox(g, 0.45, 0.28, b - a, MAT.darkMetal, side * 3.35, H - 0.14, (a + b) / 2);
       }
     }
-    // 站厅层（洞口上方的一层，带完整围合墙体、柱廊、吊顶灯带、电梯围栏与自助售票机）
+    // 站厅层（位于站台顶板上方，按梯井与中央直梯投影开洞，形成通透整层大站厅；收入 concTarget 供地下行车单开关整层遮挡）
     const hallSlabMat = MAT.platform;
-    const hallLightMat = sharedMat('hall_well_light', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.58, 0.48), toneMapped: false }));
-    const hallSlabY = H + 3.6;
+    const hallSlabY = concLayout.hallSlabY;
     const hallSlabW = SIDE * 2 + 0.4;
-    for (const [a, b] of HOLE) {
-      pbox(g, hallSlabW, 0.14, b - a, hallSlabMat, 0, hallSlabY, (a + b) / 2);
-      pbox(g, 0.9, 0.05, b - a, hallLightMat, 0, H + 3.5, (a + b) / 2);
-      for (const zz of [a, b]) {
-        pbox(g, SIDE * 2 + 0.4, 3.5, 0.2, MAT.concreteDark, 0, H + 1.9, zz);
+    const hallFloorHoles = wellHoles.slice();
+    if (!outerPlat) hallFloorHoles.push({ x0: -1.4, x1: 1.4, z0: -1.4, z1: 1.4 });
+    concEmitSlabWithHoles(
+      { xMin: -hallSlabW * 0.5, xMax: hallSlabW * 0.5, zMin: -54.0, zMax: 54.0 },
+      hallFloorHoles,
+      (x0, x1, z0, z1) => {
+        const w = x1 - x0, l = z1 - z0;
+        p2.captureSurface('floor', pbox(concTarget, w, 0.14, l, hallSlabMat, (x0 + x1) * 0.5, hallSlabY, (z0 + z1) * 0.5), [w, .14, l]);
       }
-      for (const side of [-1, 1]) {
-        pbox(g, 0.2, 3.5, b - a, MAT.concreteDark, side * (SIDE + 0.1), H + 1.9, (a + b) / 2);
-      }
-    }
-    /* 站厅中段楼板：把两个洞口平台连成一片，仅在电梯井投影（|x| ≤ 1.4 && |z| ≤ 1.4）处留洞。 */
-    const liftHoleX = 1.4, liftHoleZ = 1.4;
-    const midHalf = HOLE[1][0];
-    for (const dir of [-1, 1]) {
-      const len = midHalf - liftHoleZ;
-      pbox(g, hallSlabW, 0.14, len, hallSlabMat, 0, hallSlabY, dir * (liftHoleZ + len / 2));
-    }
-    for (const side of [-1, 1]) {
-      const w = hallSlabW / 2 - liftHoleX;
-      pbox(g, w, 0.14, liftHoleZ * 2, hallSlabMat, side * (liftHoleX + w / 2), hallSlabY, 0);
-    }
-    addConcourseFacilities(g, hallSlabY);
+    );
+    concourseGateLayout = addConcourseFacilities(concTarget, hallSlabY);
 
-    // 站厅层空间围合：围墙、吊顶格栅、中柱廊、圆形电梯玻璃护栏、自助售票机与出入口导向拱门
-    const floorH = hallSlabY + 0.07;
-    const ceilH = 4.05;
+    // 站厅层空间围合：围墙、吊顶格栅、中柱廊、圆形电梯玻璃护栏
+    const floorH = concLayout.hallFloorY;
+    const ceilH = concLayout.ceilH;
     const concColPs = [];
     for (const cz of [-36, -18, 0, 18, 36]) {
       for (const cx of [-3.1, 3.1]) concColPs.push({ x: cx, y: floorH + ceilH / 2 - 0.05, z: cz });
     }
-    addFacilityInstances(g, CYL(0.28, ceilH, 16), MAT.column, concColPs);
-    addFacilityInstances(g, CYL(0.36, 0.26, 16), MAT.concreteDark,
+    addFacilityInstances(concTarget, CYL(0.28, ceilH, 16), MAT.column, concColPs);
+    addFacilityInstances(concTarget, CYL(0.36, 0.26, 16), MAT.concreteDark,
       concColPs.map(p => ({ x: p.x, y: floorH + 0.13, z: p.z })));
-    addFacilityInstances(g, CYL(0.295, 0.14, 16), lineBandMat,
+    addFacilityInstances(concTarget, CYL(0.295, 0.14, 16), lineBandMat,
       concColPs.map(p => ({ x: p.x, y: floorH + 1.95, z: p.z })));
     for (const side of [-1, 1]) {
-      pbox(g, 0.24, ceilH, 108.4, wallMat, side * (SIDE + 0.22), floorH + ceilH / 2, 0);
-      pbox(g, 0.08, 0.20, 108.0, MAT.darkMetal, side * (SIDE + 0.08), floorH + 0.10, 0);
-      pbox(g, 0.06, 0.18, 108.0, lineBandMat, side * (SIDE + 0.09), floorH + 1.45, 0);
-      pbox(g, 20.6, ceilH, 0.28, wallMat, 0, floorH + ceilH / 2, side * 54.0);
-      pbox(g, 20.2, 0.20, 0.08, MAT.darkMetal, 0, floorH + 0.10, side * 53.86);
-      pbox(g, 20.2, 0.18, 0.06, lineBandMat, 0, floorH + 1.45, side * 53.85);
+      const wallSegs = side > 0 ? [[-54.2, 46.5], [50.5, 54.2]] : [[-54.2, 54.2]];
+      for (const [za, zb] of wallSegs) {
+        const slen = zb - za, smid = (za + zb) * 0.5;
+        p2.captureSurface('wall', pbox(concTarget, 0.24, ceilH, slen, wallMat, side * (SIDE + 0.22), floorH + ceilH / 2, smid), [.24, ceilH, slen]);
+        pbox(concTarget, 0.08, 0.20, slen - 0.2, MAT.darkMetal, side * (SIDE + 0.08), floorH + 0.10, smid);
+        pbox(concTarget, 0.06, 0.18, slen - 0.2, lineBandMat, side * (SIDE + 0.09), floorH + 1.45, smid);
+      }
+      if (side > 0) {
+        // 3 号口门楣过梁（z = 46.5..50.5 留净高 2.8m 通道连地面楼梯）
+        pbox(concTarget, 0.24, Math.max(0.4, ceilH - 2.85), 4.0, wallMat, side * (SIDE + 0.22), floorH + ceilH - (ceilH - 2.85) * 0.5, 48.5);
+      }
+      p2.captureSurface('wall', pbox(concTarget, hallSlabW + 0.4, ceilH, 0.28, wallMat, 0, floorH + ceilH / 2, side * 54.0), [hallSlabW + 0.4, ceilH, .28]);
+      pbox(concTarget, hallSlabW, 0.20, 0.08, MAT.darkMetal, 0, floorH + 0.10, side * 53.86);
+      pbox(concTarget, hallSlabW, 0.18, 0.06, lineBandMat, 0, floorH + 1.45, side * 53.85);
     }
-    pbox(g, hallSlabW, 0.22, 108.4, wallMat, 0, floorH + ceilH + 0.08, 0);
+    pbox(concTarget, hallSlabW, 0.22, 108.4, wallMat, 0, floorH + ceilH + 0.08, 0);
     const concLights = [], concBaffles = [];
     for (let z = -51; z <= 51; z += 3.0) {
       concBaffles.push({ x: 0, y: floorH + ceilH - 0.12, z, scaleX: hallSlabW - 1.2, scaleY: 0.07, scaleZ: 0.08 });
@@ -930,49 +1098,42 @@ function buildStation(route, line, st, idx, theme) {
         for (const sx of [-4.2, 4.2, -8.8, 8.8]) concLights.push({ x: sx, y: floorH + ceilH - 0.04, z, scaleX: 0.42, scaleY: 0.04, scaleZ: 2.2 });
       }
     }
-    addFacilityInstances(g, RBOX(1, 1, 1, 0), MAT.darkMetal, concBaffles);
-    addFacilityInstances(g, RBOX(1, 1, 1, 0), MAT.strip, concLights);
+    addFacilityInstances(concTarget, RBOX(1, 1, 1, 0), MAT.darkMetal, concBaffles);
+    addFacilityInstances(concTarget, RBOX(1, 1, 1, 0), MAT.strip, concLights);
     // 站厅中央观光电梯井口玻璃围栏（留出 +Z 轿门开口）
-    const concLiftGlass = pmesh(g, ARC_GLASS(1.48, 1.12, 0.44, PI * 2 - 0.88, 28), MAT.psdGlass, 0, floorH + 0.56, 0);
-    const concLiftRail = pmesh(g, TORUS(1.48, 0.036, 28, 8), MAT.metal, 0, floorH + 1.13, 0);
+    const concLiftGlass = pmesh(concTarget, ARC_GLASS(1.48, 1.12, 0.44, PI * 2 - 0.88, 28), MAT.pavilionGlass || MAT.concourseGlass || MAT.psdGlass, 0, floorH + 0.56, 0);
+    const concLiftRail = pmesh(concTarget, TORUS(1.48, 0.036, 28, 8), MAT.metal, 0, floorH + 1.13, 0);
     concLiftRail.rotation.x = PI / 2;
-    pmesh(g, RBOX(0.18, 1.18, 0.18, 0.03), MAT.metal, -0.62, floorH + 0.59, 1.35);
-    pmesh(g, RBOX(0.18, 1.18, 0.18, 0.03), MAT.metal, 0.62, floorH + 0.59, 1.35);
-    // 自助售票机（TVM）整排布置于站厅非付费区侧墙
-    const tvmBodies = [], tvmScreens = [];
-    for (const tz of [-35, -33.2, -31.4, 31.4, 33.2, 35]) {
-      tvmBodies.push({ x: -SIDE + 0.55, y: floorH + 0.96, z: tz });
-      tvmScreens.push({ x: -SIDE + 0.92, y: floorH + 1.18, z: tz });
-    }
-    const tvmMat = sharedMat('conc_tvm', () => new THREE.MeshStandardMaterial({ color: 0x3b4449, roughness: 0.38, metalness: 0.52 }));
-    addFacilityInstances(g, RBOX(0.72, 1.92, 1.32, 0.06), tvmMat, tvmBodies);
-    addFacilityInstances(g, RBOX(0.04, 0.72, 0.88, 0.02), MAT.stripCool, tvmScreens);
-    // 出入口连接口门框（+X 侧通往地面出入口）
-    pmesh(g, RBOX(0.32, 2.75, 4.1, 0.05), MAT.darkMetal, SIDE - 0.02, floorH + 1.38, 47);
+    pmesh(concTarget, RBOX(0.18, 1.18, 0.18, 0.03), MAT.metal, -0.62, floorH + 0.59, 1.35);
+    pmesh(concTarget, RBOX(0.18, 1.18, 0.18, 0.03), MAT.metal, 0.62, floorH + 0.59, 1.35);
 
-    // 端墙（双线/四线隧道洞口及站台端封墙）
+    // 端墙（双线/四线隧道洞口及站台端封墙，外侧门柱与宽体车/加宽隧道限界对齐，绝不侵占轨行区）
+    const endOuterEdge = Math.min(SIDE - 0.55, TRACK_LAT + 2.80 + extraHalfW);
+    const endInnerEdge = outerPlat ? (TRACK_LAT - 2.10) : Math.max(2.90, platHalfW - 0.10);
+    const wingW = Math.max(0.45, SIDE + 0.2 - (endOuterEdge + 0.25));
+    const wingCx = endOuterEdge + 0.25 + wingW * 0.5;
+    const portalSpan = Math.max(4.4, (endOuterEdge - endInnerEdge) + 0.50);
+    const portalMidX = (endOuterEdge + endInnerEdge) * 0.5;
     for (const dir of [-1, 1]) {
-      pbox(g, SIDE * 2 + 0.4, 2.2, 0.6, wallMat, 0, H - 0.9, dir * endRibZ);
+      pbox(g, SIDE * 2 + 0.4, 1.85, 0.6, wallMat, 0, H - 0.72, dir * endRibZ);
       if (!outerPlat) {
-        pbox(g, SIDE - TRACK_LAT - 1.4, H + 1.4, 0.6, wallMat,
-          -(TRACK_LAT + (SIDE - TRACK_LAT) / 2 + 0.7), (H - 1.4) / 2 + 0.2, dir * endRibZ);
-        pbox(g, SIDE - TRACK_LAT - 1.4, H + 1.4, 0.6, wallMat,
-          (TRACK_LAT + (SIDE - TRACK_LAT) / 2 + 0.7), (H - 1.4) / 2 + 0.2, dir * endRibZ);
+        pbox(g, wingW, H + 1.4, 0.6, wallMat, -wingCx, (H - 1.4) / 2 + 0.2, dir * endRibZ);
+        pbox(g, wingW, H + 1.4, 0.6, wallMat, wingCx, (H - 1.4) / 2 + 0.2, dir * endRibZ);
         if (dir < 0 || !hasTr) {
-          pbox(g, PLAT_HALF * 2 + 0.4, H - pt + 0.4, 0.5, wallMat, 0, (H + pt) / 2, dir * endWallZ);
+          pbox(g, platHalfW * 2 + 0.4, H - pt + 0.4, 0.5, wallMat, 0, (H + pt) / 2, dir * endWallZ);
         } else {
-          pbox(g, PLAT_HALF * 2 + 0.4, H - (pt + 3.25) + 0.4, 0.5, wallMat, 0, (H + pt + 3.25) / 2, dir * (ph + 0.3));
-          pmesh(g, RBOX(PLAT_HALF * 2 + 0.2, 0.28, 0.56, 0.05), MAT.darkMetal, 0, pt + 3.30, dir * (ph + 0.2));
+          pbox(g, platHalfW * 2 + 0.4, H - (pt + 3.25) + 0.4, 0.5, wallMat, 0, (H + pt + 3.25) / 2, dir * (ph + 0.3));
+          pmesh(g, RBOX(platHalfW * 2 + 0.2, 0.28, 0.56, 0.05), MAT.darkMetal, 0, pt + 3.30, dir * (ph + 0.2));
         }
       } else {
         for (const side of [-1, 1]) {
-          pbox(g, 3.8, H - pt + 0.4, 0.5, wallMat, side * 9.32, (H + pt) / 2, dir * endWallZ);
+          pbox(g, 3.8, H - pt + 0.4, 0.5, wallMat, side * outerCx, (H + pt) / 2, dir * endWallZ);
         }
       }
       for (const side of [-1, 1]) {
-        pbox(g, 0.5, 6.6, 0.7, MAT.concreteDark, side * (TRACK_LAT + 2.1), 3.0, dir * endRibZ);
-        pbox(g, 0.5, 6.6, 0.7, MAT.concreteDark, side * (TRACK_LAT - 2.1), 3.0, dir * endRibZ);
-        pbox(g, 4.7, 0.5, 0.7, MAT.concreteDark, side * TRACK_LAT, 5.7, dir * endRibZ);
+        pbox(g, 0.5, 6.6, 0.7, MAT.concreteDark, side * endOuterEdge, 3.0, dir * endRibZ);
+        pbox(g, 0.5, 6.6, 0.7, MAT.concreteDark, side * endInnerEdge, 3.0, dir * endRibZ);
+        pbox(g, portalSpan, 0.5, 0.7, MAT.concreteDark, side * portalMidX, 5.95, dir * endRibZ);
       }
     }
     /* 中段立柱：深埋单拱站靠两侧收拢，保留 central wide-span 无柱视野与站台 4 项基线；标准明挖设中柱廊与 Blender 柱帽 */
@@ -1012,10 +1173,14 @@ function buildStation(route, line, st, idx, theme) {
       m.instanceMatrix.needsUpdate = true; m.frustumCulled = true; m.computeBoundingSphere(); g.add(m);
     });
     if (isVault) {
-      // 深埋盾构暗挖单拱：大跨椭圆形拱顶 + 拱脚线性洗墙光槽
-      pmesh(g, VAULT(SIDE * 1.92, boxLen, 1.55, 16), MAT.vaultCeil || MAT.ceiling, 0, H - 0.18, 0);
-      for (const sx of [-1, 1]) {
-        pbox(g, 0.24, 0.08, boxLen - 2, themeAccentMat || MAT.stripCool, sx * (SIDE * 0.84), H - 0.14, 0);
+      // 深埋盾构暗挖单拱：在扶梯井（z ∈ ±[35.8, 45.2]）处断开，避免穿切楼扶梯井
+      for (const [va, vb] of [[-endRibZ, -45.2], [-35.8, 35.8], [45.2, endRibZ]]) {
+        const vLen = vb - va, vMid = (va + vb) * 0.5;
+        if (vLen <= 0.5) continue;
+        pmesh(g, VAULT(SIDE * 1.92, vLen, 1.55, 16), MAT.vaultCeil || MAT.ceiling, 0, H - 0.18, vMid);
+        for (const sx of [-1, 1]) {
+          pbox(g, 0.24, 0.08, vLen - 0.4, themeAccentMat || MAT.stripCool, sx * (SIDE * 0.84), H - 0.14, vMid);
+        }
       }
     }
     if (themeAccentMat) {
@@ -1031,10 +1196,10 @@ function buildStation(route, line, st, idx, theme) {
       fireFrames.push({ x: fx, y: pt + 1.15, z: fz + 0.43 });
       fireDoors.push({ x: fx, y: pt + 1.15, z: fz + 0.44 });
     }
-    addFacilityInstances(g, RBOX(0.54, 0.80, 0.14, 0.03), MAT.metal, fireFrames);
-    addFacilityInstances(g, RBOX(0.44, 0.68, 0.15, 0.025), fireMat, fireDoors);
+    addFacilityInstances(g, RBOX(0.54, 0.80, 0.14, 0.03, 1), MAT.metal, fireFrames);
+    addFacilityInstances(g, RBOX(0.44, 0.68, 0.15, 0.025, 1), fireMat, fireDoors);
 
-    const inHole = z => (z > -53.5 && z < -40.5) || (z > 40.5 && z < 53.5);
+    const inHole = z => (z > -45.5 && z < -35.5) || (z > 35.5 && z < 45.5);
     const lightZs = [];
     for (let z = -(ph - 1); z <= ph - 1; z += 3) {
       if (!inHole(z)) lightZs.push(z);
@@ -1068,6 +1233,98 @@ function buildStation(route, line, st, idx, theme) {
     });
     grille.instanceMatrix.needsUpdate = true; grille.frustumCulled = true; grille.computeBoundingSphere();
     g.add(grille);
+  } else if (tpl.id === 'open_cut_sunken') {
+    /* 下沉式露天切土站（如 11 号线上海赛车场站）：中央双线露天无顶盖，
+       左右侧台外设全高切土挡土墙 + 地面沿护栏，站台上方设轻量单侧悬挑雨棚，绝不把地面站厅建在半空 */
+    const openH = 5.4;
+    const accentHex = lmTheme ? lmTheme.accent : line.color;
+    const fasciaMat = sharedMat(`elev_fascia_${accentHex}`, () => new THREE.MeshStandardMaterial({
+      color: new THREE.Color(accentHex).multiplyScalar(0.65), roughness: 0.45, metalness: 0.25,
+      emissive: new THREE.Color(accentHex), emissiveIntensity: 0.18
+    }));
+    const roofBandMat = themeAccentMat || sharedMat(`elev_band_${line.color}`, () => new THREE.MeshStandardMaterial({
+      color: new THREE.Color(line.color), roughness: 0.42, metalness: 0.20,
+      emissive: new THREE.Color(line.color), emissiveIntensity: 0.16
+    }));
+    const rimY = Math.max(3.25, -st.y + 0.45);
+    const wallH = rimY + 0.55;
+    const wallCenterY = -0.55 + wallH * 0.5;
+    const wallX = SIDE + 0.12;
+    const canopySpanW = 4.4;
+    const canopyCx = outerPlat ? outerCx : 0;
+    const canopyColXs = outerPlat ? [-(outerCx + 1.45), (outerCx + 1.45)] : [0];
+
+    for (const side of [-1, 1]) {
+      // 切土混凝土外挡土墙 + 压顶盖板 + 地面临空防坠玻璃护栏
+      p2.captureSurface('wall', pbox(g, 0.36, wallH, boxLen, MAT.concrete, side * wallX, wallCenterY, 0), [.36, wallH, boxLen]);
+      pbox(g, 0.52, 0.20, boxLen + 0.4, MAT.concreteDark, side * wallX, rimY + 0.10, 0);
+      pbox(g, 0.14, 0.22, boxLen, fasciaMat, side * (wallX - side * 0.16), pt + 1.48, 0);
+      pbox(g, 0.08, 1.05, boxLen, MAT.concourseGlass || MAT.pavilionGlass || MAT.psdGlass, side * wallX, rimY + 0.72, 0);
+      pbox(g, 0.12, 0.08, boxLen, MAT.metal, side * wallX, rimY + 1.26, 0);
+      if (outerPlat) {
+        // 单侧悬挑雨棚（仅遮蔽站台，中央双线轨道露天采光，并在 z=47 跨线天桥区段避让断开）
+        for (const [zA, zB] of [[-boxLen * 0.5, 44.2], [49.8, boxLen * 0.5]]) {
+          const segLen = zB - zA;
+          if (segLen <= 0.2) continue;
+          const cz = (zA + zB) * 0.5;
+          pbox(g, canopySpanW, 0.16, segLen, MAT.vaultCeil, side * canopyCx, openH, cz);
+          pbox(g, 0.24, 0.28, segLen, fasciaMat, side * (canopyCx - side * (canopySpanW * 0.5 - 0.10)), openH + 0.06, cz);
+        }
+      }
+    }
+    if (!outerPlat) {
+      pbox(g, platHalfW * 2 + 1.2, 0.18, boxLen, MAT.vaultCeil, 0, openH, 0);
+      for (const side of [-1, 1]) {
+        pbox(g, 0.22, 0.26, boxLen, fasciaMat, side * (platHalfW + 0.55), openH + 0.06, 0);
+      }
+    }
+    const postZs = [];
+    for (let z = -(ph + 2); z <= ph + 2; z += 6) {
+      for (const side of [-1, 1]) postZs.push({ x: side * wallX, y: rimY + 0.72, z });
+    }
+    addFacilityInstances(g, CYL(0.045, 1.12, 8), MAT.metal, postZs);
+
+    const colZs = ph > 75 ? [-86, -74, -64, -56, -34, -22, -10, 10, 22, 34, 56, 64, 74, 86] : [-64, -56, -34, -22, -10, 10, 22, 34, 56, 64];
+    const colPairs = [];
+    for (const z of colZs) for (const x of canopyColXs) colPairs.push({ x, z });
+    const cols = new THREE.InstancedMesh(CYL(outerPlat ? 0.22 : 0.30, openH - pt, 16), MAT.metal, colPairs.length);
+    const colBase = new THREE.InstancedMesh(CYL(outerPlat ? 0.32 : 0.42, 0.36, 16), MAT.concreteDark, colPairs.length);
+    const colRing = new THREE.InstancedMesh(CYL(outerPlat ? 0.235 : 0.315, 0.16, 16), roofBandMat, colPairs.length);
+    const armPs = [];
+    const d = new THREE.Object3D();
+    colPairs.forEach(({ x, z }, i) => {
+      d.position.set(x, (openH + pt) / 2, z); d.updateMatrix(); cols.setMatrixAt(i, d.matrix);
+      d.position.set(x, pt + 0.18, z); d.updateMatrix(); colBase.setMatrixAt(i, d.matrix);
+      d.position.set(x, pt + 2.15, z); d.updateMatrix(); colRing.setMatrixAt(i, d.matrix);
+      if (outerPlat) {
+        const s = x < 0 ? 1 : -1;
+        armPs.push({ x: x + s * 1.15, y: openH - 0.34, z, rotationZ: -s * 0.42 });
+      }
+    });
+    cols.instanceMatrix.needsUpdate = true; cols.frustumCulled = true; cols.computeBoundingSphere();
+    colBase.instanceMatrix.needsUpdate = true; colBase.frustumCulled = true; colBase.computeBoundingSphere();
+    colRing.instanceMatrix.needsUpdate = true; colRing.frustumCulled = true; colRing.computeBoundingSphere();
+    g.add(cols, colBase, colRing);
+    if (armPs.length) addFacilityInstances(g, RBOX(0.14, 1.9, 0.16, 0.03, 1), MAT.darkMetal, armPs);
+
+    const lightCols = outerPlat ? [-outerCx, outerCx] : [-2.2, 2.2];
+    const elevLightZs = [];
+    for (let z = -(ph - 1); z <= ph - 1; z += 4.7) elevLightZs.push(z);
+    const lights = new THREE.InstancedMesh(UNIT_BOX, MAT.stripCool, elevLightZs.length * lightCols.length);
+    let li3 = 0;
+    const lampSpots = [];
+    for (const z of elevLightZs) {
+      for (const lx of lightCols) {
+        d.position.set(lx, openH - 0.14, z);
+        d.scale.set(0.34, 0.08, 3.0);
+        d.rotation.set(0, 0, 0);
+        d.updateMatrix(); lights.setMatrixAt(li3++, d.matrix);
+        lampSpots.push({ x: lx, y: openH - 0.14, z, sx: 0.34, sy: 0.08, sz: 3.0 });
+      }
+    }
+    lights.instanceMatrix.needsUpdate = true; lights.frustumCulled = true; lights.computeBoundingSphere();
+    g.add(lights);
+    addLampHousings(g, lampSpots, d);
   } else {
     /* 地面 / 高架 / 磁浮全封闭 / 双岛四线越行站：四类地上结构模板差异化建造 */
     const roofW = SIDE * 2 + 0.4;
@@ -1107,9 +1364,9 @@ function buildStation(route, line, st, idx, theme) {
 
     const mullionPs = [];
     for (const side of [-1, 1]) {
-      pbox(g, 0.22, isMaglevCap ? 2.1 : 1.7, boxLen, MAT.concrete, side * SIDE, isMaglevCap ? 0.75 : 0.55, 0);
+      p2.captureSurface('wall', pbox(g, 0.22, isMaglevCap ? 2.1 : 1.7, boxLen, MAT.concrete, side * SIDE, isMaglevCap ? 0.75 : 0.55, 0), [.22, isMaglevCap ? 2.1 : 1.7, boxLen]);
       pbox(g, 0.14, 0.22, boxLen, fasciaMat, side * (SIDE - side * 0.04), 1.48, 0);
-      pbox(g, 0.08, isMaglevCap ? 3.2 : 2.7, boxLen, MAT.psdGlass, side * SIDE, isMaglevCap ? 3.25 : 2.95, 0);
+      pbox(g, 0.08, isMaglevCap ? 3.2 : 2.7, boxLen, MAT.concourseGlass || MAT.pavilionGlass || MAT.psdGlass, side * SIDE, isMaglevCap ? 3.25 : 2.95, 0);
       pbox(g, 0.24, 0.24, boxLen, MAT.darkMetal, side * SIDE, 4.35, 0);
       for (let z = -(ph + 2); z <= ph + 2; z += 6) {
         mullionPs.push({ x: side * SIDE, y: (H - 0.25) / 2, z });
@@ -1142,7 +1399,7 @@ function buildStation(route, line, st, idx, theme) {
     colCap.instanceMatrix.needsUpdate = true; colCap.frustumCulled = true; colCap.computeBoundingSphere();
     colRing.instanceMatrix.needsUpdate = true; colRing.frustumCulled = true; colRing.computeBoundingSphere();
     g.add(cols, colBase, colCap, colRing);
-    addFacilityInstances(g, RBOX(0.14, 1.9, 0.16, 0.03), MAT.darkMetal, armPs);
+    addFacilityInstances(g, RBOX(0.14, 1.9, 0.16, 0.03, 1), MAT.darkMetal, armPs);
 
     const lightCols = outerPlat ? [-9.32, 9.32] : [-2.4, 2.4];
     const elevLightZs = [];
@@ -1175,12 +1432,12 @@ function buildStation(route, line, st, idx, theme) {
     }
   }
   const psdH = isHalfPsd ? 1.48 : 2.00;
-  const psdExtra = { zMin: -ph, zMax: ph, halfOpen: spec.apm ? 0.96 : 0.86, leafW: spec.apm ? 0.94 : 0.84, openDist: spec.apm ? 0.82 : 0.72 };
+  const psdExtra = { route, stationIndex: idx, transferLines: typeof LINES !== 'undefined' ? LINES : [], zMin: -ph, zMax: ph, halfOpen: spec.apm ? 0.96 : 0.86, leafW: spec.apm ? 0.94 : 0.84, openDist: spec.apm ? 0.82 : 0.72 };
   const mkPsdOpts = (inward) => isHalfPsd
-    ? Object.assign({ baseY: pt, line, station: st, dirTo, ceilY: pt + psdH, headH: 0, inward }, psdExtra)
+    ? Object.assign({ baseY: pt, line, station: st, dirTo, ceilY: pt + psdH, headH: 0, inward, templateId: tpl.id, platformSide: topo, halfPsd: isHalfPsd }, psdExtra)
     : (underground
-      ? Object.assign({ baseY: pt, line, station: st, dirTo, ceilY: H, headH: 0.68, inward }, psdExtra)
-      : Object.assign({ baseY: pt, line, station: st, dirTo, ceilY: pt + psdH + 0.56, headH: 0.56, inward }, psdExtra));
+      ? Object.assign({ baseY: pt, line, station: st, dirTo, ceilY: H, headH: 0.68, inward, templateId: tpl.id, platformSide: topo, halfPsd: isHalfPsd }, psdExtra)
+      : Object.assign({ baseY: pt, line, station: st, dirTo, ceilY: pt + psdH + 0.56, headH: 0.56, inward, templateId: tpl.id, platformSide: topo, halfPsd: isHalfPsd }, psdExtra));
 
   let psdL, psdR, psdLOuter = null, psdROuter = null;
   if (isSide) {
@@ -1225,13 +1482,15 @@ function buildStation(route, line, st, idx, theme) {
   g.add(qMesh);
 
   /* ---------------- 站名牌 / 导向 / 广告 ---------------- */
+  const signTex = p2.privateTexture('station', displayLine => texStationSign(st, displayLine, dirTo));
+  const diagramTex = p2.privateTexture('diagram', displayLine => texLineDiagram(displayLine, idx));
   const signMat = new THREE.MeshStandardMaterial({
-    map: texStationSign(st, line, dirTo), roughness: 0.45, metalness: 0.08,
-    emissive: 0xffffff, emissiveMap: texStationSign(st, line, dirTo), emissiveIntensity: 0.42
+    map: signTex, roughness: 0.45, metalness: 0.08,
+    emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.42
   });
   const diagMat = new THREE.MeshStandardMaterial({
-    map: texLineDiagram(line, idx), roughness: 0.5, metalness: 0.06,
-    emissive: 0xffffff, emissiveMap: texLineDiagram(line, idx), emissiveIntensity: 0.35
+    map: diagramTex, roughness: 0.5, metalness: 0.06,
+    emissive: 0xffffff, emissiveMap: diagramTex, emissiveIntensity: 0.35
   });
 
   const signY = underground ? 4.65 : 4.22;
@@ -1239,24 +1498,19 @@ function buildStation(route, line, st, idx, theme) {
   const signW = outerPlat ? 3.2 : 4.0;
   for (const sx of signXs) {
     for (const z of [-60, -28, 28, 60]) {
-      pmesh(g, RBOX(signW + 0.12, 1.06, 0.14, 0.05), MAT.darkMetal, sx, signY, z);
-      for (const ry of [0, PI]) {
-        pplane(g, signW, 0.96, signMat, sx, signY, z + (ry === 0 ? 0.075 : -0.075), ry);
-      }
+      p2.addSign({ kind: 'station', x: sx, y: signY, z, width: signW, height: .96, bodyW: signW + .12, bodyH: 1.06, depth: .14, material: signMat });
       const rodH = H - (signY + 0.53);
       pbox(g, 0.05, rodH, 0.05, MAT.darkMetal, sx - signW * 0.36, signY + 0.53 + rodH / 2, z);
       pbox(g, 0.05, rodH, 0.05, MAT.darkMetal, sx + signW * 0.36, signY + 0.53 + rodH / 2, z);
     }
     const diagY = underground ? 4.08 : 3.92;
     const dW = outerPlat ? 3.2 : 5.4;
-    pmesh(g, RBOX(dW + 0.14, 0.94, 0.14, 0.05), MAT.darkMetal, sx, diagY, -6);
-    pplane(g, dW, 0.84, diagMat, sx, diagY, -6 + 0.075, 0);
-    pplane(g, dW, 0.84, diagMat, sx, diagY, -6 - 0.075, PI);
+    p2.addSign({ kind: 'diagram', x: sx, y: diagY, z: -6, width: dW, height: .84, bodyW: dW + .14, bodyH: .94, depth: .14, material: diagMat });
     pbox(g, 0.05, H - diagY, 0.05, MAT.darkMetal, sx - dW * 0.38, (H + diagY) / 2, -6);
     pbox(g, 0.05, H - diagY, 0.05, MAT.darkMetal, sx + dW * 0.38, (H + diagY) / 2, -6);
   }
 
-  // 侧墙广告灯箱（带金属外框与内发光画面；按画片缓存共享材质，便于跨位置合批）
+  // 侧墙广告灯箱（下沉露天站台高度抬至轨面以上，非高架悬挑站贴壁安装）
   for (const side of [-1, 1]) {
     for (const z of [-62, -30, 30, 62]) {
       const adIdx = (idx + Math.abs(z)) % 4;
@@ -1265,11 +1519,12 @@ function buildStation(route, line, st, idx, theme) {
         emissive: 0xffffff, emissiveMap: texAd(adIdx), emissiveIntensity: 0.58
       }));
       pbox(g, 0.16, 2.34, 4.44, MAT.darkMetal, side * (SIDE - 0.16), 3.05, z);
-      pplane(g, 4.2, 2.1, ad, side * (SIDE - 0.075), 3.05, z, side > 0 ? -PI / 2 : PI / 2);
+      // 图面朝站台，置于背板内表面 (SIDE - 0.24) 前 5 mm，不能埋在外侧。
+      pplane(g, 4.2, 2.1, ad, side * (SIDE - 0.245), 3.05, z, side > 0 ? -PI / 2 : PI / 2);
     }
   }
-  // 高架站：雨棚檐口外侧站名大牌
-  if (!underground) {
+  // 高架站：雨棚檐口外侧站名大牌（下沉露天切土站无高架外檐，不悬空挂牌）
+  if (!underground && !isOpenCut) {
     for (const z of [-48, 0, 48]) {
       pbox(g, 0.12, 1.15, 4.6, MAT.darkMetal, -SIDE - 0.08, H + 0.28, z);
       pplane(g, 4.4, 1.05, signMat, -SIDE - 0.15, H + 0.28, z, -PI / 2);
@@ -1284,10 +1539,13 @@ function buildStation(route, line, st, idx, theme) {
   for (const side of [-1, 1]) {
     for (const z of [-18, 20]) {
       pbox(g, 0.10, 0.62, 1.56, MAT.darkMetal, side * (SIDE - 0.11), 3.15, z);
-      pplane(g, 1.5, 0.56, exitMat, side * (SIDE - 0.055), 3.15, z, side > 0 ? -PI / 2 : PI / 2);
+      // 出口牌同样位于背板内表面 (SIDE - 0.16) 前 5 mm。
+      pplane(g, 1.5, 0.56, exitMat, side * (SIDE - 0.165), 3.15, z, side > 0 ? -PI / 2 : PI / 2);
     }
   }
   addPlatformDetails(g, pt, H, underground, { outerPlat, platHalfW, outerCx });
+  const platDetailOccl = g._platDetailOccl || [];
+  delete g._platDetailOccl;
 
   /* ---------------- 楼扶梯、跨线天桥与无障碍观光电梯 ---------------- */
   const escMetal = sharedMat('esc_metal', () => new THREE.MeshStandardMaterial({
@@ -1299,124 +1557,75 @@ function buildStation(route, line, st, idx, theme) {
     emissive: 0x0d1012, emissiveIntensity: 0.10
   }));
   const handrailMat = sharedMat('esc_rail', () => new THREE.MeshStandardMaterial({
-    color: 0x16191c, roughness: 0.28, metalness: 0.2,
-    emissive: 0x060809, emissiveIntensity: 0.08
+    color: 0x2c333a, roughness: 0.34, metalness: 0.28,
+    emissive: 0x0b0e11, emissiveIntensity: 0.14
   }));
   const hallSignTex = texElevatorSign(true);
   const hallSignMat = sharedMat('hall_sign_mat', () => new THREE.MeshStandardMaterial({
     map: hallSignTex, roughness: 0.45, emissive: 0xffffff, emissiveMap: hallSignTex, emissiveIntensity: 0.34
   }));
 
-  const stairsXs = outerPlat ? [-9.32, 9.32] : [0];
+  const stairWellW = isSide ? 1.16 : isDoubleIsland ? 1.10 : 2.20;
+  const stairWellL = outerPlat ? 6.2 : 7.0;
+  const stairsXs = isSide
+    ? [-(outerCx + 1.24), (outerCx + 1.24)]
+    : isDoubleIsland
+      ? [-outerCx, outerCx]
+      : [0];
   let car = null, doorL = null, doorR = null;
 
-  if (underground && !outerPlat) {
-    const newelPs = [], railCapPs = [], clampPs = [];
-    for (const dir of [-1, 1]) {
-      const z0 = dir * 47;
-      const steps = 16, rise = (H - pt) / steps, run = 0.68;
-      const spanZ = steps * run;
-      const len = Math.hypot(H - pt, spanZ);
-      const ang = -dir * Math.atan2(H - pt, spanZ);
-
-      const truss = pbox(g, 2.86, 0.56, len + 0.5, escMetal, 0, pt + (H - pt) / 2 - 0.22, z0);
-      truss.rotation.x = ang;
-      const supH = (H - pt) * 0.52;
-      pbox(g, 2.68, supH, 3.8, MAT.stationWall, 0, pt + supH / 2, z0 + dir * (spanZ * 0.26));
-      pbox(g, 2.74, 0.18, 3.9, MAT.darkMetal, 0, pt + 0.09, z0 + dir * (spanZ * 0.26));
-      pbox(g, 2.94, 0.26, 1.45, escMetal, 0, pt - 0.08, z0 - dir * (spanZ / 2 + 0.55));
-      pbox(g, 2.60, 0.03, 0.55, MAT.safety, 0, pt + 0.015, z0 - dir * (spanZ / 2 + 0.35));
-      pbox(g, 2.94, 0.32, 1.45, escMetal, 0, H - 0.12, z0 + dir * (spanZ / 2 + 0.55));
-
-      for (let k = 0; k < steps; k++) {
-        const sy = pt + rise * (k + 0.5);
-        const sz = z0 - dir * (spanZ / 2) + dir * (k + 0.5) * run;
-        pbox(g, 2.56, 0.22, run + 0.03, stepMat, 0, sy + rise * 0.22, sz);
-        pbox(g, 2.58, 0.025, 0.04, MAT.safety, 0, sy + rise * 0.50, sz - dir * run * 0.44);
+  const wellGlassPs = [];
+  const escCtx = { g, pt, H, underground, pbox, pmesh, pplane, escMetal, handrailMat, stepMat, addFacilityInstances, wellGlassPs };
+  const escMats = concSharedMats(line);
+  for (const well of concLayout.wells) {
+    buildRealEscalatorStairGroup(escCtx, well, escMats);
+    const openZ = concLayout.mode === 'overhead_bridge' ? well.zPlat : well.anchorPlat.z;
+    const signW = well.triple ? 3.08 : Math.max(1.52, (well.halfW || 0.68) * 2 + 0.16);
+    const signY = pt + 2.72;
+    pmesh(g, RBOX(signW, 0.46, 0.14, 0.04, 1), MAT.darkMetal, well.x, signY, openZ);
+    pplane(g, signW - 0.12, 0.38, hallSignMat, well.x, signY, openZ + 0.08, 0);
+    pplane(g, signW - 0.12, 0.38, hallSignMat, well.x, signY, openZ - 0.08, PI);
+    const rodTopY = Math.max(signY + 0.35, H);
+    const rodH = rodTopY - (signY + 0.22);
+    pbox(g, 0.045, rodH, 0.045, MAT.darkMetal, well.x - signW * 0.38, signY + 0.22 + rodH * 0.5, openZ);
+    pbox(g, 0.045, rodH, 0.045, MAT.darkMetal, well.x + signW * 0.38, signY + 0.22 + rodH * 0.5, openZ);
+  }
+  if (wellGlassPs.length) {
+    addFacilityInstances(g, RBOX(1, 1, 1, 0), MAT.concourseGlass || MAT.psdGlass, wellGlassPs);
+  }
+  if (!underground && !concLayout.isElevatedHall) {
+    // 地面/下沉天桥连廊（标高 pt + 4.35 m；内侧沿 z = 44.5 在梯井开口处断开以便楼梯直连）
+    const bridgeY = pt + 4.35;
+    pbox(g, 22.6, 0.24, 5.2, MAT.concrete, 0, bridgeY, 47);
+    pbox(g, 22.6, 1.1, 0.08, MAT.concourseGlass || MAT.pavilionGlass || MAT.psdGlass, 0, bridgeY + 0.65, 49.5);
+    pbox(g, 22.6, 0.08, 0.12, MAT.metal, 0, bridgeY + 1.2, 49.5);
+    concEmitSlabWithHoles(
+      { xMin: -11.3, xMax: 11.3, zMin: 44.45, zMax: 44.55 },
+      concLayout.wells.map(w => ({ x0: w.x0 - 0.06, x1: w.x1 + 0.06, z0: 44.0, z1: 45.0 })),
+      (x0, x1) => {
+        const sw = x1 - x0, scx = (x0 + x1) * 0.5;
+        pbox(g, sw, 1.1, 0.08, MAT.concourseGlass || MAT.pavilionGlass || MAT.psdGlass, scx, bridgeY + 0.65, 44.5);
+        pbox(g, sw, 0.08, 0.12, MAT.metal, scx, bridgeY + 1.2, 44.5);
       }
-      const midBal = pbox(g, 0.14, 0.86, len + 0.4, MAT.psdGlass, 0, pt + (H - pt) / 2 + 0.48, z0);
-      midBal.rotation.x = ang;
-      const midRail = pbox(g, 0.16, 0.09, len + 0.55, handrailMat, 0, pt + (H - pt) / 2 + 0.92, z0);
-      midRail.rotation.x = ang;
-      newelPs.push({ x: 0, y: pt + 0.47, z: z0 - dir * (spanZ / 2 + 0.32), rotationX: -dir * PI / 2, rotationZ: PI / 2 });
-
-      for (const side of [-1, 1]) {
-        const skirt = pbox(g, 0.16, 0.42, len + 0.5, escMetal, side * 1.38, pt + (H - pt) / 2 + 0.02, z0);
-        skirt.rotation.x = ang;
-        const skirtLed = pbox(g, 0.03, 0.03, len + 0.3, MAT.strip, side * 1.29, pt + (H - pt) / 2 + 0.14, z0);
-        skirtLed.rotation.x = ang;
-        const glassBal = pbox(g, 0.06, 0.86, len + 0.35, MAT.psdGlass, side * 1.38, pt + (H - pt) / 2 + 0.48, z0);
-        glassBal.rotation.x = ang;
-        const rail = pbox(g, 0.12, 0.09, len + 0.55, handrailMat, side * 1.38, pt + (H - pt) / 2 + 0.92, z0);
-        rail.rotation.x = ang;
-        newelPs.push({ x: side * 1.38, y: pt + 0.47, z: z0 - dir * (spanZ / 2 + 0.32), rotationX: -dir * PI / 2, rotationZ: PI / 2 });
-        newelPs.push({ x: side * 1.38, y: H + 0.47, z: z0 + dir * (spanZ / 2 + 0.32), rotationX: dir * PI / 2, rotationZ: PI / 2 });
-        railCapPs.push({ x: side * 1.38, y: pt + 0.92, z: z0 - dir * (spanZ / 2 + 0.28) });
-        railCapPs.push({ x: side * 1.38, y: H + 0.92, z: z0 + dir * (spanZ / 2 + 0.28) });
-        for (let k = 0; k <= 4; k++) {
-          const ft = (k + 0.5) / 5;
-          clampPs.push({ x: side * 1.38, y: pt + 0.30 + ft * (H - pt), z: z0 - dir * spanZ * (0.5 - ft) });
-        }
-      }
-      const entryZ = z0 - dir * (spanZ / 2 + 0.8);
-      pmesh(g, RBOX(3.08, 0.58, 0.16, 0.05), MAT.darkMetal, 0, pt + 3.05, entryZ);
-      pplane(g, 2.92, 0.48, hallSignMat, 0, pt + 3.05, entryZ - dir * 0.09, dir > 0 ? PI : 0);
-      pbox(g, 0.06, H - (pt + 3.05), 0.06, MAT.darkMetal, -1.42, (H + pt + 3.05) / 2, entryZ);
-      pbox(g, 0.06, H - (pt + 3.05), 0.06, MAT.darkMetal, 1.42, (H + pt + 3.05) / 2, entryZ);
-    }
-    addFacilityInstances(g, HALF_CYL(0.45, 0.13, 14), handrailMat, newelPs);
-    addFacilityInstances(g, RBOX(0.16, 0.08, 0.52, 0.03), escMetal, railCapPs);
-    addFacilityInstances(g, CYL(0.03, 0.32, 8), escMetal, clampPs);
-  } else {
-    // 高架/地下侧式及高架岛式楼梯井 + 跨线人行天桥（侧式/双岛连通左右站台）
-    const postPs = [], railPs = [];
-    for (const sx of stairsXs) {
-      for (const dir of [-1, 1]) {
-        const z0 = dir * 47;
-        const wellL = 7.6, wellW = outerPlat ? 2.1 : 2.6;
-        for (const side of [-1, 1]) {
-          pbox(g, 0.10, 1.12, wellL, MAT.psdGlass, sx + side * (wellW / 2), pt + 0.56, z0);
-          railPs.push({ x: sx + side * (wellW / 2), y: pt + 1.14, z: z0, scaleZ: wellL + 0.2 });
-          pbox(g, 0.16, 0.16, wellL + 0.2, MAT.concreteDark, sx + side * (wellW / 2), pt + 0.08, z0);
-          for (const pz of [-wellL / 2, 0, wellL / 2]) postPs.push({ x: sx + side * (wellW / 2), y: pt + 0.57, z: z0 + pz });
-        }
-        const backZ = z0 + dir * (wellL / 2);
-        const openZ = z0 - dir * (wellL / 2);
-        pbox(g, wellW + 0.1, 1.12, 0.10, MAT.psdGlass, sx, pt + 0.56, backZ);
-        pmesh(g, RBOX(wellW + 0.22, 0.07, 0.14, 0.03), escMetal, sx, pt + 1.14, backZ);
-        pmesh(g, RBOX(wellW + 0.30, 0.54, 0.16, 0.05), MAT.darkMetal, sx, pt + 2.58, openZ);
-        pplane(g, wellW + 0.12, 0.44, hallSignMat, sx, pt + 2.58, openZ - dir * 0.09, dir > 0 ? PI : 0);
-        pbox(g, 0.12, 2.75, 0.12, MAT.darkMetal, sx - wellW / 2, pt + 1.38, openZ);
-        pbox(g, 0.12, 2.75, 0.12, MAT.darkMetal, sx + wellW / 2, pt + 1.38, openZ);
-        for (let k = 0; k < 7; k++) {
-          pbox(g, wellW - 0.16, 0.16, 0.85, stepMat, sx, pt - 0.08 - k * 0.16, openZ + dir * (0.6 + k * 0.92));
-        }
-      }
-    }
-    addFacilityInstances(g, CYL(0.04, 1.14, 10), escMetal, postPs);
-    addFacilityInstances(g, RBOX(0.14, 0.07, 1, 0.03), escMetal, railPs);
-    if (outerPlat && !underground) {
-      // 高架侧式/双岛跨线天桥（标高 pt + 4.35 m，上跨列车净空连接两侧站台）
-      const bridgeY = pt + 4.35;
-      pbox(g, 21.6, 0.24, 5.2, MAT.concrete, 0, bridgeY, 47);
-      for (const bz of [44.5, 49.5]) {
-        pbox(g, 21.6, 1.1, 0.08, MAT.psdGlass, 0, bridgeY + 0.65, bz);
-        pbox(g, 21.6, 0.08, 0.12, MAT.metal, 0, bridgeY + 1.2, bz);
-      }
-    }
+    );
   }
 
   // 中央无障碍圆形观光电梯（仅岛式站在 z=0 站台中央设置，侧式/双岛不阻挡正线）
   if (!outerPlat) {
     const liftZ = 0, liftR = 1.32;
-    const liftH = underground ? ((H + 3.6 - pt) + 2.5) : 3.45;
-    const liftTopY = pt + liftH;
+    const hasConcourseStop = underground || concLayout.isElevatedHall;
+    const liftBottomY = concLayout.isElevatedHall ? concLayout.hallSlabY : pt;
+    const liftTopStopY = concLayout.isElevatedHall ? pt : concLayout.hallSlabY;
+    const liftH = hasConcourseStop
+      ? ((liftTopStopY - liftBottomY) + (concLayout.isElevatedHall ? 3.2 : 2.5))
+      : 3.45;
+    const liftTopY = liftBottomY + liftH;
     for (let k = 0; k < 4; k++) {
       const a = PI / 4 + k * PI / 2;
-      pmesh(g, CYL(0.07, liftH, 12), MAT.darkMetal, Math.cos(a) * liftR, pt + liftH / 2, liftZ + Math.sin(a) * liftR);
+      pmesh(g, CYL(0.07, liftH, 12), MAT.darkMetal, Math.cos(a) * liftR, liftBottomY + liftH / 2, liftZ + Math.sin(a) * liftR);
     }
     for (let hOff = 0.08; hOff <= liftH; hOff += 2.2) {
-      const ring = pmesh(g, TORUS(liftR + 0.02, 0.06, 32, 8), MAT.darkMetal, 0, pt + Math.min(hOff, liftH - 0.06), liftZ);
+      const ring = pmesh(g, TORUS(liftR + 0.02, 0.06, 32, 8), MAT.darkMetal, 0, liftBottomY + Math.min(hOff, liftH - 0.06), liftZ);
       ring.rotation.x = PI / 2;
     }
     const capShape = new THREE.Shape();
@@ -1429,20 +1638,23 @@ function buildStation(route, line, st, idx, theme) {
     pmesh(g, capGeo, MAT.darkMetal, 0, liftTopY - 0.11, liftZ);
     const liftHalo = pmesh(g, TORUS(liftR + 0.06, 0.035, 32, 8), MAT.strip, 0, liftTopY - 0.13, liftZ);
     liftHalo.rotation.x = PI / 2;
-    pmesh(g, ARC_GLASS(liftR, liftH - 0.2, 0, PI * 2, 32), MAT.psdGlass, 0, pt + liftH / 2, liftZ);
+    pmesh(g, ARC_GLASS(liftR, liftH - 0.2, 0, PI * 2, 32), MAT.pavilionGlass || MAT.concourseGlass || MAT.psdGlass, 0, liftBottomY + liftH / 2, liftZ);
 
     car = new THREE.Group();
     car.position.set(0, pt, liftZ);
     g.add(car);
     const carW = 1.7, carD = 1.7;
-    pmesh(car, RBOX(carW, 0.14, carD, 0.05), MAT.metal, 0, 0.07, 0);
-    pmesh(car, RBOX(carW, 0.12, carD, 0.05), MAT.metal, 0, 2.42, 0);
-    pmesh(car, RBOX(carW - 0.24, 0.05, carD - 0.24, 0.02), MAT.strip, 0, 2.34, 0);
-    pmesh(car, RBOX(carW, 2.3, 0.08, 0.04), MAT.metal, 0, 1.15, -carD / 2);
+    const carMetalGrp = new THREE.Group();
+    pmesh(carMetalGrp, RBOX(carW, 0.14, carD, 0.05, 1), MAT.metal, 0, 0.07, 0);
+    pmesh(carMetalGrp, RBOX(carW, 0.12, carD, 0.05, 1), MAT.metal, 0, 2.42, 0);
+    pmesh(carMetalGrp, RBOX(carW, 2.3, 0.08, 0.04, 1), MAT.metal, 0, 1.15, -carD / 2);
     for (const sx of [-1, 1]) {
-      pmesh(car, RBOX(0.08, 2.3, carD, 0.04), MAT.metal, sx * carW / 2, 1.15, 0);
+      pmesh(carMetalGrp, RBOX(0.08, 2.3, carD, 0.04, 1), MAT.metal, sx * carW / 2, 1.15, 0);
     }
-    const carDoorGeo = RBOX(0.84, 2.15, 0.06, 0.03);
+    mergeStationBoxes(carMetalGrp, false);
+    while (carMetalGrp.children.length) car.add(carMetalGrp.children[0]);
+    pmesh(car, RBOX(carW - 0.24, 0.05, carD - 0.24, 0.02, 1), MAT.strip, 0, 2.34, 0);
+    const carDoorGeo = RBOX(0.84, 2.15, 0.06, 0.03, 1);
     doorL = pmesh(car, carDoorGeo, MAT.metal, -0.42, 1.12, carD / 2 + 0.02);
     doorR = pmesh(car, carDoorGeo, MAT.metal, 0.42, 1.12, carD / 2 + 0.02);
     car.traverse(o => { o.userData.noMerge = true; });
@@ -1450,18 +1662,25 @@ function buildStation(route, line, st, idx, theme) {
     const liftSignMat = sharedMat('lift_sign_mat', () => new THREE.MeshStandardMaterial({
       map: liftSignTex, roughness: 0.4, emissive: 0xffffff, emissiveMap: liftSignTex, emissiveIntensity: 0.36
     }));
+    const liftSignBaseY = concLayout.isElevatedHall ? concLayout.hallFloorY : pt;
     for (const sz of [-1, 1]) {
       pplane(g, 1.88, 0.38, liftSignMat, 0, pt + 2.48, liftZ + sz * (liftR + 0.09), sz > 0 ? 0 : PI);
+      if (concLayout.isElevatedHall) {
+        pplane(g, 1.88, 0.38, liftSignMat, 0, liftSignBaseY + 2.48, liftZ + sz * (liftR + 0.09), sz > 0 ? 0 : PI);
+      }
     }
-    const sillRing = pmesh(g, TORUS(liftR + 0.04, 0.025, 32, 8), MAT.metal, 0, pt + 0.015, liftZ);
-    sillRing.rotation.x = PI / 2;
-    pmesh(g, RBOX(0.18, 1.08, 0.18, 0.04), MAT.darkMetal, 0.95, pt + 0.54, liftZ + liftR + 0.16);
-    pmesh(g, RBOX(0.06, 0.06, 0.04, 0.01), MAT.strip, 0.95, pt + 0.92, liftZ + liftR + 0.25);
+    for (const sillY of (concLayout.isElevatedHall ? [pt, liftSignBaseY] : [pt])) {
+      const sillRing = pmesh(g, TORUS(liftR + 0.04, 0.025, 32, 8), MAT.metal, 0, sillY + 0.015, liftZ);
+      sillRing.rotation.x = PI / 2;
+      pmesh(g, RBOX(0.18, 1.08, 0.18, 0.04, 1), MAT.darkMetal, 0.95, sillY + 0.54, liftZ + liftR + 0.16);
+      pmesh(g, RBOX(0.06, 0.06, 0.04, 0.01, 1), MAT.strip, 0.95, sillY + 0.92, liftZ + liftR + 0.25);
+    }
   }
 
   /* ---------------- 现代不锈钢候车排椅与圆角双色分类垃圾桶 ---------------- */
   const seatGreenMat = sharedMat('plat_seat_green', () => new THREE.MeshStandardMaterial({ color: 0x1d6b48, roughness: 0.5, metalness: 0.2, emissive: 0x061f14 }));
   const binBlueMat = sharedMat('plat_bin_blue', () => new THREE.MeshStandardMaterial({ color: 0x225a96, roughness: 0.5, metalness: 0.2, emissive: 0x071a30 }));
+  const benchSeatPs = [], benchBackPs = [];
   for (const z of [-28, 16, 28, 38, 60]) {
     const benchXs = outerPlat ? [-9.32, 9.32] : [-1.95, 1.95];
     for (const bx of benchXs) {
@@ -1474,25 +1693,31 @@ function buildStation(route, line, st, idx, theme) {
       pbox(g, 0.08, 0.38, 0.08, MAT.darkMetal, frameX, pt + 0.19, z + 1.05);
       for (let s = 0; s < 4; s++) {
         const sz = z - 0.9 + s * 0.6;
-        pmesh(g, RBOX(0.46, 0.05, 0.52, 0.02, 1), MAT.metal, seatX, pt + 0.44, sz);
-        pmesh(g, RBOX(0.06, 0.42, 0.50, 0.025, 1), MAT.metal, backX, pt + 0.66, sz);
+        benchSeatPs.push({ x: seatX, y: pt + 0.44, z: sz });
+        benchBackPs.push({ x: backX, y: pt + 0.66, z: sz });
         pbox(g, 0.48, 0.12, 0.04, MAT.darkMetal, seatX, pt + 0.50, sz - 0.26);
       }
       pbox(g, 0.48, 0.12, 0.04, MAT.darkMetal, seatX, pt + 0.50, z + 1.16);
     }
   }
+  const benchSeatMesh = addFacilityInstances(g, RBOX(0.46, 0.05, 0.52, 0.02, 1), MAT.metal, benchSeatPs);
+  const benchBackMesh = addFacilityInstances(g, RBOX(0.06, 0.42, 0.50, 0.025, 1), MAT.metal, benchBackPs);
   const binBodyPs = [], binHoodPs = [], binBluePs = [], binGreenPs = [];
-  for (const [i, z] of [-31.5, 11, 31.5, -55].entries()) {
+  /* 双岛站台 -55 的垃圾桶紧贴站台售票机正面站立区（售票机在 ±53.0），挪到 -61.5 让出站立区；其余拓扑不变。 */
+  const binZs = isDoubleIsland ? [-31.5, 11, 31.5, -61.5] : [-31.5, 11, 31.5, -55];
+  for (const [i, z] of binZs.entries()) {
     const x = outerPlat ? (i % 2 ? 9.32 : -9.32) : (i % 2 ? 1.45 : -1.45);
     binBodyPs.push({ x, y: pt + 0.41, z });
     binHoodPs.push({ x, y: pt + 0.88, z });
     binBluePs.push({ x, y: pt + 0.56, z: z - 0.21 });
     binGreenPs.push({ x, y: pt + 0.56, z: z + 0.21 });
   }
-  addFacilityInstances(g, RBOX(0.46, 0.82, 0.92, 0.06), MAT.metal, binBodyPs);
-  addFacilityInstances(g, RBOX(0.50, 0.12, 0.96, 0.05), MAT.darkMetal, binHoodPs);
-  addFacilityInstances(g, RBOX(0.48, 0.22, 0.36, 0.03), binBlueMat, binBluePs);
-  addFacilityInstances(g, RBOX(0.48, 0.22, 0.36, 0.03), seatGreenMat, binGreenPs);
+  const binMeshes = [
+    addFacilityInstances(g, RBOX(0.46, 0.82, 0.92, 0.06, 1), MAT.metal, binBodyPs),
+    addFacilityInstances(g, RBOX(0.50, 0.12, 0.96, 0.05, 1), MAT.darkMetal, binHoodPs),
+    addFacilityInstances(g, RBOX(0.48, 0.22, 0.36, 0.03, 1), binBlueMat, binBluePs),
+    addFacilityInstances(g, RBOX(0.48, 0.22, 0.36, 0.03, 1), seatGreenMat, binGreenPs)
+  ].filter(Boolean);
 
   /* ---------------- 停车标（双面正向贴图 + 金属背板，消除背面镜像文字） ---------------- */
   const sbMat = sharedMat('plat_stopboard', () => new THREE.MeshStandardMaterial({
@@ -1504,7 +1729,7 @@ function buildStation(route, line, st, idx, theme) {
   }));
   const sbXs = isSide ? [-(sidePsdX + 0.47), (sidePsdX + 0.47)] : isDoubleIsland ? [-(sidePsdX + 0.47), -10.85, (sidePsdX + 0.47), 10.85] : [-(platHalfW - 0.50), (platHalfW - 0.50)];
   for (const sbx of sbXs) {
-    const sbCore = new THREE.Mesh(RBOX(0.72, 0.72, 0.028, 0.01), sbBackMat);
+    const sbCore = new THREE.Mesh(RBOX(0.72, 0.72, 0.028, 0.01, 1), sbBackMat);
     sbCore.position.set(sbx, pt + 1.5, ph);
     g.add(sbCore);
     pplane(g, 0.7, 0.7, sbMat, sbx, pt + 1.5, ph - 0.016, PI);
@@ -1520,15 +1745,15 @@ function buildStation(route, line, st, idx, theme) {
         for (const side of [-1, 1]) {
           const w = dk.hw - gap;
           const cx = dk.cx + side * (gap + w / 2);
-          pmesh(g, RBOX(w, 0.07, 0.07, 0.025), MAT.safety, cx, pt + 1.05, dir * (ph + 0.2));
-          pmesh(g, RBOX(w, 0.06, 0.06, 0.02), MAT.safety, cx, pt + 0.55, dir * (ph + 0.2));
+          pmesh(g, RBOX(w, 0.07, 0.07, 0.025, 1), MAT.safety, cx, pt + 1.05, dir * (ph + 0.2));
+          pmesh(g, RBOX(w, 0.06, 0.06, 0.02, 1), MAT.safety, cx, pt + 0.55, dir * (ph + 0.2));
           for (let i = 0; i < 2; i++) {
             pmesh(g, CYL(0.038, 1.1, 10), MAT.metal, dk.cx + side * (gap + 0.25 + i * (w - 0.5)), pt + 0.55, dir * (ph + 0.2));
           }
         }
       } else {
-        pmesh(g, RBOX(dk.hw * 2 - 0.4, 0.07, 0.07, 0.025), MAT.safety, dk.cx, pt + 1.05, dir * (ph + 0.2));
-        pmesh(g, RBOX(dk.hw * 2 - 0.4, 0.06, 0.06, 0.02), MAT.safety, dk.cx, pt + 0.55, dir * (ph + 0.2));
+        pmesh(g, RBOX(dk.hw * 2 - 0.4, 0.07, 0.07, 0.025, 1), MAT.safety, dk.cx, pt + 1.05, dir * (ph + 0.2));
+        pmesh(g, RBOX(dk.hw * 2 - 0.4, 0.06, 0.06, 0.02, 1), MAT.safety, dk.cx, pt + 0.55, dir * (ph + 0.2));
         for (let i = 0; i < 4; i++) {
           pmesh(g, CYL(0.038, 1.1, 10), MAT.metal, dk.cx - (dk.hw - 0.4) + i * ((dk.hw * 2 - 0.8) / 3), pt + 0.55, dir * (ph + 0.2));
         }
@@ -1539,10 +1764,10 @@ function buildStation(route, line, st, idx, theme) {
   /* ---------------- 换乘通道 / 出入口 / PIS ---------------- */
   const trPass = buildTransferPassage(g, st, line, underground, pt, H, ph, { outerPlat, platHalfW, outerCx });
   const pavilion = underground
-    ? buildUndergroundExit(g, st, line, pt, H)
-    : buildEntrancePavilion(g, st, line, pt);
+    ? buildUndergroundExit(g, st, line, pt, H, concLayout.hallSlabY, SIDE)
+    : buildEntrancePavilion(g, st, line, pt, concLayout);
   st.__dest = dirTo;
-  const pis = buildPis(g, st, line, underground, pt, { outerPlat });
+  const pis = buildPis(g, st, line, underground, pt, { outerPlat, ceilY: H });
 
   /* ---------------- 站端道岔与转辙机 ---------------- */
   const pointMat = sharedMat('track_point', () => new THREE.MeshStandardMaterial({ color: 0x8e9598, roughness: 0.42, metalness: 0.72 }));
@@ -1560,65 +1785,140 @@ function buildStation(route, line, st, idx, theme) {
     }
   }
 
-  /* ---------------- 垂直交通锚点（供步行状态机只读驱动） ---------------- */
-  const nav = { platformY: pt, areas: [], escalators: [], lift: null };
-  if (underground) {
-    const hallY = H + 3.6;
-    nav.areas.push({ y: hallY, xMin: -(SIDE - 0.4), xMax: (SIDE - 0.4), zMin: -53, zMax: 53 });
-    for (const sx of stairsXs) {
-      for (const dir of [-1, 1]) {
-        nav.escalators.push({ x: sx, z: dir * 41, kind: 'escalator', to: { x: sx, y: hallY, z: dir * 52 }, label: '站厅' });
-      }
+  /* ---------------- 垂直交通与自助售票机锚点（站台 + 站厅全站覆盖，靠墙/梯背避让动线） ---------------- */
+  const nav = {
+    platformY: pt,
+    areas: concLayout.areas.slice(),
+    ramps: concLayout.ramps.slice(),
+    gateLines: concLayout.gateLines.slice(),
+    paidZone: concLayout.paidZone,
+    concourseKind: concLayout.concourseKind,
+    escalators: concLayout.wells.map(w => ({
+      x: w.anchorPlat.x,
+      z: w.anchorPlat.z,
+      kind: w.triple ? 'escalator' : 'stairs',
+      to: { ...w.anchorConc },
+      label: concLayout.concourseKind === 'bridge' ? '天桥/对侧站台' : '站厅'
+    })),
+    lift: null,
+    tvms: [],
+    solids: []
+  };
+  const tvmPlacements = [];
+  const tvmObstacles = [];
+  const tvmBox = (x, z, rotY) => {
+    const c = Math.abs(Math.cos(rotY)), sn = Math.abs(Math.sin(rotY));
+    const hx = c * 0.38 + sn * 0.24, hz = sn * 0.38 + c * 0.24;
+    return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz };
+  };
+  const pushTvmUnit = (x, y, z, rotY, level, label) => {
+    tvmPlacements.push({ x, y, z, rotY, backSign: level === 'platform' });
+    nav.tvms.push({ x, y, z, level, label });
+    const b = tvmBox(x, z, rotY);
+    if (level === 'platform') tvmObstacles.push({ kind: 'box', ...b, tag: 'tvm' });
+    else nav.solids.push({ ...b, y, tag: 'tvm' });
+  };
+  /* 站台：瘦身机柜置于楼扶梯/楼梯井背后死角并留足净空；侧式站台另在外侧墙边站中放 1 台 */
+  /* 双岛站台梯口锚点在 ±50.2：售票机中心取 ±53.0（中心距 2.8 m、机身距锚点 2.56 m），满足 >=2.5 m 通行净空；
+     原 52.0 只有 1.8 m，是 MAINT-20261201-28 为避让 -55 垃圾桶与 -56 立柱下调的，垃圾桶挪走后恢复净空。 */
+  const platTvmZ = concLayout.concourseKind === 'hall' ? (isDoubleIsland ? 53.0 : 54.4) : (outerPlat ? 51.4 : 51.8);
+  for (const sx of stairsXs) {
+    pushTvmUnit(sx, pt, platTvmZ, 0, 'platform', '站台自助售票机');
+    pushTvmUnit(sx, pt, -platTvmZ, PI, 'platform', '站台自助售票机');
+  }
+  if (isSide) {
+    for (const side of [-1, 1]) {
+      pushTvmUnit(side * (outerCx + 1.58), pt, 0, side < 0 ? PI / 2 : -PI / 2, 'platform', '站台自助售票机');
+    }
+  }
+  if (concLayout.concourseKind === 'hall') {
+    if (concLayout.isElevatedHall) {
+      concourseGateLayout = addConcourseFacilities(g, concLayout.hallSlabY);
+    }
+    const hallY = concLayout.hallSlabY;
+    const hallFloorY = concLayout.hallFloorY;
+    const westTvmZs = outerPlat ? [-52.2, -50.4, -48.6, 48.6, 50.4, 52.2] : [-35, -33.2, -31.4, 31.4, 33.2, 35];
+    for (const tz of westTvmZs) {
+      pushTvmUnit(-SIDE + 0.30, hallFloorY, tz, PI / 2, 'concourse', tz < 0 ? '北厅自助售票机' : '南厅自助售票机');
+    }
+    const bankXs = outerPlat ? [-0.9, 0, 0.9] : [-7.4, -6.5, -5.6];
+    for (const dir of [-1, 1]) {
+      for (const tx of bankXs) pushTvmUnit(tx, hallFloorY, dir * 53.55, dir > 0 ? PI : 0, 'concourse', (dir < 0 ? '北' : '南') + '厅自助售票机');
     }
     if (!outerPlat && car) {
       nav.lift = {
-        x: 0, z: 1.9, to: { x: 0, y: hallY, z: 0 }, label: '站厅',
-        car, baseY: pt, topY: hallY, doorL, doorR
+        x: 0, z: 1.9, to: { x: 0, y: hallY, z: 2.0 }, label: '站厅',
+        car, baseY: Math.min(pt, hallY), topY: Math.max(pt, hallY), doorL, doorR
       };
     }
   } else {
-    if (outerPlat) {
-      const bridgeY = pt + 4.35;
-      nav.areas.push({ y: bridgeY, xMin: -10.8, xMax: 10.8, zMin: 44.5, zMax: 49.5 });
-      for (const sx of stairsXs) {
-        nav.escalators.push({ x: sx, z: 41, kind: 'stairs', to: { x: sx, y: bridgeY, z: 47 }, label: '天桥/对侧站台' });
-      }
-    } else if (pavilion) {
+    for (const tx of [-0.45, 0.45]) pushTvmUnit(tx, concLayout.hallFloorY, 49.18, PI, 'concourse', '天桥自助售票机');
+    if (!outerPlat && pavilion) {
       const px = pavilion.position.x, py = pavilion.position.y;
-      nav.areas.push({ y: py + 0.24, xMin: px - 3.0, xMax: px + 3.0, zMin: 2, zMax: 14 });
-      for (const dir of [-1, 1]) {
-        nav.escalators.push({ x: 0, z: dir * 41, kind: 'stairs', to: { x: px + 2.0, y: py + 1.76, z: 8 }, label: '站厅' });
-      }
+      nav.areas.push({ y: py + 0.24, xMin: px - 2.35, xMax: px + 2.35, zMin: 4.0, zMax: 12.0 });
+      for (const dx of [-0.45, 0.45]) pushTvmUnit(px + dx, py + 0.24, 4.05, 0, 'concourse', '站厅自助售票机');
     }
   }
+  const concExtras = buildConcourseShellAndZoning({
+    g: concTarget, st, line, route, p2, nav, wallMat, lmTheme, themeAccentMat, addFacilityInstances, pbox, pmesh, pplane
+  }, concLayout);
+  nav.serviceCenters = concExtras.serviceCenters;
+  nav.concourseTransfers = concExtras.concourseTransfers;
+
+  p2.addTvms(tvmPlacements, nav.tvms);
+  p2.attachPis(pis);
+  p2.finish();
+  const trackCenters = [-TRACK_LAT, TRACK_LAT];
+  if (isDoubleIsland) trackCenters.push(-(2 * outerCx - TRACK_LAT), 2 * outerCx - TRACK_LAT);
+  const trackHalfWidth = ((spec && spec.carW) || CAR_W) / 2 + .25;
+  const p3 = createShmetroStationP3({ group: g, route, line, station: st, templateId: tpl.id, platformSide: topo,
+    service: p2.record.identity.service, nav, platformY: pt, concourseKind: concLayout.concourseKind,
+    gateAnchors: concourseGateLayout ? concourseGateLayout.anchors : [],
+    buildLegacyGates: concourseGateLayout && concourseGateLayout.buildLegacyGates,
+    trackZones: trackCenters.map(x => ({ min: [x - trackHalfWidth, -.5, -ph], max: [x + trackHalfWidth, 5.2, ph] }))
+  });
+  const concourseGates = createConcourseGateController(concTarget, concLayout);
 
   /* 候车乘客 + 地标车站特征构件 + Blender 站场族实例化 */
   addLandmarkStationFeature(g, lmTheme, pt, H, pLen, SIDE, underground, outerPlat, themeAccentMat);
+  const kitStart = g.children.length;
   addStationKitFacilities(g, pt, H, underground, { outerPlat, platHalf: ph, platHalfW, sidePsdX, templateId: tpl.id, thirdRail: !!(spec && spec.thirdRail), maglev: !!(spec && spec.maglev), apm: !!(spec && spec.apm) });
+  const kitOccl = g.children.slice(kitStart);
 
-  // 汇总站台实体障碍物表（电梯/楼扶梯/立柱/长椅/垃圾桶/紧急柱/换乘立柱与分流栏），供乘客避障与步行防穿模共用
-  const obstacles = [];
+  // 汇总站台实体障碍物表（电梯/楼扶梯/立柱/长椅/垃圾桶/紧急柱/售票机等），供乘客避障与步行防穿模共用
+  const obstacles = tvmObstacles.slice();
   if (!outerPlat) {
     obstacles.push({ kind: 'circle', cx: 0, cz: 0, r: 1.48, tag: 'lift' });
   }
-  if (underground && !outerPlat) {
-    for (const dir of [-1, 1]) {
-      const z0 = dir * 47;
-      obstacles.push({ kind: 'box', x0: -1.60, x1: 1.60, z0: z0 - 6.2, z1: z0 + 6.2, tag: 'escalator' });
-    }
-  } else {
-    for (const sx of stairsXs) {
-      const hw = outerPlat ? 1.18 : 1.44;
-      for (const dir of [-1, 1]) {
-        const z0 = dir * 47;
-        obstacles.push({ kind: 'box', x0: sx - hw, x1: sx + hw, z0: z0 - 4.1, z1: z0 + 4.1, tag: 'stairs' });
+  for (const w of concLayout.wells) {
+    const hw = (w.halfW || 1.62) + 0.08;
+    const tag = w.triple ? 'escalator' : 'stairs';
+    if (concLayout.isElevatedHall) {
+      const z0 = w.dir > 0 ? 40.2 : -49.5;
+      const z1 = w.dir > 0 ? 49.5 : -40.2;
+      for (const side of [-1, 1]) {
+        obstacles.push({ kind: 'box', x0: w.x + side * hw - 0.08, x1: w.x + side * hw + 0.08, z0, z1, tag });
+      }
+      const backZ = w.dir > 0 ? 40.2 : -40.2;
+      obstacles.push({ kind: 'box', x0: w.x - hw, x1: w.x + hw, z0: backZ - 0.14, z1: backZ + 0.14, tag });
+    } else if (concLayout.mode === 'underground_hall') {
+      const z0 = w.dir > 0 ? 43.5 : -49.5;
+      const z1 = w.dir > 0 ? 49.5 : -43.5;
+      for (const side of [-1, 1]) {
+        obstacles.push({ kind: 'box', x0: w.x + side * hw - 0.08, x1: w.x + side * hw + 0.08, z0, z1, tag });
+      }
+    } else {
+      for (const side of [-1, 1]) {
+        obstacles.push({ kind: 'box', x0: w.x + side * hw - 0.08, x1: w.x + side * hw + 0.08, z0: 35.5, z1: 42.0, tag });
       }
     }
   }
   const obsColZs = ph > 75 ? [-86, -74, -64, -56, -34, -22, -10, 10, 22, 34, 56, 64, 74, 86] : [-64, -56, -34, -22, -10, 10, 22, 34, 56, 64];
   const obsIsVault = underground && tpl.id === 'underground_vault';
   for (const cz of obsColZs) {
-    if (outerPlat) {
+    if (isOpenCut && outerPlat) {
+      for (const cx of [-(outerCx + 1.45), (outerCx + 1.45)]) obstacles.push({ kind: 'circle', cx, cz, r: 0.36, tag: 'column' });
+    } else if (outerPlat) {
       for (const cx of [-9.32, 9.32]) obstacles.push({ kind: 'circle', cx, cz, r: 0.48, tag: 'column' });
     } else if (obsIsVault) {
       for (const cx of [-3.32, 3.32]) obstacles.push({ kind: 'circle', cx, cz, r: 0.48, tag: 'column' });
@@ -1636,7 +1936,7 @@ function buildStation(route, line, st, idx, theme) {
       for (const side of [-1, 1]) obstacles.push({ kind: 'box', x0: side * 1.30 - 0.44, x1: side * 1.30 + 0.44, z0: bz - 1.38, z1: bz + 1.38, tag: 'bench' });
     }
   }
-  for (const [bi, bz] of [-31.5, 11, 31.5, -55].entries()) {
+  for (const [bi, bz] of binZs.entries()) {
     const bx = outerPlat ? (bi % 2 ? 9.32 : -9.32) : (bi % 2 ? 1.45 : -1.45);
     obstacles.push({ kind: 'box', x0: bx - 0.40, x1: bx + 0.40, z0: bz - 0.62, z1: bz + 0.62, tag: 'bin' });
   }
@@ -1658,9 +1958,58 @@ function buildStation(route, line, st, idx, theme) {
   }
 
   const crowd = new StationCrowd(g, st, underground, pt, doors, {
-    topology: topo, platHalf: ph, platHalfW, sidePsdX, outerCx, trainLen: spec.len, trPass, obstacles
+    topology: topo, platHalf: ph, platHalfW, sidePsdX, outerCx, trainLen: spec.len, trPass, obstacles, nav
   });
+  if (underground && concourseGroup.children.length) mergeStationBoxes(concourseGroup, false);
   mergeStationBoxes(g, !underground);
+  const p3ConcCats = new Set(), p3PlatCats = new Set();
+  const p3ByCat = new Map();
+  for (const p of (p3.record && p3.record.placements ? p3.record.placements : [])) {
+    if (!p || !p.category) continue;
+    const lv = (p.anchor && p.anchor.level) || p.level || null;
+    let set = p3ByCat.get(p.category);
+    if (!set) p3ByCat.set(p.category, set = new Set());
+    set.add(lv);
+  }
+  for (const [cat, lvs] of p3ByCat) {
+    if (lvs.size === 1 && lvs.has('concourse')) p3ConcCats.add(cat);
+    else if (lvs.size === 1 && lvs.has('platform')) p3PlatCats.add(cat);
+  }
+  const signGroups = g.children.filter(c => c && c.userData && c.userData.shmetro && c.userData.shmetro.category === 'signage');
+  const concourseItems = [
+    ...(underground ? [concourseGroup] : []),
+    ...(concourseGateLayout && concourseGateLayout._occlNodes ? concourseGateLayout._occlNodes : []),
+    ...(concExtras && concExtras.occlNodes ? concExtras.occlNodes : []),
+    ...(concourseGates && concourseGates._occlNodes ? concourseGates._occlNodes : []),
+    ...p3.assemblies.filter(a => a && a.userData && a.userData.shmetroP3 && p3ConcCats.has(a.userData.shmetroP3.category))
+  ].filter(o => o && o.parent);
+  const kitFloor = [], kitHigh = [];
+  for (const ko of kitOccl) {
+    if (ko && (ko.name === 'station-kit:bench_seats' || ko.name === 'station-kit:bench_frame' || ko.name === 'kit-plat-curb')) kitFloor.push(ko);
+    else kitHigh.push(ko);
+  }
+  const elevFloorItems = [
+    qMesh, benchSeatMesh, benchBackMesh, ...binMeshes, ...platDetailOccl,
+    ...p3.assemblies.filter(a => a && a.userData && a.userData.shmetroP3 && p3PlatCats.has(a.userData.shmetroP3.category)),
+    ...kitFloor,
+    ...(trPass && trPass._occlNodes ? trPass._occlNodes : [])
+  ].filter(o => o && o.parent);
+  const elevHighItems = [
+    ...(psdL && psdL._occlNodes ? psdL._occlNodes : []),
+    ...(psdR && psdR._occlNodes ? psdR._occlNodes : []),
+    ...(psdLOuter && psdLOuter._occlNodes ? psdLOuter._occlNodes : []),
+    ...(psdROuter && psdROuter._occlNodes ? psdROuter._occlNodes : []),
+    pis && pis.group,
+    ...signGroups,
+    ...kitHigh
+  ].filter(o => o && o.parent);
+  const transferItems = (trPass && trPass._occlNodes ? trPass._occlNodes : []).filter(o => o && o.parent);
+  const _occl = {
+    concourseItems,
+    elevFloorItems,
+    elevHighItems,
+    transferItems
+  };
   return {
     group: g,
     station: st,
@@ -1668,6 +2017,10 @@ function buildStation(route, line, st, idx, theme) {
     template: tpl.id,
     templateLabel: tpl.label,
     landmarkTheme: lmTheme ? lmTheme.id : null,
+    concourseLayout: concLayout,
+    concourseGates,
+    shmetro: p2.record,
+    shmetroP3: p3.record,
     psdL,
     psdR,
     psdLOuter,
@@ -1684,12 +2037,13 @@ function buildStation(route, line, st, idx, theme) {
     pis,
     trPass,
     pavilion,
-    nav
+    nav,
+    _occl
   };
 }
 
 function normStationGeo(src) {
-  const g2 = src.index ? src.toNonIndexed() : src.clone();
+  const g2 = src.clone();
   for (const k of Object.keys(g2.attributes)) {
     if (k !== 'position' && k !== 'normal' && k !== 'uv') g2.deleteAttribute(k);
   }
@@ -1701,74 +2055,98 @@ function normStationGeo(src) {
   return g2;
 }
 
-/* 合并车站内所有静态不透明构件（含静态 Facility/PSD 非活动 InstancedMesh；保留透明玻璃、可动电梯/PSD门扇及 station-kit/kit-*） */
+/* 合并车站内所有静态不透明普通网格：
+   1) 严格保留 InstancedMesh 原生硬件实例化（本身仅 1 次 draw call 且零顶点复制，避免按实例展开导致 28 站暴涨 440+ MB）；
+   2) 按材质 + 阴影 + 是否 P2 表面资产分桶，并自动为同桶非索引几何补顺序索引，避免 I/N 与混合桶碎片。 */
 function mergeStationBoxes(group, shadows = true) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
   const buckets = new Map();
-  const remove = [];
-  const _instM = new THREE.Matrix4();
-  const _wM = new THREE.Matrix4();
+  const hasSurfaceFn = typeof shmetroSurfaceOriginal === 'function';
   group.traverse(o => {
     if (!o.isMesh) return;
-    if (o.userData && o.userData.noMerge) return;
+    let p = o, noMerge = false;
+    while (p && p !== group) {
+      if (p.userData && p.userData.noMerge) { noMerge = true; break; }
+      p = p.parent;
+    }
+    if (noMerge) return;
     if (o.name && (o.name.startsWith('station-kit:') || o.name.startsWith('kit-'))) return;
     if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
     if (o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length) return;
     if (!o.material || Array.isArray(o.material) || o.material.transparent) return;
-    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
-    const castBit = (shadows && o.castShadow) ? 1 : 0;
-    const key = o.material.uuid + '|' + castBit;
     if (o.isInstancedMesh) {
-      if (o.instanceColor || !o.count) return;
-      const mats = [];
-      for (let ii = 0; ii < o.count; ii++) {
-        o.getMatrixAt(ii, _instM);
-        _wM.multiplyMatrices(m, _instM);
-        if (_wM.determinant() < 0) return;
-        mats.push(_wM.clone());
-      }
-      const baseG = normStationGeo(o.geometry);
-      if (!baseG.attributes.position.count) { baseG.dispose(); return; }
-      let bk = buckets.get(key);
-      if (!bk) buckets.set(key, bk = { mat: o.material, cast: !!castBit, geos: [] });
-      for (let ii = 0; ii < mats.length; ii++) {
-        const gi = baseG.clone();
-        gi.applyMatrix4(mats[ii]);
-        bk.geos.push(gi);
-      }
-      baseG.dispose();
-      remove.push(o);
+      o.receiveShadow = !!shadows;
+      if (!o.boundingSphere && typeof o.computeBoundingSphere === 'function') o.computeBoundingSphere();
+      o.matrixAutoUpdate = false;
       return;
     }
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     if (m.determinant() < 0) return;
-    const g2 = normStationGeo(o.geometry);
-    if (!g2.attributes.position.count) { g2.dispose(); return; }
-    g2.applyMatrix4(m);
+    const castBit = (shadows && o.castShadow) ? 1 : 0;
+    const orig = hasSurfaceFn ? shmetroSurfaceOriginal(o) : null;
+    const surfBit = orig ? 'S' : 'R';
+    const key = o.material.uuid + '|' + castBit + '|' + surfBit;
     let bk = buckets.get(key);
-    if (!bk) buckets.set(key, bk = { mat: o.material, cast: !!castBit, geos: [] });
-    bk.geos.push(g2);
-    remove.push(o);
+    if (!bk) buckets.set(key, bk = { mat: o.material, cast: !!castBit, hasIdx: false, hasOrigIdx: false, items: [] });
+    if (o.geometry.index) bk.hasIdx = true;
+    if (orig && orig.index) bk.hasOrigIdx = true;
+    bk.items.push({ mesh: o, mat4: m });
   });
-  remove.forEach(o => o.parent && o.parent.remove(o));
+  const ensureIdx = (g2, wantIdx) => {
+    if (!wantIdx || g2.index || !g2.attributes.position) return;
+    const n = g2.attributes.position.count;
+    const arr = n > 65535 ? new Uint32Array(n) : new Uint16Array(n);
+    for (let i = 0; i < n; i++) arr[i] = i;
+    g2.setIndex(new THREE.BufferAttribute(arr, 1));
+  };
   buckets.forEach(bk => {
-    const { mat, cast, geos } = bk;
-    let merged;
-    try { merged = BufferGeometryUtils.mergeGeometries(geos, false); } catch (e) { merged = null; }
+    const { mat, cast, hasIdx, hasOrigIdx, items } = bk;
+    if (items.length < 2) {
+      const only = items[0].mesh;
+      only.castShadow = cast;
+      only.receiveShadow = !!shadows;
+      return;
+    }
+    const geos = [], originalSurfaceGeos = [];
+    const surfaceBucket = hasSurfaceFn && items.every(it => shmetroSurfaceOriginal(it.mesh));
+    if (!surfaceBucket && hasSurfaceFn && items.some(it => shmetroSurfaceOriginal(it.mesh))) return;
+    const mergedItems = [];
+    for (const it of items) {
+      const g2 = normStationGeo(it.mesh.geometry);
+      if (!g2.attributes.position.count) { g2.dispose(); continue; }
+      ensureIdx(g2, hasIdx);
+      g2.applyMatrix4(it.mat4);
+      geos.push(g2);
+      if (surfaceBucket) {
+        const original = normStationGeo(shmetroSurfaceOriginal(it.mesh));
+        ensureIdx(original, hasOrigIdx);
+        original.applyMatrix4(it.mat4); originalSurfaceGeos.push(original);
+      }
+      mergedItems.push(it.mesh);
+    }
+    if (geos.length < 2) {
+      geos.forEach(g2 => g2.dispose());
+      originalSurfaceGeos.forEach(g2 => g2.dispose());
+      return;
+    }
+    let merged, originalSurface;
+    try {
+      merged = BufferGeometryUtils.mergeGeometries(geos, false);
+      if (surfaceBucket) originalSurface = BufferGeometryUtils.mergeGeometries(originalSurfaceGeos, false);
+    } catch (e) { if (merged) merged.dispose(); merged = null; }
+    geos.forEach(g2 => g2.dispose()); originalSurfaceGeos.forEach(g2 => g2.dispose());
+    if (!merged || surfaceBucket && !originalSurface) {
+      if (merged) merged.dispose(); if (originalSurface) originalSurface.dispose(); return;
+    }
     if (merged) {
       merged.computeBoundingSphere();
       const mesh = new THREE.Mesh(merged, mat);
       mesh.castShadow = cast; mesh.receiveShadow = !!shadows;
       mesh.matrixAutoUpdate = false;
+      if (surfaceBucket && !shmetroRebindSurfaceMeshes(mergedItems, mesh, originalSurface)) { merged.dispose(); originalSurface.dispose(); return; }
       group.add(mesh);
-      geos.forEach(g2 => g2.dispose());
-    } else {
-      geos.forEach(g2 => {
-        const mesh = new THREE.Mesh(g2, mat);
-        mesh.castShadow = cast; mesh.receiveShadow = !!shadows;
-        mesh.matrixAutoUpdate = false;
-        group.add(mesh);
-      });
+      mergedItems.forEach(o => o.parent && o.parent.remove(o));
     }
   });
 }

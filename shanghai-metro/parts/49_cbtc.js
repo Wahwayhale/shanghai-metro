@@ -54,9 +54,16 @@ function logTargetBarRatio(distM, maxM) {
   return cbtcClamp(Math.log10(1 + d) / Math.log10(1 + cap), 0, 1);
 }
 
+// 活动临时限速的同源时间曲线；调用方负责有效期，保留2.5s预告与3km/h/s下降率。
+function slowzoneSpeedAt(zone, clock) {
+  if (!zone) return Infinity;
+  if (clock == null || zone.startClock == null || zone.startKmh == null) return zone.limit;
+  const elapsed = Math.max(0, clock - zone.startClock - 2.5);
+  return Math.max(zone.limit, zone.startKmh - elapsed * 3.0);
+}
+
 /**
- * 计算静态限速（含整列车尾出清逻辑）：
- * 列车占用区间 [s - dir * trainLen, s]，整列车尾未彻底越过低限速区前不得提前提速。
+ * 静态限速含整列车尾出清：占用区间 [s - dir * trainLen, s]，车尾未出清不得提速。
  */
 function tailClearStaticLimit(s, dir, trainLen, route, opts) {
   const d = dir < 0 ? -1 : 1;
@@ -95,12 +102,7 @@ function tailClearStaticLimit(s, dir, trainLen, route, opts) {
   }
 
   if (o.slowzone && (o.clock == null || o.clock < o.slowzone.until)) {
-    let szLim = o.slowzone.limit;
-    if (o.clock != null && o.slowzone.startClock != null && o.slowzone.startKmh != null) {
-      const elapsed = Math.max(0, o.clock - o.slowzone.startClock - 2.5);
-      szLim = Math.max(o.slowzone.limit, o.slowzone.startKmh - elapsed * 3.0);
-    }
-    lim = Math.min(lim, szLim);
+    lim = Math.min(lim, slowzoneSpeedAt(o.slowzone, o.clock));
   }
   if (o.fault && o.fault.type === 'traction') {
     lim = Math.min(lim, 40);
@@ -220,6 +222,11 @@ function computeAtpEnvelope(opts) {
   const downGrade = Math.min(0, grade);
   const aSafe = Math.max(C.A_SAFE_MIN, C.A_SAFE_BASE + C.G_ACC * downGrade);
   const tReact = o.tReact != null ? o.tReact : C.T_REACT;
+  // 900m只是最低预告距离。高速/下坡按实际制动距离预告，并给监督与控制各留一次反应时间。
+  const previewStep = 15;
+  const previewV = Number.isFinite(vAbs) ? vAbs : Math.max(0, vmax) / 3.6;
+  const lookAhead = Math.max(C.LOOKAHEAD_M, previewV * previewV / (2 * aSafe)
+    + previewV * Math.max(0, tReact) * 2 + C.LEADER_SAFE_MARGIN_M + previewStep);
 
   let vPerm = curStatic;
   let limitReason = 'static';
@@ -241,8 +248,11 @@ function computeAtpEnvelope(opts) {
 
   /* 1. 静态曲线/坡度前方限速变化点 */
   if (route && route.LIM && route.N > 0 && route.ds > 0) {
-    const step = 15;
-    for (let d = step; d <= C.LOOKAHEAD_M; d += step) {
+    const step = previewStep;
+    // 只扫描线路实际前方，避免高速预告在端点外反复钳制同一采样点。
+    const remaining = Math.max(0, dir > 0 ? route.N * route.ds - s : s);
+    const scanDist = Math.min(lookAhead, remaining + step);
+    for (let d = step; d <= scanDist; d += step) {
       const idx = cbtcClamp(Math.round((s + dir * d) / route.ds), 0, route.N);
       const vl = route.LIM[idx];
       if (vl < curStatic) {
@@ -258,20 +268,20 @@ function computeAtpEnvelope(opts) {
       const diverged = (o.activeRoute && o.activeRoute !== 'main') || (t.target > 0.05) || (t.t > 0.05);
       if (!diverged) continue;
       const gap = (t.s - s) * dir;
-      if (gap > 35 && gap <= C.LOOKAHEAD_M) {
+      if (gap > 35 && gap <= lookAhead) {
         applyTarget(gap - 35, 45, 'turnout');
       }
     }
   }
 
   /* 3. 前车跟踪 MA（移动闭塞）或物理安全追踪间距 */
-  if (o.leaderGap != null && Number.isFinite(o.leaderGap) && o.leaderGap < C.LOOKAHEAD_M) {
+  if (o.leaderGap != null && Number.isFinite(o.leaderGap) && o.leaderGap < lookAhead) {
     const dLead = Math.max(0, o.leaderGap - C.LEADER_SAFE_MARGIN_M);
     applyTarget(dLead, 0, 'leader');
   }
 
   /* 4. 固定闭塞地面信号机 + Overlap 防护 */
-  if (sigMode === 'fixed' && o.nextSignal && o.nextSignal.gap < C.LOOKAHEAD_M) {
+  if (sigMode === 'fixed' && o.nextSignal && o.nextSignal.gap < lookAhead) {
     const sg = o.nextSignal;
     const dSig = Math.max(0, sg.gap - C.SIGNAL_OVERLAP_M);
     if (sg.state === 0) applyTarget(dSig, 0, 'signal');
@@ -283,7 +293,7 @@ function computeAtpEnvelope(opts) {
   if (st && st.served !== false && !o.doorAtTarget && o.stopState === 'run') {
     const stopPos = dir < 0 ? (st.stopS - (o.trainLen || 0)) : st.stopS;
     const distToStop = (stopPos - s) * dir;
-    if (distToStop > -C.STATION_WALL_MARGIN_M && distToStop < C.LOOKAHEAD_M) {
+    if (distToStop > -C.STATION_WALL_MARGIN_M && distToStop < lookAhead) {
       const dWall = Math.max(0, distToStop + C.STATION_WALL_MARGIN_M);
       applyTarget(dWall, 0, 'station');
     }
@@ -412,6 +422,7 @@ if (typeof module !== 'undefined' && module.exports) {
     cbtcBadgeOf,
     logTargetBarRatio,
     tailClearStaticLimit,
+    slowzoneSpeedAt,
     computeAxleBlocks,
     parabolicSpeedAt,
     computeAtpEnvelope,

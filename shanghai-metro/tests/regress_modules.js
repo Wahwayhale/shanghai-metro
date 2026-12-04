@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------
    模块级回归：验证 70_game.js 拆分后各部分仍可独立工作
-     A. 菜单 39 条交路渲染
+     A. 菜单 21 条线路渲染，39 条交路保留
      B. 1 号线：进入驾驶 → ATO 2 站
      C. 车门 / 紧急制动 / 站内步行 / 执照考试初始化
      D. 4 号线环线：加载 + ATO 1 站（合成终到站路径）
@@ -129,7 +129,7 @@ const out = { passed: false, checks: {}, errors: [] };
 
   const c = out.checks;
   out.passed =
-    c.menu.cards === 39 && c.menu.sim === 'object' &&
+    c.menu.cards === 21 && c.menu.routes === 39 && c.menu.sim === 'object' &&
     c.line1Entered &&
     c.line1 && c.line1.opened && c.line1.closed && c.line1.eb && c.line1.released &&
     c.line1.walking && c.line1.backInCab && c.line1.exam.tasks === 5 &&

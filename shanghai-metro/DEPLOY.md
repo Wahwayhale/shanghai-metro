@@ -1,44 +1,36 @@
 # 部署与完整离线包
 
-更新：2026-11-20。以下命令均从 `shanghai-metro/` 执行，输出目录位于它的上一级，即项目根目录。
+更新：2026-11-28。以下命令均从 `shanghai-metro/` 执行，输出目录位于它的上一级，即项目根目录。
 
 ## 交付边界
 
 - 单个 HTML 包含游戏代码、Three.js、程序化材质与内联模型，可离线运行基础模拟。
 - 原声报站通过相对路径读取 `pa_audio/`，完整体验必须交付该目录；没有 CDN 不等于没有本地音频请求。
 - 截至本次核对，音频清单含 1117 段、约 353.65 MiB。HTML 体积随构建变化，不把历史大小作为校验标准。
-- 部署优先使用可读版，避免部分托管平台对单行压缩代码的误判。
+- 默认构建交付包含小黑盒小程序和普通版，两端均必须完成；可读版不再生成，缺失不补建。
 
-## 生成发布目录
+## 默认构建小黑盒小程序和普通版
 
 先按 [持续维护流程](../docs/MAINTENANCE.md) 更新文档和记录，再执行：
 
 ```bash
 npm run check:docs
-npm run package:deploy
+npm run build
+npm --prefix ../miniapp run build
 ```
 
 | 输出路径 | 用途 |
 |---|---|
-| `../上海地铁模拟驾驶-可读版.html` | 可读版直接游玩入口 |
-| `../deploy-readable/index.html` | 上传目录首页 |
-| `../deploy-readable/_headers` | 兼容支持该配置的平台 |
-| `../deploy-readable/.nojekyll` | GitHub Pages 静态目录标记 |
-| `../deploy-readable/pa_audio/` | 发布音频；本机可能是 junction，并非独立副本 |
+| `../上海地铁模拟驾驶.html` | 普通版直接游玩入口 |
+| `../deploy/index.html` | 普通版上传目录首页 |
+| `../deploy/pa_audio/` | 发布音频；本机可能是 junction，并非独立副本 |
+| `../miniapp/dist/` | 小黑盒小程序本地构建包，构建不含上传或提审 |
 
-脚本检查HTML体积和部分外部引用，并逐一验证1117段清单音频非空且与源文件SHA-256一致；既有实体目录会更新，错误junction或缺资源直接失败。这仍不证明运行时零请求，最终托管路径与缓存需继续按发布核对检查。
+## 已停用的可读版流程
 
-## 生成实体资源 ZIP
+可读版不再生成，不运行 `build:readable`、`build:readable:dev` 或带 `--readable` / `READABLE=1` 的构建。旧 `package:deploy`、`package:upma` 会间接生成可读版，同样停用，不再作为当前打包步骤。历史脚本与 `deploy-readable/` 既有文件保留，不因此删除、更新或自动补建。
 
-需要 Python、Node.js、已安装的 npm 依赖及完整根 `pa_audio/`：
-
-```bash
-npm run package:upma
-```
-
-输出为项目根目录 `上海地铁模拟驾驶-上码发布包.zip`，根层是 `index.html`、配置和 `pa_audio/`，没有冗余外层目录。脚本检查清单文件、ZIP 条目和 CRC。
-
-完整 ZIP 可用于接收该结构的静态托管平台或离线分发；不要把只有本地 junction 的目录误认为已经包含实体资源。发布完成后把 ZIP 移到项目之外的交付位置，或按文件生命周期规则清理，不长期堆在源码根目录。
+普通版构建会检查清单音频并同步资源；本地 junction 仍不等同于实体资源交付。需要实体 ZIP 时必须另行按普通版与资源清单安排打包，不得沿用旧可读版脚本。
 
 ## 发布前核对
 
