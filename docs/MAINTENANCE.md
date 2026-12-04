@@ -2856,3 +2856,26 @@ shanghai-metro/shots/ignored/webgl-lifecycle-p8unOV/report.json
 - 完整默认链（最终双端产物之后）：`npm test` 退出 0——维护门禁与 `test:maintenance`、`typecheck`、46/46 单元套件 16276 断言、全部默认浏览器回归（含 `regress_l16`、`regress_crossover`、`regress_bodies`、`regress_operations`、`regress_line_picker`、`regress_quality`、`regress_passenger_dispatch`、双端 `regress_ios_reentry` 与 `regress_webgl_lifecycle`）与 `golden.js`（`full1/full4/full16` 均 `diffs: []`，未刷新金标准）。
 - 链外专项（最终产物上）：`node tests/regress_feedback.js` 退出 0（`passed: true`、`errors: []`）；`node tests/regress_concourse.js` 双端 `ok: true`；`npm run test:shmetro:p2` 与 `:miniapp` 均退出 0（`failures: []`）。
 - 未修复与未执行项：L061 保持待验证（CDP 超时根因未定位）；上传/提审/发布、真机验收未执行。
+
+
+## MAINT-20261204-09 提交整理：忽略规则、第三方源与三批本地提交（L083）
+
+- 日期：2026-12-04（Asia/Shanghai），关联 `L083`。
+- 背景：工作树累积 230 项未提交改动，混有临时目录、回归截图、第三方源与生成数据；用户要求整理提交，并逐项批准了分支策略（先合并 `origin/main`）、金标准（照现状提交）与第三方源（全部入库）。
+- 范围：`.gitignore`、`docs/LESSONS.md`、`docs/SOLUTIONS.md`、`docs/MAINTENANCE.md` 与本记录；提交内容见下方提交号。未改 `shanghai-metro/parts/`、`tests/golden/`、`miniapp/`、`android/`。
+- 实际处理：
+  - `.gitignore` 增加回归截图、Python 字节码与本地工具/临时目录规则。
+  - 合并 `origin/main` 后分 3 批提交：`a11f40a`（源码/测试/文档 238 文件）、`e9499b3`（第三方源 865 文件约 157 MB）、`512a30b`（小程序与 Android 壳源码 23 文件）。
+- 验证：`npm run check:docs` 通过（727 源码 / 9 文档）；`git status` 只剩两个 HTML 产物待用户决定；本地领先 `origin/main` 8 个提交、落后 0 个。
+- 未修复与未执行项：上传/提审/发布、真机验收未执行。
+
+
+## MAINT-20261204-10 只保留普通版产物并推送 origin/master（L083）
+
+- 日期：2026-12-04（Asia/Shanghai），关联 `L083`，承接 MAINT-20261204-09。
+- 范围：`上海地铁模拟驾驶.html`（构建产物）、`上海地铁模拟驾驶-可读版.html`（从版本库移除）、`docs/LESSONS.md`、`docs/SOLUTIONS.md` 与本记录；未改 `shanghai-metro/parts/`、`tests/golden/`、`miniapp/`、`android/`。
+- 实际处理（用户决定）：
+  - 提交 `f7676be`：`上海地铁模拟驾驶.html` 更新为当前构建（55077 KB，1123 段音频校验通过，与 `deploy/index.html` 字节一致，SHA-256 `4eb02e00ec70376e…`）；`上海地铁模拟驾驶-可读版.html` 用 `git rm --cached` 从版本库移除（不再生成可读版）。
+  - `git push -u origin master`：成功推送 9 个本地提交，`master` 已跟踪 `origin/master`。GitHub 提示该 HTML 超过 50 MB 建议值（仅警告，未拒绝）。
+- 验证：推送后 `git status` 干净；本地与 `origin/master` 一致；`npm run check:docs` 通过（727 源码 / 9 文档）。
+- 未修复与未执行项：L061 保持待验证（CDP 超时根因未定位）；上传/提审/发布、真机验收未执行。

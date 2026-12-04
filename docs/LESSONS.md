@@ -1168,3 +1168,20 @@
 - 验证（2026-12-04，重建后的双端产物）：`node tests/regress_feedback.js` 退出 0（`passed: true`、`errors: []`、`xinzhuangCheck` `topo='side'`/`minWalkway=2.42`）；`regress_concourse.js` 双端 `ok: true`（`shots: 9, cases: 4`）；`npm run test:shmetro:p2` 与 `:miniapp` 均退出 0（`failures: []`、`lifecycle: 10`、`fallbacks: 2`）；滴水湖站台售票机距梯口锚点由 1.8 m 变为 2.8 m。
 - 网络基线：`42_stations.js` 的内容哈希被 `scripts/shmetro-network.js` 记入 `assets/shmetro-source/network-baseline.json`；布局改动后首次 `npm test` 在 `shmetro_network.test.js` 报 `baseline-drift`，用既有生成器 `node scripts/shmetro-network.js generate` 重新生成，`git diff` 只有 `parts/42_stations.js` 的 `sha256` 一行变化，随后 186/186 与 `npm run check:shmetro` 通过。防复发：改 `42_stations.js` 后必须重跑该生成器并确认差异仅为源哈希。
 - 未执行：上传/提审/发布、真机验收。
+
+
+## L083 提交整理：本地缓存不入库、第三方源入库、金标准随源码入库
+
+- 状态：已解决
+- 更新：2026-12-04
+- 现象：工作树累积 230 项未提交改动，混有 578 MB 临时目录、11 MB 回归截图、157 MB 第三方源与 45 MB 生成数据，无法判断哪些该入库。
+- 根因：多轮维护只更新源码与文档基线，没有把「本地缓存 / 第三方源 / 生成数据 / 构建产物」的入库边界写进忽略规则与文档。
+- 处理（用户逐项批准）：
+  1. `.gitignore` 增加 `shanghai-metro/tests/shots/`、`__pycache__/`、`*.pyc`、`/.tmp/`、`/.dsh-ops/`、`/.dsh-vision-router/`、`/sfx_demo/`、`/stgj-mirror-raw/`。
+  2. 第三方源（`assets/rtm-shanghai-source`、`assets/l16-source`、`assets/shmetro-source`、`assets/mtc-track-source`、`assets/pa-overrides`、`official/operating-tables`）全部入库：默认链单测与 `check:assets` 读取它们，不入库则 clone 后无法复现。
+  3. 生成数据（`parts/51_*_data.js`、`parts/33_shmetro_data.js`）随源码入库；`miniapp/dist`、`miniapp/public`、`android/build`、`android/releases` 不入库。
+  4. 金标准 `full1/full4/full16` 的 48 行数值改动照现状入库（与当前源码一致，`golden.js` diffs 为空）。
+  5. 合并 `origin/main`（零冲突，只删 `.workbuddy/memory` 两份记录），分 3 批本地提交；未推送。
+  6. 用户决定只保留 `上海地铁模拟驾驶.html`（普通版单文件产物，54.0 MB，与 `deploy/index.html` 字节一致），`上海地铁模拟驾驶-可读版.html` 从版本库移除；随后推送 `origin/master`（提交 `f7676be`）。
+- 防复发：改 `42_stations.js` 后必须重跑 `node scripts/shmetro-network.js generate`；提交前跑 `npm run check:docs`；截图、探针与缓存一律留在忽略目录。
+- 未执行：上传/提审/发布；真机验收。

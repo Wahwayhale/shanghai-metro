@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "recordedAt": "2026-12-04T07:33:44.729Z",
-  "entry": "MAINT-20261204-08",
+  "recordedAt": "2026-12-04T07:53:36.560Z",
+  "entry": "MAINT-20261204-10",
   "sources": {
     ".gitattributes": "e8cce4779b47c1524809f16b81e16c9b4c77e003ad90dd757be36098f71c4249",
-    ".gitignore": "bb05f359814967f91b8d30c84dc6f4ccc971d75eb143ccf3fa78dba0df583b07",
+    ".gitignore": "6fe538cdd464798316aa175a5f829b400ead3325d02c4dae758075b53171c7cc",
     "AGENTS.md": "e53641217a508a5bd3f2317cb882bdda02ae6145543fb02c9b7b9032bc4f696e",
     "android/AndroidManifest.xml": "d26b25f29fd3e71c5b2ac6f7abe21bd8f7e8d94bb88e31274b6b618ec48de3f9",
     "android/README.md": "2dc11772011feb962e6b1b4c44e80127c4e842d31126f888f1f0a391bc2bf1b6",
@@ -736,9 +736,9 @@
     "docs/ENGINEERING.md": "3c50542907a73109b04a91cc94f5a493dc4f9bb0d74fecab5f2466614f472b38",
     "docs/FILE_LAYOUT.md": "d9d37fa9e02762d5d23578a8dd50a9f0da4a45e441456decabe7aee83cb6f2aa",
     "docs/SHMETRO_INTEGRATION_PLAN.md": "adb20f2ec9b09e54afdda880b5888fbda112c1f28faa835ca31ffd9f77ae7d24",
-    "docs/LESSONS.md": "c05053f1e7068a7c18a76015cae12c2b1e20b72183394844a7f634cb1216560c",
-    "docs/SOLUTIONS.md": "9399ec91dc9d619537c76baf9b2c7c173c3b0b853a926666cf123621524efb82",
-    "docs/MAINTENANCE.md": "0f8ccad5a554b2fd356db086055f04aa0fd84f65f7810d49de40469338187003",
+    "docs/LESSONS.md": "112a02d29772ac058a8e61d44283e3e61e84c7cdb442c612f5f37daf736efd1f",
+    "docs/SOLUTIONS.md": "59615410c39a641768f3a0449f6b9e9369997efe72c12616d52f85e16220cb42",
+    "docs/MAINTENANCE.md": "e6095c0455ae176616ec091471bad3808971d8b1d943c4339bb90f772e76e005",
     "shanghai-metro/DEPLOY.md": "77183da5a747d404ed4c634f003c6eb34e2f16b291b7e95654b797bc066191fb",
     "shanghai-metro/tests/README.md": "e2d843f238cecf6488374726f7b87387ef262d7fc5e1a49d41b39bff8c0a0b40"
   },
@@ -955,6 +955,8 @@
     "MAINT-20261204-05",
     "MAINT-20261204-06",
     "MAINT-20261204-07",
-    "MAINT-20261204-08"
+    "MAINT-20261204-08",
+    "MAINT-20261204-09",
+    "MAINT-20261204-10"
   ]
 }

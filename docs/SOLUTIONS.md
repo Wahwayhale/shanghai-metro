@@ -1107,3 +1107,18 @@
 - 验收（2026-12-04，重建后的双端产物）：`node tests/regress_feedback.js` 退出 0（`passed: true`、`errors: []`）；`regress_concourse.js` 双端 `ok: true`；`npm run test:shmetro:p2` 与 `:miniapp` 均退出 0（`failures: []`）；滴水湖站台售票机距梯口锚点 2.8 m（≥ 2.5 m）。
 - 网络基线：`42_stations.js` 改动后按既有生成器 `node scripts/shmetro-network.js generate` 重新生成 `assets/shmetro-source/network-baseline.json`（差异仅 `parts/42_stations.js` 的 `sha256` 一行）；`shmetro_network.test.js` 186/186、`npm run check:shmetro` 退出 0。
 - 未执行：上传/提审/发布、真机验收。
+
+
+## L083 提交整理：本地缓存不入库、第三方源入库、金标准随源码入库
+
+- 状态：已解决
+- 更新：2026-12-04
+- 实际处理（用户逐项批准）：
+  1. `.gitignore`：新增 `shanghai-metro/tests/shots/`、`__pycache__/`、`*.pyc`、`/.tmp/`、`/.dsh-ops/`、`/.dsh-vision-router/`、`/sfx_demo/`、`/stgj-mirror-raw/`。
+  2. 提交 `a11f40a`：源码、测试、文档、构建脚本与忽略规则（238 文件）。
+  3. 提交 `e9499b3`：第三方模型/字体/运营表源（865 文件，约 157 MB）。
+  4. 提交 `512a30b`：小程序与 Android 壳源码（23 文件，产物不入库）。
+  5. 提交 `c361ba9`：合并 `origin/main`（零冲突）。
+  6. 提交 `f7676be`：只保留 `上海地铁模拟驾驶.html`（普通版产物，54.0 MB），从版本库移除 `上海地铁模拟驾驶-可读版.html`；随后 `git push -u origin master` 成功，`master` 已跟踪 `origin/master`。
+- 验收（2026-12-04）：`npm run check:docs` 通过（727 源码 / 9 文档）；推送后本地与 `origin/master` 一致，工作树干净。
+- 未执行：上传/提审/发布；真机验收。
